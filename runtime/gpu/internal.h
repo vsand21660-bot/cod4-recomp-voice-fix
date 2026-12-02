@@ -43,6 +43,9 @@ namespace gpu::detail
         uint64_t readings = 0, carriedOn = 0, packets = 0, draws = 0, swaps = 0, cutShort = 0, passed = 0;
     };
     LookAheadCounts LookAheadSoFar();
+    // Whether the consumer is at a place of the stream the look-ahead has
+    // read: a draw there that misses a pipeline was read and not named.
+    bool LookAheadReadHere();
     // A register the command stream may never have written: then the value the
     // CPU put in the aperture.
     uint32_t RegisterOrAperture(uint32_t index);

@@ -1457,6 +1457,11 @@ void gpu::detail::LookAhead(bool fresh)
 
 gpu::detail::LookAheadCounts gpu::detail::LookAheadSoFar() { return a.counts; }
 
+bool gpu::detail::LookAheadReadHere()
+{
+    return a.valid && g.levelCount && g.ringBefore + g.batchDwords - g.levels[0].packetEnd <= a.ringAt;
+}
+
 uint32_t gpu::detail::RegisterOrAperture(uint32_t index)
 {
     if (const uint32_t v = g.registers[index]) return v;

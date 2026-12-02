@@ -1195,10 +1195,13 @@ namespace vk::renderer::detail
         if (TracedAhead()) SayAhead("named:", key);
     }
 
-    void TraceUnforeseen(const PipelineKey& key)
+    void TraceUnforeseen(const PipelineKey& key, bool variant)
     {
         if (!TracedAhead()) return;
-        SayAhead("not named:", key);
+        SayAhead(!gpu::detail::LookAheadReadHere() ? "not named:"
+                 : variant ? "not named where a reading had passed, its pixel program made since for the copies"
+                             " it reads back:"
+                           : "not named where a reading had passed:", key);
         for (const PipelineKey& named : g.ahead.unrecorded)
             if (named.vertexShader == key.vertexShader)
                 SayAhead("  named for its vertex shader and not drawn with:", named);

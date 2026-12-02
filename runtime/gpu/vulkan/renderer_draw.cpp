@@ -1250,7 +1250,7 @@ void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall
             if (g.lookAhead && g.ahead.seen.insert(key).second)
             {
                 g.ahead.unforeseen++;
-                TraceUnforeseen(key);
+                TraceUnforeseen(key, pixelName != call.pixelHash);
                 gpu::detail::LookAhead(true);
             }
             // Only now is the frame before looked into: a draw with a

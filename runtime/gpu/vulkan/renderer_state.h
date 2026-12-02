@@ -1443,7 +1443,9 @@ namespace vk::renderer::detail
     // MW2_TRACE_LOOKAHEAD=1: a draw has missed a pipeline the look-ahead had
     // not named. Logged with those it named for the same vertex shader that no
     // draw has asked for yet: where its naming differs from the draw's.
-    void TraceUnforeseen(const PipelineKey& key);
+    // `variant`: the draw's pixel program is not the one the title loaded
+    // (the one made for the copies it reads back, Shader::readBack).
+    void TraceUnforeseen(const PipelineKey& key, bool variant);
     // The player is told while the renderer's thread stands still for a
     // level's pipelines one after another (a Mali's, miss_budget.h): once the
     // waits of a run of them have taken a fifth of a second, until a second
