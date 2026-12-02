@@ -55,7 +55,7 @@ namespace
         Translator(shader::Type type, const uint32_t* words, size_t count, bool scaled,
                    shader::PixelRecord record, shader::PixelConstants constants,
                    shader::VertexOrder order, shader::VertexArena arena, shader::PixelArena pixels,
-                   uint32_t readBack, bool finitePosition, bool untested, bool relaxed)
+                   uint32_t readBack, bool finitePosition, bool untested, bool relaxed, uint32_t images)
             : m_type(type), m_words(words), m_count(count), m_scaled(scaled),
               m_waterfall(type == shader::Type::Pixel && record == shader::PixelRecord::Subgroup),
               m_uniformConstants(type == shader::Type::Pixel && constants == shader::PixelConstants::Uniform),
@@ -65,7 +65,8 @@ namespace
               m_readBack(type == shader::Type::Pixel ? readBack : 0),
               m_finitePosition(type == shader::Type::Vertex && finitePosition),
               m_untested(type == shader::Type::Pixel && untested),
-              m_relaxed(type == shader::Type::Pixel && relaxed) {}
+              m_relaxed(type == shader::Type::Pixel && relaxed),
+              m_images(images) {}
 
         shader::Translation Run();
 
@@ -188,6 +189,8 @@ namespace
         // A pixel program whose colour arithmetic may be done in sixteen
         // bits (shader::Translate's relaxed): what m_precise leaves out.
         bool m_relaxed;
+        // The length of set 1's image arrays (shader::Translate's images).
+        uint32_t m_images;
         // Which instructions may be worked out in sixteen bits, by their
         // place in the program (FindPrecise), and whether the one being
         // translated is one: its results are decorated then (Relax).
@@ -986,7 +989,7 @@ namespace
                 return variable;
             };
             if (!m_imageArrays[kind])
-                m_imageArrays[kind] = declare(image, bindings::kImageCount, bindings::kImages,
+                m_imageArrays[kind] = declare(image, m_images, bindings::kImages,
                                               kind == 2 ? "volumes" : kind == 1 ? "cubes" : "images");
             if (!m_samplers)
                 m_samplers = declare(m_module.Sampler(), bindings::kSamplerCount,
@@ -3714,10 +3717,10 @@ namespace
 shader::Translation shader::Translate(Type type, const uint32_t* words, size_t count,
                                       bool scaled, PixelRecord record, PixelConstants constants,
                                       VertexOrder order, VertexArena arena, PixelArena pixels, uint32_t readBack,
-                                      bool finitePosition, bool untested, bool relaxed)
+                                      bool finitePosition, bool untested, bool relaxed, uint32_t images)
 {
     Translator translator(type, words, count, scaled, record, constants, order, arena, pixels, readBack,
-                          finitePosition, untested, relaxed);
+                          finitePosition, untested, relaxed, images);
     return translator.Run();
 }
 

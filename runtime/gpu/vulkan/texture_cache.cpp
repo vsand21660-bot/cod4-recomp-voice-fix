@@ -369,6 +369,9 @@ namespace
         RecentFetch recentFetches[kRecentFetches];
         uint64_t fetchGeneration = 1;
         std::vector<uint64_t> freeIds;                // slots of g.images to use again
+        uint64_t slotRefusals = 0;                    // textures refused: the set was full
+        size_t nextSlotMilestone = 1024;              // the next count of slots NewSlot says
+        size_t peakSlots = 0;                         // the most slots of g.images in use at once
         // A sampler and its slot in the bindless set.
         struct Sampler { VkSampler sampler = VK_NULL_HANDLE; uint32_t slot = 0; };
         std::vector<Sampler> samplerList;             // an id's sampler, by its index less one
@@ -1030,9 +1033,24 @@ namespace
             return id;
         }
         // An id also places the image in the bindless set, which has room
-        // for so many.
-        if (ElementOf(g.images.size() + 1) >= vk::bindings::kImageCount) return 0;
+        // for so many (vk::pipeline::ImageCount).
+        if (ElementOf(g.images.size() + 1) >= vk::pipeline::ImageCount())
+        {
+            if (!g.slotRefusals++)
+                LOGI("textures: the bindless set is full: %zu image slots in use of %u, a texture is refused",
+                     g.images.size(), vk::pipeline::ImageCount());
+            return 0;
+        }
         g.images.emplace_back();
+        g.peakSlots = std::max(g.peakSlots, g.images.size());
+        // The most slots a level has used, said at each 1024 to 8192 and each 4096 after, so that a run
+        // the player or a harness ends without the report still says how near the set's end it came.
+        if (g.images.size() >= g.nextSlotMilestone)
+        {
+            LOGI("textures: %zu image slots in use of %u (the highest id so far)", g.images.size(),
+                 vk::pipeline::ImageCount());
+            g.nextSlotMilestone += g.nextSlotMilestone < 8192 ? 1024 : 4096;
+        }
         return uint64_t(g.images.size());
     }
 
@@ -1223,7 +1241,7 @@ namespace
     bool MakeBindlessSet()
     {
         const VkDescriptorPoolSize sizes[2] = {
-            { VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, vk::bindings::kImageCount },
+            { VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, vk::pipeline::ImageCount() },
             { VK_DESCRIPTOR_TYPE_SAMPLER, vk::bindings::kSamplerCount } };
         VkDescriptorPoolCreateInfo info{ VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
         info.flags = VK_DESCRIPTOR_POOL_CREATE_UPDATE_AFTER_BIND_BIT;
@@ -2878,6 +2896,8 @@ void vk::textures::Report()
          " a fallback because the shader declares another kind",
          g.uploads, (unsigned long long)(g.uploadedBytes / 1024), g.failures,
          (unsigned long long)g.descriptorsWritten, (unsigned long long)g.kindMismatches);
+    LOGI("textures: %zu image slots at most in use of %u (the highest id), %llu textures refused because the set was full",
+         g.peakSlots, vk::pipeline::ImageCount(), (unsigned long long)g.slotRefusals);
     for (const auto& [reason, count] : g.failureReasons)
         LOGI("textures:   %6u  %s", count, reason.c_str());
     if (g.linearisedRefused)

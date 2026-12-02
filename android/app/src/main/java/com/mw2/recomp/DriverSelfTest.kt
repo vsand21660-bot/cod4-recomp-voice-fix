@@ -37,10 +37,24 @@ object DriverSelfTest {
         val opened: String = "",
         /** The same frame drawn other ways after a textured draw failed (selftest.cpp, Variant), each "name ok" or "name FAILED (what)". */
         val variants: String = "",
+        /**
+         * The way the renderer draws on this driver instead of its usual one (selftest.cpp, Form), or "": the
+         * frame drawn as the renderer usually draws failed ([usual] says how) and drawn this way it passed, so
+         * the test passed. The game is told it (GameActivity.applyDriver, MW2_DRIVER_FORM).
+         */
+        val form: String = "",
+        /** Why the frame drawn the usual way failed, where [form] saved the test; else "". */
+        val usual: String = "",
     ) {
         /** One line for the log and a shared report. */
         fun line(): String = buildString {
-            append(if (passed) "passed" else "FAILED: $reason")
+            append(
+                when {
+                    !passed -> "FAILED: $reason"
+                    form.isNotEmpty() -> "passed drawn the $form way (the usual way it failed: $usual)"
+                    else -> "passed"
+                },
+            )
             // Which of the other ways came out right names what the driver gets wrong.
             if (variants.isNotEmpty()) append("; the frame drawn other ways: $variants")
             if (device.isNotEmpty()) append("; $device (vendor $vendorId device $deviceId), $driverName $driverInfo, Vulkan $api")
@@ -72,8 +86,11 @@ object DriverSelfTest {
             stage.isEmpty() -> if (ended) "the test's process ended before it began" else "the test did not start"
             else -> "the driver ${if (ended) "crashed" else "hung"} at ${stageName(stage)}"
         }
+        val passed = result == "pass"
+        // A form is only ever the reason a test passed: written before a result line, it is nothing without one.
+        val form = if (passed) values["form"].orEmpty() else ""
         return Result(
-            passed = result == "pass",
+            passed = passed,
             reason = reason,
             device = values["device"].orEmpty(),
             vendorId = values["vendor"].orEmpty(),
@@ -83,6 +100,8 @@ object DriverSelfTest {
             api = values["api"].orEmpty(),
             opened = values["driver"].orEmpty(),
             variants = variants.joinToString(", "),
+            form = form,
+            usual = if (form.isEmpty()) "" else values["base"].orEmpty().removePrefix("fail:"),
         )
     }
 

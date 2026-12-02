@@ -3,6 +3,8 @@
 #include <string>
 #include <vector>
 
+#include "bindings.h"
+
 // Xenos shader microcode -> SPIR-V.
 //
 // The title compiles nothing at runtime: it hands the GPU microcode its offline
@@ -182,6 +184,9 @@ namespace shader
     // coordinates, gradients or level of detail are worked out of, and
     // anything but colour that is exported, keeps its precision. Off, the
     // module is what it was without the option.
+    // `images`: the length of set 1's image arrays, the binding's
+    // (vk::pipeline::ImageCount): bindings::kImageCount but on a driver
+    // whose self-test drew only a smaller set (bindings::kSmallerImageCount).
     Translation Translate(Type type, const uint32_t* words, size_t count, bool scaled = false,
                           PixelRecord record = PixelRecord::Subgroup,
                           PixelConstants constants = PixelConstants::Arena,
@@ -189,7 +194,7 @@ namespace shader
                           VertexArena arena = VertexArena::Storage,
                           PixelArena pixels = PixelArena::Storage,
                           uint32_t readBack = 0, bool finitePosition = false, bool untested = false,
-                          bool relaxed = false);
+                          bool relaxed = false, uint32_t images = vk::bindings::kImageCount);
 
     std::string Describe(const Translation& result);
 }

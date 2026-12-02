@@ -386,7 +386,8 @@ class Prefs(context: Context) {
         for (title in Title.entries) edit.remove(KEY_CHIP_MS + title.name).remove(KEY_TWICE_FAILED + title.name)
         edit.putBoolean(KEY_DRIVER_CHOICE_MADE, false).putString(KEY_DRIVER_DIR, "").putString(KEY_DRIVER_LIB, "")
         // And the app chooses again, with what failed before forgotten (DriverAuto.run).
-        edit.remove(KEY_DRIVER_AUTO_KEY).remove(KEY_DRIVER_PICKED).remove(KEY_DRIVER_VERDICTS).remove(KEY_DRIVER_ACCEPTED)
+        edit.remove(KEY_DRIVER_AUTO_KEY).remove(KEY_DRIVER_PICKED).remove(KEY_DRIVER_VERDICTS).remove(KEY_DRIVER_FORMS)
+            .remove(KEY_DRIVER_ACCEPTED)
         edit.commit()
         // The driver the build carries is the default on the chips it is
         // for, and the phone's own elsewhere.
@@ -633,14 +634,8 @@ class Prefs(context: Context) {
      * shown again.
      */
     var driverVerdicts: Map<String, String>
-        get() = (store.getString(KEY_DRIVER_VERDICTS, "") ?: "").lineSequence().mapNotNull { line ->
-            val at = line.indexOf('\t')
-            if (at <= 0) null else line.substring(0, at) to line.substring(at + 1)
-        }.toMap()
-        set(value) = store.edit().putString(
-            KEY_DRIVER_VERDICTS,
-            value.entries.joinToString("\n") { "${it.key}\t${it.value.replace('\n', ' ').replace('\t', ' ')}" },
-        ).commit().let { }
+        get() = readMap(KEY_DRIVER_VERDICTS)
+        set(value) = writeMap(KEY_DRIVER_VERDICTS, value)
 
     fun noteDriverVerdict(id: String, verdict: String) {
         driverVerdicts = driverVerdicts + (id to verdict)
@@ -650,6 +645,31 @@ class Prefs(context: Context) {
     fun noteDriverPicture(id: String) {
         noteDriverVerdict(id, DriverGate.afterFirstFrames(driverVerdicts[id]))
     }
+
+    /**
+     * The way the renderer is to draw on each driver whose self-test passed
+     * only when its frame was drawn another way (DriverSelfTest.Result.form,
+     * runtime/gpu/vulkan/selftest.cpp), by the names [driverVerdicts] uses;
+     * forgotten with them. A driver without an entry is drawn the usual way.
+     */
+    var driverForms: Map<String, String>
+        get() = readMap(KEY_DRIVER_FORMS)
+        set(value) = writeMap(KEY_DRIVER_FORMS, value)
+
+    fun noteDriverForm(id: String, form: String) {
+        driverForms = if (form.isEmpty()) driverForms - id else driverForms + (id to form)
+    }
+
+    private fun readMap(key: String): Map<String, String> =
+        (store.getString(key, "") ?: "").lineSequence().mapNotNull { line ->
+            val at = line.indexOf('\t')
+            if (at <= 0) null else line.substring(0, at) to line.substring(at + 1)
+        }.toMap()
+
+    private fun writeMap(key: String, value: Map<String, String>) = store.edit().putString(
+        key,
+        value.entries.joinToString("\n") { "${it.key}\t${it.value.replace('\n', ' ').replace('\t', ' ')}" },
+    ).commit().let { }
 
     /**
      * The failure of a driver (DriverGate.failure) that the player has said
@@ -1132,6 +1152,7 @@ class Prefs(context: Context) {
         private const val KEY_DRIVER_AUTO_KEY = "driverAutoKey"
         private const val KEY_DRIVER_PICKED = "driverPicked"
         private const val KEY_DRIVER_VERDICTS = "driverVerdicts"
+        private const val KEY_DRIVER_FORMS = "driverForms"
         private const val KEY_DRIVER_ACCEPTED = "driverAccepted"
         private const val KEY_DRIVER_VERDICTS_KEY = "driverVerdictsKey"
         private const val KEY_DRIVER_NOTICE = "driverNotice"
