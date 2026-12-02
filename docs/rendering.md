@@ -114,6 +114,13 @@ depth and stencil tests alone sent again after every bind; the stencil
 reference and masks alone after every bind, or all of it at the start of every
 rendering instance, left it broken.
 
+Advanced Warfare's first-person left forearm (the khaki sleeve and glove,
+Throttle / `df_baghdad`) was the same loss on the K56: before the setting it
+drew the wrist ring and a dark sliver, with it the whole arm as on the PC
+build, and `MW2_STATE_AFTER_BIND=0` on the same build takes the arm away again
+(2 December 2026, K56, `MW2_DUMP_FRAMES` frame 3600 of both runs, the
+first-visit budget on or off).
+
 Primitives 1-6 map to Vulkan's point, line and triangle topologies, and 12 (line
 loop) to a line strip. 8 (rectangle list) becomes triangles `a b c a c d`, with
 a fourth vertex `v0 + v2 - v1` appended per rectangle, computed per dword as a
