@@ -147,6 +147,9 @@ class Measurements:
     flash_moving: np.ndarray  # share of the frame that changed between the frames either side
     flash_x: np.ndarray       # where that patch is, as fractions of the frame
     flash_y: np.ndarray
+    flash_wide: np.ndarray    # that patch's width and height as fractions of the frame's
+    flash_high: np.ndarray
+    flash_lit: np.ndarray     # 1 where the patch is brighter than in both neighbours, 0 where it is darker
     blocks: np.ndarray        # rectangles of one size standing out from their surround
     blocks_regular: np.ndarray  # how nearly they stand on one lattice, 0-1
     blocks_side: np.ndarray   # their side in pixels of a frame 1920 wide
@@ -163,7 +166,8 @@ class Measurements:
     @classmethod
     def load(cls, path):
         with np.load(path) as stored:
-            values = {name: stored[name] for name in cls.__dataclass_fields__ if name not in ("size", "extra")}
+            values = {name: stored[name] if name in stored.files else np.zeros(len(stored["seconds"]), np.float32)
+                      for name in cls.__dataclass_fields__ if name not in ("size", "extra")}
             return cls(size=tuple(int(v) for v in stored["size"]), **values)
 
 
@@ -279,6 +283,8 @@ FLASH_MOVED_ALIKE = 0.35
 # The largest patches of a frame are tried in turn: behind a post that moved
 # there may be a patch that flashed.
 FLASH_PATCHES = 4
+# What `flash` returns, in the order of the rows it is kept in.
+FLASH_ROWS = ("flash", "flash_moving", "flash_x", "flash_y", "flash_wide", "flash_high", "flash_lit")
 # A post, a pillar or a wall's edge the player strafes past close moves
 # further in a frame than FLASH_REACH looks, and is in neither neighbour: an
 # upright band from the top of the picture down most of it, narrow, while
@@ -357,8 +363,10 @@ def flash(before, frame, after, seen):
         if _upright_band(box, seen, moving):
             continue
         height, width = frame.shape
-        return pixels / float(seen.sum()), moving, across / width, down / height
-    return 0.0, moving, 0.0, 0.0
+        left, top, wide, high = box
+        lit = float((2 * frame - before - after)[top:top + high, left:left + wide].mean() > 0)
+        return (pixels / float(seen.sum()), moving, across / width, down / height, wide / width, high / height, lit)
+    return 0.0, moving, 0.0, 0.0, 0.0, 0.0, 0.0
 
 
 def measure(frames, mask="hud", progress=None):
@@ -400,7 +408,7 @@ def measure(frames, mask="hud", progress=None):
         rows["white"].append(float((values > 235).mean()))
         rows["darkest"].append(float(np.percentile(values, 5)))
         rows["spread"].append(float(values.std()))
-        for name in ("flash", "flash_moving", "flash_x", "flash_y"):
+        for name in FLASH_ROWS:
             rows[name].append(0.0)
         if last is None:
             change, moved = 0.0, 0.0
@@ -416,7 +424,7 @@ def measure(frames, mask="hud", progress=None):
         if not repeated:
             if earlier is not None:
                 found = flash(earlier, last, small, seen)
-                for name, value in zip(("flash", "flash_moving", "flash_x", "flash_y"), found):
+                for name, value in zip(FLASH_ROWS, found):
                     rows[name][last_row] = value
             earlier, last, last_row = last, small, row
         number, regular, side = block_lattice(picture, block_keep)

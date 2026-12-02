@@ -73,6 +73,30 @@ class PictureChecks(unittest.TestCase):
         cv2.fillPoly(lit, [np.array([[100, 500], [900, 150], [900, 420]])], (235, 240, 250))
         return lit
 
+    def bar(self, picture, left=300, wide=14):
+        lit = picture.copy()
+        lit[60:420, left:left + wide] = (235, 240, 250)
+        return lit
+
+    def test_rain_bar_is_said_where_it_rains_and_failed_elsewhere(self):
+        # A drop close to the camera, the view standing: a bright bar 1.5% of the picture wide, two thirds of it high.
+        still = [scene()] * 60
+        still[20] = self.bar(still[20])
+        self.assertEqual(checks(still).get("local-flicker"), detectors.FAIL)
+        self.assertEqual(checks(still, rain=True).get("local-flicker"), detectors.NOTE)
+        # A broad patch is not a drop, nor a squat one, nor one that went dark for a frame.
+        broad = [scene()] * 60
+        broad[20] = self.bar(broad[20], wide=90)
+        self.assertEqual(checks(broad, rain=True).get("local-flicker"), detectors.FAIL)
+        squat = [scene()] * 60
+        squat[20] = squat[20].copy()
+        squat[20][150:300, 300:340] = (235, 240, 250)
+        self.assertEqual(checks(squat, rain=True).get("local-flicker"), detectors.FAIL)
+        dark = [scene()] * 60
+        dark[20] = dark[20].copy()
+        dark[20][60:420, 300:314] = 0
+        self.assertEqual(checks(dark, rain=True).get("local-flicker"), detectors.FAIL)
+
     def test_patch_lit_for_one_frame(self):
         pictures = drifting(60)
         pictures[20] = self.wedge(pictures[20])
@@ -321,6 +345,38 @@ class ZombiesGameOver(unittest.TestCase):
         self.assertIsNone(log.game_over_at)
         self.assertIsNone(play_log(30).game_over_at)
 
+    def test_a_cut_of_the_opening_film_is_said_not_failed(self):
+        # One picture between two black ones, 1 s after the level came into play (The Giant's film cuts so).
+        black = np.zeros((HEIGHT, WIDTH, 3), np.uint8)
+        pictures = [black] * 20 + [scene()] + [black] * 20
+        self.assertEqual(checks(pictures, rate=10.0, log=zombies_log(40, 35)).get("flicker"), detectors.NOTE)
+        # The same in the middle of play is a fault.
+        play = drifting(20) + [cv2.add(scene(), 40)] + drifting(20)
+        self.assertEqual(checks(play, rate=10.0, log=zombies_log(40, 35)).get("flicker"), detectors.FAIL)
+
+    def test_flashes_are_remarked_from_the_player_going_down(self):
+        t = detectors.Thresholds()
+        log = zombies_log(40, 20)
+        # Before the game ended nothing is changed; from 3.5 s ahead of the line the checks only remark.
+        self.assertEqual(detectors.combat_start(None, log, t), 20.0 - t.down_lead)
+        self.assertEqual(detectors.combat_start(10.0, log, t), 10.0)
+        self.assertEqual(detectors.combat_start(19.0, log, t), 16.5)
+        self.assertIsNone(detectors.combat_start(None, play_log(30), t))
+        self.assertEqual(detectors.combat_start(12.0, None, t), 12.0)
+        # A patch lit for one frame under it is a note, before it a fault: ten pictures a second, 2 s of lead.
+        pictures = drifting(250)
+
+        def flash_at(frame):
+            lit = list(pictures)
+            lit[frame] = PictureChecks.wedge(None, lit[frame])
+            return lit
+
+        start = detectors.combat_start(None, log, t)
+        self.assertEqual(checks(flash_at(200), rate=10.0, log=log, offset=0.0, combat_from=start).get("local-flicker"),
+                         detectors.NOTE)
+        self.assertEqual(checks(flash_at(100), rate=10.0, log=log, offset=0.0, combat_from=start).get("local-flicker"),
+                         detectors.FAIL)
+
     def test_frozen_under_the_game_over_screen_is_said_not_failed(self):
         # Ten pictures a second; the picture stands still from 25 s for four seconds.
         pictures = drifting(250) + [scene(2)] * 40 + drifting(20)
@@ -463,7 +519,38 @@ class Scenarios(unittest.TestCase):
             # The player fires in the fight alone: a shot's flash in the calm part would be taken for flicker.
             self.assertEqual(bool(fired), scenario.combat_from is not None)
             self.assertTrue(all(at >= scenario.combat_from for at in fired))
-            self.assertIn(scenario.game, scenarios.DISC_IMAGES)
+            if not scenario.prepared:
+                self.assertIn(scenario.game, scenarios.DISC_IMAGES)
+
+    def test_a_level_is_walked_live_from_where_the_log_says_it_began(self):
+        levels = [scenario for scenario in scenarios.SUITE if scenario.level is not None]
+        self.assertTrue(levels)
+        for scenario in levels:
+            # The walk is not in the fixed script: its times would be the ones of a load that was another.
+            self.assertNotIn("ly+", scenario.input_script())
+            entries = [entry.split(":") for entry in scenario.live_script().split(",")]
+            for parts in entries:
+                self.assertIn(len(parts), (2, 3), parts)
+                float(parts[0])
+            self.assertTrue(any(parts[1] == "ly+" for parts in entries))
+            fired = [float(parts[0]) for parts in entries if parts[1] == "rt"]
+            self.assertTrue(all(at >= scenario.level_walk_from + scenario.combat_after for at in fired))
+            # The title's lobby is the log's first level.
+            log = gamelog.GameLog(plays_from=[6.3, 60.5])
+            self.assertEqual(scenario.judged_from(log), 60.5)
+            self.assertEqual(scenario.combat_at(log), 60.5 + scenario.combat_after)
+            # Before the level is in play it is the scenario's own second.
+            self.assertEqual(scenario.judged_from(gamelog.GameLog(plays_from=[6.3])), scenario.play_from)
+
+    def test_black_ops_iii_runs_in_the_app_that_is_set_up(self):
+        bo3 = [scenario for scenario in scenarios.SUITE if scenario.game == "bo3"]
+        self.assertEqual({scenario.name for scenario in bo3}, {"bo3-soe", "bo3-giant", "bo3-bots"})
+        self.assertTrue(all(scenario.prepared for scenario in bo3))
+        self.assertEqual(scenarios.named("bo3-giant").needs_pack, "The Giant")
+        # What dims the picture or covers it is off in a run: the first-run help, the touch controls, the statistics.
+        self.assertTrue(device.RUN_PREFS["seenGameHelp"])
+        self.assertFalse(device.RUN_PREFS["touchControls"])
+        self.assertFalse(device.RUN_PREFS["showStats"])
 
 
 if __name__ == "__main__":
