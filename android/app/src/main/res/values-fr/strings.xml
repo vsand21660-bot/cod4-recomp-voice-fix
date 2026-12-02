@@ -789,4 +789,8 @@
     <string name="status_disc_not_set">%1$s se joue depuis son fichier .iso, et aucun n\'est défini : le dossier du jeu ne contient que les exécutables, et le fichier .iso n\'a été trouvé ni à son ancien emplacement ni dans Download. Choisis-le à nouveau ; tes sauvegardes sont conservées.</string>
     <string name="choose_disc_image">Choisir le fichier .iso</string>
     <string name="notice_preparing_graphics">Préparation des graphismes de ce niveau (première visite seulement)…</string>
+    <string name="driver_gate_title">Le pilote graphique de ce téléphone ne peut pas encore faire tourner le jeu</string>
+    <string name="driver_gate_message">L’app a dessiné une petite image de test avec le pilote graphique de ce téléphone, et le résultat est faux (%1$s).\n\nLe jeu afficherait très probablement un écran noir, ou une partie seulement de son image. C’est le pilote de la puce graphique du téléphone qui est en cause, pas quelque chose que vous avez fait (%2$s).\n\nTouchez Partager le journal et envoyez-le-nous, pour que le jeu puisse fonctionner sur cette puce. Vous pouvez quand même essayer le jeu tel quel.</string>
+    <string name="driver_gate_try">Essayer quand même</string>
+    <string name="driver_checking">Vérification du pilote graphique de ce téléphone…</string>
 </resources>

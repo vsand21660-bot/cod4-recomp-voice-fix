@@ -787,4 +787,8 @@
     <string name="status_disc_not_set">%1$sは.isoファイルから起動しますが、設定されていません。ゲームフォルダーには実行ファイルしかなく、.isoファイルは元の場所にもDownloadにも見つかりませんでした。選び直してください。セーブデータはそのまま残ります。</string>
     <string name="choose_disc_image">.isoファイルを選ぶ</string>
     <string name="notice_preparing_graphics">このレベルのグラフィックスを準備しています(初回のみ)…</string>
+    <string name="driver_gate_title">この端末のグラフィックドライバーでは、まだゲームを実行できません</string>
+    <string name="driver_gate_message">アプリがこの端末のグラフィックドライバーで小さなテスト画像を描画しましたが、結果が正しくありませんでした（%1$s）。\n\nゲームは、真っ黒な画面になるか、画面の一部しか表示されない可能性が高いです。原因は端末のグラフィックチップのドライバーで、あなたの操作のせいではありません（%2$s）。\n\n「ログを共有」をタップして私たちに送ってください。このチップでゲームが動くようにするために役立ちます。このままゲームを試すこともできます。</string>
+    <string name="driver_gate_try">それでも試す</string>
+    <string name="driver_checking">この端末のグラフィックドライバーを確認しています…</string>
 </resources>

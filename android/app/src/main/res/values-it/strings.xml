@@ -789,4 +789,8 @@
     <string name="status_disc_not_set">%1$s si gioca dal suo file .iso, e non ne è impostato nessuno: la cartella del gioco contiene solo gli eseguibili, e il file .iso non è stato trovato dov\'era né in Download. Sceglilo di nuovo; i salvataggi restano.</string>
     <string name="choose_disc_image">Scegli il file .iso</string>
     <string name="notice_preparing_graphics">Preparazione della grafica per questo livello (solo la prima volta)…</string>
+    <string name="driver_gate_title">Il driver grafico di questo telefono non può ancora eseguire il gioco</string>
+    <string name="driver_gate_message">L’app ha disegnato una piccola immagine di prova con il driver grafico di questo telefono e il risultato era sbagliato (%1$s).\n\nIl gioco molto probabilmente mostrerebbe una schermata nera, o solo una parte della sua immagine. È il driver del chip grafico del telefono, non qualcosa che hai fatto tu (%2$s).\n\nTocca Condividi log e mandacelo, così il gioco potrà essere fatto funzionare su questo chip. Puoi comunque provare il gioco così com’è.</string>
+    <string name="driver_gate_try">Prova comunque</string>
+    <string name="driver_checking">Controllo del driver grafico di questo telefono…</string>
 </resources>

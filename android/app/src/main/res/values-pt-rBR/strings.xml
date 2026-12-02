@@ -789,4 +789,8 @@
     <string name="status_disc_not_set">%1$s roda a partir do arquivo .iso, e nenhum está definido: a pasta do jogo tem só os executáveis, e o arquivo .iso não foi encontrado onde estava nem em Download. Escolha-o de novo; seus saves ficam.</string>
     <string name="choose_disc_image">Escolher o arquivo .iso</string>
     <string name="notice_preparing_graphics">Preparando os gráficos desta fase (somente na primeira vez)…</string>
+    <string name="driver_gate_title">O driver gráfico deste celular ainda não consegue rodar o jogo</string>
+    <string name="driver_gate_message">O app desenhou uma pequena imagem de teste com o driver gráfico deste celular e o resultado saiu errado (%1$s).\n\nO jogo provavelmente mostraria uma tela preta, ou só parte da imagem. O problema é do driver do chip gráfico do celular, não algo que você fez (%2$s).\n\nToque em Compartilhar log e envie para nós, para que o jogo possa funcionar neste chip. Você ainda pode tentar o jogo como está.</string>
+    <string name="driver_gate_try">Tentar mesmo assim</string>
+    <string name="driver_checking">Verificando o driver gráfico deste celular…</string>
 </resources>
