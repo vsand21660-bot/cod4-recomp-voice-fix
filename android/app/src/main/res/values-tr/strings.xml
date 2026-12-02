@@ -788,4 +788,8 @@
     <string name="status_disc_not_set">%1$s kendi .iso dosyasından çalışır ve ayarlı bir dosya yok: oyun klasöründe yalnızca çalıştırılabilir dosyalar var ve .iso dosyası ne eski yerinde ne de Download klasöründe bulundu. Yeniden seç; kayıtların kalır.</string>
     <string name="choose_disc_image">.iso dosyasını seç</string>
     <string name="notice_preparing_graphics">Bu bölüm için grafikler hazırlanıyor (yalnızca ilk ziyarette)…</string>
+    <string name="driver_gate_title">Bu telefonun grafik sürücüsü oyunu henüz çalıştıramıyor</string>
+    <string name="driver_gate_message">Uygulama, bu telefonun grafik sürücüsüyle küçük bir test resmi çizdi ve sonuç yanlış çıktı (%1$s).\n\nOyun büyük olasılıkla siyah bir ekran ya da görüntünün yalnızca bir kısmını gösterir. Sorun telefonun grafik çipinin sürücüsünde, senin yaptığın bir şeyde değil (%2$s).\n\n“Günlüğü paylaş”a dokunup bize gönder; böylece oyun bu çipte çalışacak hale getirilebilir. Oyunu yine de olduğu gibi deneyebilirsin.</string>
+    <string name="driver_gate_try">Yine de dene</string>
+    <string name="driver_checking">Bu telefonun grafik sürücüsü denetleniyor…</string>
 </resources>

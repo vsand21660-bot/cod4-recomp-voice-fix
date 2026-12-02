@@ -790,4 +790,8 @@
     <string name="status_disc_not_set">%1$s działa z pliku .iso, a żaden nie jest ustawiony: folder gry ma tylko pliki wykonywalne, a pliku .iso nie znaleziono ani w dawnym miejscu, ani w Download. Wybierz go ponownie; zapisy gry zostaną.</string>
     <string name="choose_disc_image">Wybierz plik .iso</string>
     <string name="notice_preparing_graphics">Przygotowywanie grafiki dla tego poziomu (tylko przy pierwszej wizycie)…</string>
+    <string name="driver_gate_title">Sterownik grafiki tego telefonu nie może jeszcze uruchomić gry</string>
+    <string name="driver_gate_message">Aplikacja narysowała mały obraz testowy za pomocą sterownika grafiki tego telefonu, ale wynik był błędny (%1$s).\n\nGra najprawdopodobniej pokaże czarny ekran albo tylko część obrazu. To wina sterownika układu graficznego telefonu, a nie twoich działań (%2$s).\n\nStuknij Udostępnij log i wyślij go nam, aby można było sprawić, że gra zadziała na tym układzie. Nadal możesz spróbować uruchomić grę tak, jak jest.</string>
+    <string name="driver_gate_try">Spróbuj mimo to</string>
+    <string name="driver_checking">Sprawdzanie sterownika grafiki tego telefonu…</string>
 </resources>

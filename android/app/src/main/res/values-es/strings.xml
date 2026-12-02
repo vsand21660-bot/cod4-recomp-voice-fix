@@ -789,4 +789,8 @@
     <string name="status_disc_not_set">%1$s se juega desde su archivo .iso y no hay ninguno configurado: la carpeta del juego solo tiene los ejecutables y el archivo .iso no se encontró donde estaba ni en Download. Elígelo de nuevo; tus partidas guardadas se conservan.</string>
     <string name="choose_disc_image">Elegir el archivo .iso</string>
     <string name="notice_preparing_graphics">Preparando los gráficos de este nivel (solo la primera vez)…</string>
+    <string name="driver_gate_title">El controlador gráfico de este teléfono todavía no puede ejecutar el juego</string>
+    <string name="driver_gate_message">La app dibujó una pequeña imagen de prueba con el controlador gráfico de este teléfono y el resultado fue incorrecto (%1$s).\n\nLo más probable es que el juego muestre una pantalla negra, o solo una parte de su imagen. Es el controlador del chip gráfico del teléfono, no algo que hayas hecho tú (%2$s).\n\nToca Compartir registro y envíanoslo para que el juego pueda funcionar en este chip. Aun así, puedes probar el juego tal como está.</string>
+    <string name="driver_gate_try">Probar de todos modos</string>
+    <string name="driver_checking">Comprobando el controlador gráfico de este teléfono…</string>
 </resources>

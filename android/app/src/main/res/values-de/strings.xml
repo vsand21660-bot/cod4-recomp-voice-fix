@@ -788,4 +788,8 @@
     <string name="status_disc_not_set">%1$s läuft von seiner .iso-Datei, und keine ist eingestellt: Der Spielordner enthält nur die ausführbaren Dateien, und die .iso-Datei wurde weder am alten Ort noch in Download gefunden. Wähle sie erneut aus; deine Spielstände bleiben erhalten.</string>
     <string name="choose_disc_image">.iso-Datei wählen</string>
     <string name="notice_preparing_graphics">Grafik für dieses Level wird vorbereitet (nur beim ersten Besuch) …</string>
+    <string name="driver_gate_title">Der Grafiktreiber dieses Handys kann das Spiel noch nicht ausführen</string>
+    <string name="driver_gate_message">Die App hat mit dem Grafiktreiber dieses Handys ein kleines Testbild gezeichnet, und es ist falsch herausgekommen (%1$s).\n\nDas Spiel würde höchstwahrscheinlich einen schwarzen Bildschirm oder nur einen Teil seines Bildes zeigen. Schuld ist der Treiber des Grafikchips im Handy, nicht etwas, das du getan hast (%2$s).\n\nTippe auf „Log teilen“ und schick es uns, damit das Spiel auf diesem Chip zum Laufen gebracht werden kann. Du kannst das Spiel trotzdem so versuchen.</string>
+    <string name="driver_gate_try">Trotzdem versuchen</string>
+    <string name="driver_checking">Der Grafiktreiber dieses Handys wird geprüft…</string>
 </resources>

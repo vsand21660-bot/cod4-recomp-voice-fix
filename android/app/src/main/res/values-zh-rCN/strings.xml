@@ -787,4 +787,8 @@
     <string name="status_disc_not_set">%1$s 从它的 .iso 文件运行，但尚未设置：游戏文件夹里只有可执行文件，在原来的位置和 Download 中都没有找到 .iso 文件。请重新选择；你的存档会保留。</string>
     <string name="choose_disc_image">选择 .iso 文件</string>
     <string name="notice_preparing_graphics">正在为此关卡准备图形(仅首次进入)…</string>
+    <string name="driver_gate_title">这部手机的图形驱动暂时无法运行游戏</string>
+    <string name="driver_gate_message">应用用这部手机的图形驱动画了一张小的测试图，结果不对（%1$s）。\n\n游戏很可能会显示黑屏，或只显示部分画面。问题出在手机图形芯片的驱动上，不是你的操作造成的（%2$s）。\n\n请点“分享日志”并发给我们，这样才能让游戏在这款芯片上运行。你仍然可以按现状试玩。</string>
+    <string name="driver_gate_try">仍然尝试</string>
+    <string name="driver_checking">正在检查这部手机的图形驱动…</string>
 </resources>

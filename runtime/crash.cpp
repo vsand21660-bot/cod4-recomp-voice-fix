@@ -175,14 +175,23 @@ namespace
     struct sigaction g_before[std::size(kFatal)];
 #endif
 
-    void EndOfFault(int sig, siginfo_t* info, void* uctx, bool sent)
+    // How far this thread's report of a fault has got: 0 not reporting, 1
+    // writing the header and the backtraces, 2 in crash::OnFault (the
+    // end-of-run reports). The report allocates (stdio, std::string, what
+    // crash::OnFault prints), so it can fault itself, and a fault taken
+    // inside it comes back to these handlers on the same thread. Without
+    // this, a player's log (C0127) was 76 KB of one report repeated: a heap
+    // scudo found broken made malloc abort() inside the report, bionic's
+    // abort() unblocks SIGABRT and raises it on the calling thread, the
+    // handler began the report again, the same malloc aborted again, and the
+    // fault that began it was in none of the copies.
+    thread_local int t_reporting = 0;
+
+    // The end of a fatal signal on this thread: the system's handler, which
+    // writes the tombstone and ends the process (signal_forward.h).
+    void HandOnToSystem(int sig, siginfo_t* info, void* uctx, bool sent)
     {
-        crash::OnFault();
 #ifdef MW2_ANDROID
-        static std::atomic<bool> ending{ false };
-        if (ending.exchange(true)) for (;;) pause();
-        // The report went through a pipe another thread reads into the log.
-        android::SettleStandardStreams();
         for (size_t i = 0; i < std::size(kFatal); i++)
             if (kFatal[i] == sig) signal_forward::End(g_before[i], sig, info, uctx, sent);
 #else
@@ -191,12 +200,53 @@ namespace
 #endif
     }
 
+    void EndOfFault(int sig, siginfo_t* info, void* uctx, bool sent)
+    {
+        t_reporting = 2;
+        // MW2_DEBUG_CRASH_IN_REPORT=1: abort() inside the report, on purpose,
+        // to see that a fault in the report is the end of it (docs/switches.md).
+        if (const char* in = std::getenv("MW2_DEBUG_CRASH_IN_REPORT"); in && *in == '1') std::abort();
+        crash::OnFault();
+#ifdef MW2_ANDROID
+        static std::atomic<bool> ending{ false };
+        if (ending.exchange(true)) for (;;) pause();
+        // The report went through a pipe another thread reads into the log.
+        android::SettleStandardStreams();
+#endif
+        HandOnToSystem(sig, info, uctx, sent);
+    }
+
+    // A fault taken by a thread that is already reporting one (t_reporting).
+    // Written with write(): nothing here may allocate.
+    void FaultInReport(int sig, siginfo_t* info, void* uctx, bool sent)
+    {
+        if (t_reporting == 1)
+        {
+            // The dump itself failed: what it wrote is in the log, the rest of
+            // it is dropped, and the end-of-run reports are tried once.
+            static const char dump[] =
+                "\n[E] ---- a second fault while this report was being written: the rest of it is dropped ----\n";
+            (void)!::write(STDERR_FILENO, dump, sizeof dump - 1);
+            EndOfFault(sig, info, uctx, sent);
+            return;
+        }
+        static const char reports[] =
+            "\n[E] ---- a second fault inside the end-of-run reports: no more is written, the system's report follows ----\n";
+        (void)!::write(STDERR_FILENO, reports, sizeof reports - 1);
+#ifdef MW2_ANDROID
+        android::SettleStandardStreams();
+#endif
+        HandOnToSystem(sig, info, uctx, sent);
+    }
+
 #ifdef MW2_ANDROID
     // abort() and a system call the device's policy refuses: a driver that
     // gives up, an uncaught C++ exception, a fortified libc call. Neither is
     // a fault at an address, so the report is the thread's stack.
     void SentSignalHandler(int sig, siginfo_t* info, void* uctx)
     {
+        if (t_reporting) { FaultInReport(sig, info, uctx, true); return; }
+        t_reporting = 1;
         std::fprintf(stderr, "\n[E] ---- the process is ending on %s ----\n",
                      sig == SIGABRT ? "SIGABRT: abort() was called (a failed assertion, an uncaught"
                                       " exception, or a driver giving up)"
@@ -229,6 +279,8 @@ namespace
         // A thread's stack being written when the unwinder faulted: the walk
         // ends there and the run goes on (unwind_guard.h, case C0062).
         if (sig == SIGILL || sig == SIGSEGV || sig == SIGBUS) unwind_guard::Leave();
+        if (t_reporting) { FaultInReport(sig, info, uctx, false); return; }
+        t_reporting = 1;
 
         uint8_t* base = guest::Base();
         void* addr = info->si_addr;
