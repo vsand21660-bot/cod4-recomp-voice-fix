@@ -4,6 +4,7 @@
 #include "guest.h"
 #include "log.h"
 #include "stutters.h"
+#include "away.h"
 #include "diagnostics.h"
 #include "env.h"
 #include "kernel/kernel.h"
@@ -90,6 +91,9 @@ void crash::RequestExit(const char* why)
         LOGI("exiting: %s", why);
         crash::StopHangMonitor();
         stutters::Ending();
+        // Nothing held at the pause gate: the shutdown joins the ring
+        // consumer and the blank timer.
+        away::Release();
         gpu::Shutdown();
         ReportAll();
         install::StartNextTitle();
@@ -349,6 +353,7 @@ int mw2::Run(int argc, char** argv)
     LOGI("thread block (r13) at %08X", pcr);
     StartDeadline();
     StartArrivalDeadline();
+    away::StartSchedule();
     crash::Step("guest", "start-up is done; the title's own code runs from here");
     LOGI("entering guest at %08X (stack %08X..%08X)", entry, stackBase, stackTop);
     LOGI("--------------------------------------------------");

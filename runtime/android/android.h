@@ -58,24 +58,8 @@ namespace android
     // What the display runs at, from the app (Display.getRefreshRate): at the
     // surface's making, and whenever the display's mode changes after it.
     double RefreshHz();
-    // The activity is not in front: nothing is presented, the sound stream
-    // is paused, and the title is held (WaitWhilePaused).
-    bool Paused();
-    // Other players are in this game (kernel::OthersHeard): a pause does
-    // not hold it, so their match goes on.
-    bool OnlineWithOthers();
-    // Blocks while the activity is not in front, until it is again or the
-    // run ends; true when it waited. The title's frame loop is held here once
-    // a frame (VdSwap), the mixer once a mixer frame, and every thread of the
-    // title's that runs out a wait's time, sleeps or yields
-    // (kernel::HoldWhileAway), so the run then uses no processor
-    // (runtime/pause_gate.h). With other players in the game it returns at
-    // once, unless `evenOnline` (the mixer: nobody hears it): the frame loop
-    // is then only slowed (PaceWhileAway).
-    bool WaitWhilePaused(bool evenOnline = false);
-    // Not in front and not held (OnlineWithOthers): the frame loop's frames
-    // are kept ten a second apart, as nobody sees them.
-    void PaceWhileAway();
+    // The activity's pause and resume close and open the pause gate
+    // (runtime/away.h), which holds the title while it is not in front.
 
     // The presenter acknowledges that it has let go of the window, which is
     // what surfaceDestroyed waits for before it returns to Android.

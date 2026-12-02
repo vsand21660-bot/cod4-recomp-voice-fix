@@ -6,6 +6,7 @@
 #include "../../crash.h"
 #include "../../console.h"
 #include "../../stutters.h"
+#include "../../away.h"
 #include "../../report.h"
 #include "../../friends.h"
 #include "../../guide.h"
@@ -1884,7 +1885,7 @@ namespace
             // Nothing to present to, or nothing worth presenting: the frames
             // the renderer finishes are let go at once, so the guest never
             // waits on a window that is not there.
-            if (!g.surface || !g.swapchain || android::Paused())
+            if (!g.surface || !g.swapchain || away::Paused())
             {
                 LetGo();
                 std::unique_lock lock(g.lock);
@@ -2070,7 +2071,7 @@ void vk::WaitUntilTaken(uint64_t serial, bool (*meanwhile)())
     // The activity is not in front: there is no surface to copy the frame
     // out to, and waiting a quarter of a second for one, every frame, is a
     // game running at 4 fps in the background with the phone getting hot.
-    if (android::Paused())
+    if (away::Paused())
     {
         std::lock_guard lock(g.lock);
         while (!g.frameQueue.empty() && g.frameQueue.front().serial <= serial)

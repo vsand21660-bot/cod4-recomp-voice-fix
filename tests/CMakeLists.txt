@@ -385,6 +385,19 @@ target_link_libraries(pause-gate-test PRIVATE Threads::Threads)
 add_test(NAME pause-gate COMMAND pause-gate-test)
 set_tests_properties(pause-gate PROPERTIES TIMEOUT 60)
 
+# ---- a flip the title waits for is not held back -----------------------------
+# While away, the blank timer stops only once the title's last swap has had the
+# blanks that flip it (runtime/gpu/blank_hold.h): Black Ops III's render thread
+# spun at a whole core in the background polling for a flip that never came.
+# A render thread that polls so and the timer are both held, go on at the
+# resume, and are not held with other players heard.
+add_executable(blank-hold-test
+    "${CMAKE_CURRENT_SOURCE_DIR}/blank_hold_test.cpp")
+target_include_directories(blank-hold-test PRIVATE "${MW2_RUNTIME}")
+target_link_libraries(blank-hold-test PRIVATE Threads::Threads)
+add_test(NAME blank-hold COMMAND blank-hold-test)
+set_tests_properties(blank-hold PROPERTIES TIMEOUT 60)
+
 # ---- a stall is not a pause --------------------------------------------------
 # The watchdog that dumps every thread when the title's frames stop
 # (runtime/stall_watch.h) leaves out the time the app's pause held the run, and

@@ -8,6 +8,7 @@
 #include "memory_watch.h"
 #include "internal.h"
 #include "gpu.h"
+#include "blank_hold.h"
 #include "texture_replace.h"
 #include "../crash.h"
 #include "../diagnostics.h"
@@ -15,6 +16,7 @@
 #include "../image_move.h"
 #include "../log.h"
 #include "../platform.h"
+#include "../away.h"
 #ifdef MW2_ANDROID
 #include "../android/android.h"
 #endif
@@ -187,12 +189,10 @@ namespace
             // would wait for good: the count's draws go out with the frame.
             if (g_queryAwaited.load(std::memory_order_relaxed)) vk::renderer::SubmitAwaitedQueries();
             if (++idleLaps == 10) vk::renderer::Idle();
-#ifdef MW2_ANDROID
-            // The app is not in front and the ring is read to its end: no
-            // lap until it is back, rather than ten thousand a second of
-            // nothing (android::WaitWhilePaused).
-            if (idleLaps > 10 && android::WaitWhilePaused()) idleLaps = 0;
-#endif
+            // The game is away and the ring is read to its end: no lap until
+            // it is back, rather than ten thousand a second of nothing
+            // (away::WaitWhilePaused).
+            if (idleLaps > 10 && away::WaitWhilePaused()) idleLaps = 0;
             std::this_thread::sleep_for(std::chrono::microseconds(100));
         }
         g.consumerStopped = std::chrono::steady_clock::now();
@@ -216,14 +216,16 @@ namespace
             return display ? std::chrono::nanoseconds(display) : kPeriod;
         };
         auto next = std::chrono::steady_clock::now() + kPeriod;
+        BlankHold hold;
         while (g.running.load(std::memory_order_relaxed))
         {
-#ifdef MW2_ANDROID
-            // No blank while the app is not in front: the title's handler
+            // No blank while the game is away, once every swap the title made
+            // has had the blanks that flip it (blank_hold.h: a render thread
+            // waiting for its flip spins in guest code): the title's handler
             // is guest code, and the threads it wakes would wake for nothing.
-            // Back, the blanks go on from then (android::WaitWhilePaused).
-            if (android::WaitWhilePaused()) next = std::chrono::steady_clock::now() + period();
-#endif
+            // Back, the blanks go on from then (away::WaitWhilePaused).
+            if (hold.Flipped(g.frames.load(std::memory_order_relaxed)) && away::WaitWhilePaused())
+                next = std::chrono::steady_clock::now() + period();
             // The console's clock interrupt moves the time stamp bundle on every
             // millisecond (Xenia's timer does the same), and the title's
             // millisecond clock is its tick count. Moved on only at a blank,
@@ -245,9 +247,17 @@ namespace
             next = (now - next > blank * 4) ? now + blank : next + blank;
 
             g.vblanks++;
+            // What this blank can flip: the swaps made before it, with their
+            // packets executed (the consumer out of its batch, and nothing
+            // written to the ring since it began it).
+            const uint64_t swaps = g.frames.load(std::memory_order_relaxed);
+            const bool ringRead = !g_inBatch.load(std::memory_order_acquire) &&
+                                  (*GuestPtr<be32>(kCpRbWptr) & g.ring.mask) ==
+                                      g_batchWptr.load(std::memory_order_relaxed);
             *GuestPtr<be32>(kDisplayStatus) = kDisplayStatusVBlank;
             std::lock_guard<std::mutex> turn(g.guestCall);
             RaiseInterrupt(kVBlankSource);
+            hold.Raised(swaps, ringRead);
         }
     }
 
@@ -271,10 +281,8 @@ namespace
             const Clock::time_point now = Clock::now();
             const uint64_t shown = vk::PresentedFrames();
             bool watching = vk::Running();
-#ifdef MW2_ANDROID
             // Out of sight nothing is presented, and that is no stall.
-            watching = watching && !android::Paused();
-#endif
+            watching = watching && !away::Paused();
             if (!watching || shown != lastShown)
             {
                 lastShown = shown;
