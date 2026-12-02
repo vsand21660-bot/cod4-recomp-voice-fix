@@ -614,6 +614,48 @@ namespace vk::renderer::detail
         }
         return named;
     }
+
+    // The surface a clearing rectangle is drawn into (DrawInSlot has why): the
+    // one of its row with the lowest sample count that is there, or the one
+    // its registers name. One answer for the draw and for the draw foreseen
+    // (vk::renderer::Foresee), whose pipeline has that surface's sample count.
+    struct ClearedSurface { uint32_t pitch, samples; };
+    ClearedSurface SurfaceOfClear(const gpu::RegisterFile& r)
+    {
+        const gpu::SurfaceInfo surface{ r[gpu::RB_SURFACE_INFO] };
+        const gpu::ColorInfo colour{ r[gpu::RB_COLOR_INFO] };
+        ClearedSurface use{ surface.Pitch(), surface.MsaaSamples() };
+        const uint32_t row = surface.Pitch() << surface.MsaaSamples();
+        const uint32_t format = uint32_t(ColourFormatFor(colour.Format()));
+        // A surface with one sample a pixel is described at 4x too, at half
+        // its pitch: 4x doubles the columns as well as the rows. A title's
+        // split screen clears the surface its half-size effects are drawn
+        // into so (pitch 560 at 1x, 280 at 4x); left to an image of its
+        // own, the clear never reached the surface, and each view was what
+        // the effects of every frame so far had added up to: white.
+        const auto sameRow = [&](const TargetKey& key) {
+            return (key.pitch << key.samples) == row ||
+                   (key.samples == 0 && surface.MsaaSamples() == 2 && key.pitch == surface.Pitch() * 2);
+        };
+        for (const auto& [key, target] : g.targets)
+            if (!key.depth && key.baseTile == colour.BaseTile() && key.format == format &&
+                key.samples < use.samples && sameRow(key) &&
+                key.scale == PassScale(r[gpu::RB_DEPTH_INFO], key.samples))
+            {
+                if (key.samples == 0 && (key.pitch << key.samples) != row)
+                {
+                    static bool said = false;
+                    if (!said)
+                    {
+                        said = true;
+                        LOGI("renderer: a 4x clear of pitch %u at tile %u is drawn into the 1x surface of"
+                             " pitch %u there", surface.Pitch(), colour.BaseTile(), key.pitch);
+                    }
+                }
+                use = { key.pitch, key.samples };
+            }
+        return use;
+    }
 }
 
 void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall& call, bool& full)
@@ -851,36 +893,9 @@ void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall
     uint32_t useSamples = surface.MsaaSamples();
     if (clearRectangles)
     {
-        const uint32_t row = surface.Pitch() << surface.MsaaSamples();
-        const uint32_t format = uint32_t(ColourFormatFor(colour.Format()));
-        // A surface with one sample a pixel is described at 4x too, at half
-        // its pitch: 4x doubles the columns as well as the rows. A title's
-        // split screen clears the surface its half-size effects are drawn
-        // into so (pitch 560 at 1x, 280 at 4x); left to an image of its
-        // own, the clear never reached the surface, and each view was what
-        // the effects of every frame so far had added up to: white.
-        const auto sameRow = [&](const TargetKey& key) {
-            return (key.pitch << key.samples) == row ||
-                   (key.samples == 0 && surface.MsaaSamples() == 2 && key.pitch == surface.Pitch() * 2);
-        };
-        for (const auto& [key, target] : g.targets)
-            if (!key.depth && key.baseTile == colour.BaseTile() && key.format == format &&
-                key.samples < useSamples && sameRow(key) &&
-                key.scale == PassScale(r[gpu::RB_DEPTH_INFO], key.samples))
-            {
-                if (key.samples == 0 && (key.pitch << key.samples) != row)
-                {
-                    static bool said = false;
-                    if (!said)
-                    {
-                        said = true;
-                        LOGI("renderer: a 4x clear of pitch %u at tile %u is drawn into the 1x surface of"
-                             " pitch %u there", surface.Pitch(), colour.BaseTile(), key.pitch);
-                    }
-                }
-                usePitch = key.pitch;
-                useSamples = key.samples;
-            }
+        const ClearedSurface into = SurfaceOfClear(r);
+        usePitch = into.pitch;
+        useSamples = into.samples;
     }
 
     // MW2_TRACE_CLEARS=1: what each clearing rectangle names and where it goes.
@@ -1235,6 +1250,7 @@ void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall
             if (g.lookAhead && g.ahead.seen.insert(key).second)
             {
                 g.ahead.unforeseen++;
+                TraceUnforeseen(key);
                 gpu::detail::LookAhead(true);
             }
             // Only now is the frame before looked into: a draw with a
@@ -1798,9 +1814,9 @@ void vk::renderer::Foresee(const gpu::RegisterFile& r, const DrawCall& call)
     // What a name is made of: the same as the last draw foreseen had is the
     // same pipeline, and a frame's draws come in runs of one.
     const uint32_t state[std::size(ahead.lastState)] = {
-        r[gpu::RB_SURFACE_INFO], r[gpu::RB_COLOR_INFO], r[gpu::RB_MODECONTROL], r[gpu::RB_COLOR_MASK],
-        r[gpu::RB_BLENDCONTROL0], r[gpu::RB_COLORCONTROL], r[gpu::RB_DEPTHCONTROL], r[gpu::PA_SU_SC_MODE_CNTL],
-        r[gpu::PA_CL_VTE_CNTL], call.primitive };
+        r[gpu::RB_SURFACE_INFO], r[gpu::RB_COLOR_INFO], r[gpu::RB_DEPTH_INFO], r[gpu::RB_MODECONTROL],
+        r[gpu::RB_COLOR_MASK], r[gpu::RB_BLENDCONTROL0], r[gpu::RB_COLORCONTROL], r[gpu::RB_DEPTHCONTROL],
+        r[gpu::PA_SU_SC_MODE_CNTL], r[gpu::PA_CL_VTE_CNTL], call.primitive };
     if (ahead.lastValid && ahead.lastVertex == call.vertexHash && ahead.lastPixel == call.pixelHash &&
         !std::memcmp(state, ahead.lastState, sizeof state))
         return;
@@ -1837,17 +1853,20 @@ void vk::renderer::Foresee(const gpu::RegisterFile& r, const DrawCall& call)
     const gpu::SurfaceInfo surface{ r[gpu::RB_SURFACE_INFO] };
     if (!surface.Pitch()) return;
     const bool depthOnly = DepthOnlyPipelines() && WritesNoColour(r, edramMode, pixel->translation);
-    // The EDRAM clear's rectangles are answered with clears.
+    // The EDRAM clear's rectangles are answered with clears; a clearing
+    // rectangle of colour and depth is drawn into the surface of its row that
+    // is there, at that surface's sample count.
     const gpu::DepthControl depthState{ r[gpu::RB_DEPTHCONTROL] };
     const gpu::ViewportControl viewportControl{ r[gpu::PA_CL_VTE_CNTL] };
-    if (call.primitive == 8 && depthState.ZWrite() && depthState.ZFunc() == 7 && !viewportControl.XScale() &&
-        !viewportControl.YScale() && edramMode == gpu::EdramMode::DepthOnly)
-        return;
+    const bool clearRectangles = call.primitive == 8 && depthState.ZWrite() && depthState.ZFunc() == 7 &&
+                                 !viewportControl.XScale() && !viewportControl.YScale();
+    if (clearRectangles && edramMode == gpu::EdramMode::DepthOnly) return;
     const VkFormat colourFormat = ColourFormatFor(gpu::ColorInfo{ r[gpu::RB_COLOR_INFO] }.Format());
     if (colourFormat == VK_FORMAT_UNDEFINED) return;
+    const uint32_t samples = clearRectangles ? SurfaceOfClear(r).samples : surface.MsaaSamples();
 
     const Named named = NameOf(r, call.vertexHash, pixelName, depthOnly, colourFormat, g.depthFormat,
-                               HostSamples(surface.MsaaSamples()), topology);
+                               HostSamples(samples), topology);
     // The pipelines the consumer makes at the draw are not asked of the workers.
     if (!AsyncPipelines() || named.noColour || (vertex->library && pixel->library)) return;
     if (!ahead.seen.insert(named.key).second) return;

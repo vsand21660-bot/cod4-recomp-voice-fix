@@ -260,9 +260,15 @@ bool vk::renderer::Initialise()
                 // (MW2_ONE_PIPELINE_CREATION=0 with MW2_COMPILE_THREADS).
                 // Off unless asked: it has not been measured on a phone yet.
                 g.lookAhead = AsyncPipelines() && env::Flag("MW2_MISS_LOOKAHEAD");
+                // With several creations at once the consumer builds too
+                // while it stands still (State::missHelp).
+                const char* const help = env::Text("MW2_MISS_HELP");
+                g.missHelp = g.lookAhead && !vk::pipeline::OneCreation() && (!help || env::Flag("MW2_MISS_HELP"));
                 if (g.lookAhead)
                     LOGI("renderer: a draw whose pipeline is not built has the command stream read on for the "
-                         "pipelines the draws after it will ask for (MW2_MISS_LOOKAHEAD)");
+                         "pipelines the draws after it will ask for (MW2_MISS_LOOKAHEAD)%s",
+                         g.missHelp ? "; the renderer's thread builds one of them itself while it stands still for"
+                                      " another" : "");
             }
             // Off unless asked, a Mali included: on the K56 it left Call of
             // Duty 4's The Bog black behind the grass along the horizon,

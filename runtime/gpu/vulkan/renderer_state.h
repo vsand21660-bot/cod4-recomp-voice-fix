@@ -907,6 +907,11 @@ namespace vk::renderer::detail
         // has them built side by side while it stands still for the first.
         // The consumer's alone.
         bool lookAhead = false;
+        // With it, where the driver is given several creations at once
+        // (vk::pipeline::OneCreation off): the consumer builds the next
+        // pipeline of the frame itself while it stands still for one a worker
+        // is building (HelpWorkers; MW2_MISS_HELP=0 leaves it standing).
+        bool missHelp = false;
         struct Ahead
         {
             // The pipelines it has named or a draw has missed: one of them
@@ -919,13 +924,14 @@ namespace vk::renderer::detail
             // The shaders and registers the last draw foreseen was named
             // from: the draws after it with the same name the same pipeline.
             uint64_t lastVertex = 0, lastPixel = 0;
-            uint32_t lastState[10]{};
+            uint32_t lastState[11]{};
             bool lastValid = false;
             // Draws foreseen, the pipelines never built they named (asked of
-            // the workers), those of them a draw then used, and the draws that
-            // missed a pipeline the look-ahead had not named: each of those
-            // has the stream read again from its place.
-            uint64_t draws = 0, asked = 0, used = 0, unforeseen = 0;
+            // the workers), those of them a draw then used, the draws that
+            // missed a pipeline the look-ahead had not named (each of those
+            // has the stream read again from its place), and the pipelines
+            // the consumer built itself while it stood still (missHelp).
+            uint64_t draws = 0, asked = 0, used = 0, unforeseen = 0, helped = 0;
         };
         Ahead ahead;
         // Draws that found their slot's share of the arena full and were
@@ -1434,6 +1440,10 @@ namespace vk::renderer::detail
     // built or asked for: given to the workers behind the ones asked for
     // before it and ahead of those nothing waits for. The consumer's to call.
     void AskAhead(const PipelineKey& key, uint32_t depthControl, uint32_t modeCntl);
+    // MW2_TRACE_LOOKAHEAD=1: a draw has missed a pipeline the look-ahead had
+    // not named. Logged with those it named for the same vertex shader that no
+    // draw has asked for yet: where its naming differs from the draw's.
+    void TraceUnforeseen(const PipelineKey& key);
     // The player is told while the renderer's thread stands still for a
     // level's pipelines one after another (a Mali's, miss_budget.h): once the
     // waits of a run of them have taken a fifth of a second, until a second

@@ -1431,6 +1431,9 @@ void gpu::detail::LookAhead(bool fresh)
     a.work = 0;
     // The consumer's place along the ring: past the packet of the batch it is in.
     const uint64_t here = g.ringBefore + g.batchDwords - g.levels[0].packetEnd;
+    // Asked for at a place a reading had passed: it read this draw and did
+    // not name the pipeline the draw then asked for.
+    if (fresh && a.valid && here <= a.ringAt) a.counts.passed++;
     const bool begun = fresh || !a.valid || here > a.ringAt;
     if (begun)
     {

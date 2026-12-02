@@ -779,6 +779,21 @@ namespace
         assert(gpu::detail::LookAheadSoFar().readings == before.readings + 2);
         gpu::detail::ExecuteRing(ring, 12, wrap, 4);
         ForeseenAsDrawn(foreseen + 3, drawn + 5, 1);
+
+        // A draw the reading had read past asks afresh, as one does that
+        // misses a pipeline the reading did not name: counted, and read again
+        // from there. One that asks from past the reading's end is not.
+        const uint64_t passed = gpu::detail::LookAheadSoFar().passed;
+        put(16, masked(7));
+        put(20, masked(8));
+        written(24);
+        g_lookIn = 1;
+        g_lookFresh = true;
+        g_afterLook = [] { g_lookIn = 1; };
+        gpu::detail::ExecuteRing(ring, 16, wrap, 8);
+        g_afterLook = nullptr;
+        g_lookIn = 0;
+        assert(gpu::detail::LookAheadSoFar().passed == passed + 1);
         written(0);
     }
 }

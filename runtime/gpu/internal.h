@@ -35,10 +35,12 @@ namespace gpu::detail
     void LookAhead(bool fresh);
     // What it has read so far, for the report: readings begun at the
     // consumer's place and those carried on along the ring, the packets, draws
-    // and swaps in them, and the calls that reached the bound on one call's work.
+    // and swaps in them, the calls that reached the bound on one call's work,
+    // and the fresh readings asked for at a place an earlier one had read past
+    // (a draw it read whose pipeline it did not name).
     struct LookAheadCounts
     {
-        uint64_t readings = 0, carriedOn = 0, packets = 0, draws = 0, swaps = 0, cutShort = 0;
+        uint64_t readings = 0, carriedOn = 0, packets = 0, draws = 0, swaps = 0, cutShort = 0, passed = 0;
     };
     LookAheadCounts LookAheadSoFar();
     // A register the command stream may never have written: then the value the
