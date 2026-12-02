@@ -5,6 +5,23 @@ All notable changes to the Modern Warfare 2 Android native recompilation project
 ## [Unreleased]
 
 - **Black Ops' "Server script compile error: unknown function" names the function.** The campaign's console prints are compiled out, so the error said only "unknown function" (once, on the Flip 2, at the v0.1.2 gate's Kino der Toten; not again in 115 loads on the AYN Thor, the Flip 2 and Windows). `runtime/engine_log.cpp` hooks the script linker's `LinkThread` (`sub_82435CC8`, `runtime/title.h`) and the error's log adds `the unknown function: <name>`.
+
+- **A draw waits for its pipeline for two display periods, at most 32 ms,
+  not a flat 32 ms.** At 120 Hz that is 16.7 ms; at 60 Hz it is 32 ms as
+  before, so the Flip 2 is unchanged (`PipelineWaitMicroseconds`,
+  `runtime/gpu/vulkan/renderer_pipelines.cpp`; `MW2_PIPELINE_WAIT_MS` still
+  says otherwise). The wait is the one that keeps an object on screen (the
+  held weapon) from vanishing for a frame while its pipeline builds, but on
+  Turnip, which builds whole pipelines (median 66 ms in Black Ops'
+  Operation 40), 32 ms met its pipeline in 16 of 37 tries and was four
+  blanks at 120 Hz each time. AYN Thor, cache cleared, Operation 40, 110 s of
+  the level: the renderer's thread stood still 549 ms (858 and 888 before)
+  and 11 seconds held a frame of 30 ms or more (23 and 22). Three fresh
+  installs of Advanced Warfare's `aw-shadows` at 120: 0 draws of objects on
+  screen skipped, the weapon in the strip of the one flagged frame, visualqa
+  PASS twice and one FAIL for 2 single-frame patches on a wall light; a fresh
+  Call of Duty 4 campaign start: 0 skipped, the weapon in every shot.
+
 - **BO3 now stops fully in the background, like the other games.** Its
   render thread, `2_Backend`, waits for its last swap's flip by polling
   D3D's pending-swap count in guest code (`sub_82478270`), and D3D retires a
