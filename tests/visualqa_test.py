@@ -14,6 +14,7 @@ import device  # noqa: E402
 import frames  # noqa: E402
 import gamelog  # noqa: E402
 import scenarios  # noqa: E402
+import screen  # noqa: E402
 
 WIDTH, HEIGHT = 960, 540
 
@@ -517,13 +518,14 @@ class Locks(unittest.TestCase):
 class Scenarios(unittest.TestCase):
     def test_scripts(self):
         for scenario in scenarios.SUITE:
-            entries = scenario.input_script().split(",")
+            # A scenario whose menus are steps has no script by the clock before its level.
+            entries = [entry for entry in scenario.input_script().split(",") if entry]
             for entry in entries:
                 parts = entry.split(":")
                 self.assertIn(len(parts), (2, 3), entry)
                 float(parts[0])
             times = [float(entry.split(":")[0]) for entry in entries]
-            self.assertLess(max(times), scenario.seconds)
+            self.assertLess(max(times, default=0), scenario.seconds)
             fired = [float(entry.split(":")[0]) for entry in entries if entry.split(":")[1] == "rt"]
             # The player fires in the fight alone: a shot's flash in the calm part would be taken for flicker.
             self.assertEqual(bool(fired), scenario.combat_from is not None)
@@ -562,6 +564,42 @@ class Scenarios(unittest.TestCase):
         self.assertTrue(device.RUN_PREFS["seenGameHelp"])
         self.assertFalse(device.RUN_PREFS["touchControls"])
         self.assertFalse(device.RUN_PREFS["showStats"])
+
+    def test_menu_steps_wait_for_screens_that_exist(self):
+        for scenario in scenarios.SUITE:
+            names = []
+            for step in scenario.steps:
+                self.assertNotIn(step.name, names)
+                if step.after:
+                    self.assertIn(step.after, names)
+                self.assertTrue(step.wait or step.send or step.only_if, step.name)
+                for entry in filter(None, step.send.split(",")):
+                    parts = entry.split(":")
+                    self.assertIn(len(parts), (2, 3), entry)
+                    float(parts[0])
+                names.append(step.name)
+            if scenario.steps:
+                # One step starts the level: the checks count the log's `in play at` from it.
+                self.assertEqual(sum(step.starts_level for step in scenario.steps), 1, scenario.name)
+        bots = scenarios.named("bo3-bots")
+        # A step that follows a first run's menus only is made after the one that found them.
+        self.assertTrue(any(step.after for step in bots.steps))
+        # The last step starts the match; the level's own walk is written after its `in play at`.
+        self.assertEqual(bots.steps[-1].name, "Start Game")
+
+
+class ScreenText(unittest.TestCase):
+    def test_words_are_found_to_the_letters_the_recognition_gets_wrong(self):
+        text = "Multiplauer CHOOSE SPECIALIST SPECIAL There are nine different specialists PRESS To Erowse"
+        self.assertTrue(screen.shows(text, "choose specialist"))
+        self.assertTrue(screen.shows(text, "to browse"))
+        self.assertFalse(screen.shows(text, "setup bots"))
+        # Either of two, and a phrase that must be gone.
+        self.assertTrue(screen.shows(text, "setup game|choose specialist"))
+        self.assertTrue(screen.shows(text, "!change game mode"))
+        self.assertFalse(screen.shows(text, "!choose specialist"))
+        # Words the recognition joined.
+        self.assertTrue(screen.shows("SETUPBOTS DESIRED TEAMSIZE", "desired team size"))
 
 
 if __name__ == "__main__":
