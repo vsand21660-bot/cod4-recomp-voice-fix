@@ -101,6 +101,16 @@ int main()
     for (uint32_t x = 10; x < 50; x += 3) { Set(loading, x, 17, 255, 255, 255); Set(loading, x, 18, 255, 255, 255); }
     p = Analyse(loading.data());
     Check(!p.flat && p.isolated < 60 && p.ground > 900, "a loading screen's text is a picture (" + std::to_string(p.isolated) + ")");
+    Check(p.ground < kOneColour, "a loading screen's line of text is not one colour (" + std::to_string(p.ground) + ")");
+
+    // C0138: Black Ops III on a Mali-G57 drew black with a handful of lit samples for six looks in a row
+    // (998 in a thousand the ground, 0 isolated, brightness 0). Not flat to the sample, but one colour to the app.
+    Frame cursor = Make();
+    for (uint32_t y = 17; y < 19; y++)
+        for (uint32_t x = 30; x < 33; x++) Set(cursor, x, y, 255, 255, 255);
+    p = Analyse(cursor.data());
+    Check(!p.flat && p.isolated == 0 && p.luma == 0 && p.ground >= kOneColour,
+          "black with a few lit samples is one colour to the app (" + std::to_string(p.ground) + ")");
 
     // The ground is the middle colour, whatever it is: speckle on blue.
     Frame blue = speckle(5);

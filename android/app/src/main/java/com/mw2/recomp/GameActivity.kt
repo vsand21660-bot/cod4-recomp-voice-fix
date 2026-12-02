@@ -653,8 +653,13 @@ class GameActivity : AppCompatActivity(), NativeListener {
             FrameWatch.Verdict.WATCHING -> Unit
             FrameWatch.Verdict.GOOD -> {
                 settlePicture()
-                prefs.noteDriverVerdict(runDriverId, "good")
-                NativeBridge.nativeLog(false, "driver: the run's first frames are a picture [$runDriverId] (${frameWatch.counts()})")
+                val failed = DriverGate.failure(prefs.driverVerdicts[runDriverId])
+                prefs.noteDriverPicture(runDriverId)
+                NativeBridge.nativeLog(
+                    false,
+                    "driver: the run's first frames are a picture [$runDriverId] (${frameWatch.counts()})" +
+                        if (failed != null) "; the driver stays failed, its test said: $failed" else "",
+                )
             }
             FrameWatch.Verdict.NOISE, FrameWatch.Verdict.FLAT -> showPictureWrong(verdict == FrameWatch.Verdict.NOISE)
         }

@@ -627,7 +627,7 @@ class Prefs(context: Context) {
     /**
      * What this phone has found out about each driver, by the catalog's name
      * for it or "dir:<folder>" for one the player imported: "ok" (the
-     * self-test passed), "good" (a run showed a picture), or "fail: <why>".
+     * self-test passed), "good" (a run showed a picture; a failure stays), or "fail: <why>".
      * They are forgotten when the app, the catalog or the system changes
      * ([driverVerdictsKey]): what failed may not fail now, and what drew is
      * shown again.
@@ -644,6 +644,11 @@ class Prefs(context: Context) {
 
     fun noteDriverVerdict(id: String, verdict: String) {
         driverVerdicts = driverVerdicts + (id to verdict)
+    }
+
+    /** A run on [id] showed a picture in its first frames: "good", but never over a failure (DriverGate.afterFirstFrames). */
+    fun noteDriverPicture(id: String) {
+        noteDriverVerdict(id, DriverGate.afterFirstFrames(driverVerdicts[id]))
     }
 
     /**

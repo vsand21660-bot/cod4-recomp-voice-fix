@@ -208,7 +208,7 @@ void vk::probe::Collect(uint32_t slot)
     // What a log of a black or broken screen needs: the first look and every
     // change of what is seen, thirty lines at the most; every look with
     // MW2_PICTURE_PROBE_LOG, which is how the rules in FrameWatch.kt are measured.
-    const int kind = picture.flat ? (picture.draws ? 1 : 0) : picture.isolated >= 80 && picture.ground >= 333 ? 2 : 3;
+    const int kind = picture.flat || picture.ground >= kOneColour ? (picture.draws ? 1 : 0) : picture.isolated >= 80 && picture.ground >= 333 ? 2 : 3;
     static const char* const kKinds[] = { "one colour, nothing drawn", "one colour", "speckle on one colour", "a picture" };
     const bool all = diag::Flag("MW2_PICTURE_PROBE_LOG");
     if (all || (kind != g.kind && g.said < 30))

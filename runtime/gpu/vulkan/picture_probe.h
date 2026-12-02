@@ -23,6 +23,9 @@ namespace vk::probe
 {
     constexpr uint32_t kWidth = 64, kHeight = 36;
     constexpr uint32_t kSamples = kWidth * kHeight;
+    // Per thousand samples of the frame's middle colour from which the app calls a frame one
+    // colour, flat or not (FrameWatch.ONE_COLOUR): the log names the look the same way.
+    constexpr uint32_t kOneColour = 990;
 
     struct Picture
     {
