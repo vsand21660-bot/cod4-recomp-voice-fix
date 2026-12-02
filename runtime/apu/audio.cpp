@@ -22,6 +22,7 @@
 #include <SDL3/SDL.h>
 #endif
 
+#include "../away.h"
 #ifdef MW2_ANDROID
 #include "../android/android.h"
 #endif
@@ -271,14 +272,12 @@ namespace
 #endif
         for (;;)
         {
-#ifdef MW2_ANDROID
-            // The app is not in front: no frame is mixed until it is again.
-            // The title's callback is guest code a frame, and with the title
+            // The game is away: no frame is mixed until it is back. The
+            // title's callback is guest code a frame, and with the title
             // held at its frame (VdSwap) it would be the run's last work
-            // (android::WaitWhilePaused). The frames due meanwhile are not
+            // (away::WaitWhilePaused). The frames due meanwhile are not
             // owed: the clock catches up below, as after a stopped process.
-            android::WaitWhilePaused(/*evenOnline=*/true);
-#endif
+            away::WaitWhilePaused(/*evenOnline=*/true);
             uint32_t callback = 0, context = 0;
             {
                 std::unique_lock<std::mutex> guard(g_lock);

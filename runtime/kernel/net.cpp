@@ -22,6 +22,7 @@
 #include "../online/demonware.h"
 #include "../online/service.h"
 #include "../title.h"
+#include "../away.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -280,27 +281,12 @@ namespace
         id = it->second;
         return true;
     }
-
-    // When the title last took a datagram from another copy (OthersHeard).
-    std::atomic<int64_t> g_othersHeardNs{ 0 };
-
-    int64_t SteadyNs()
-    {
-        return std::chrono::duration_cast<std::chrono::nanoseconds>(
-                   std::chrono::steady_clock::now().time_since_epoch()).count();
-    }
 }
 
 void kernel::NoteSessionId(const void* id8)
 {
     std::lock_guard g(g_peers.lock);
     std::memcpy(g_sessionId.data(), id8, 8);
-}
-
-bool kernel::OthersHeard(double seconds)
-{
-    const int64_t heard = g_othersHeardNs.load(std::memory_order_relaxed);
-    return heard && double(SteadyNs() - heard) < seconds * 1e9;
 }
 
 // A resolved local address with no online component. Returning "pending"
@@ -1120,7 +1106,7 @@ PPC_FUNC(__imp__NetDll_recvfrom)
         }
         if (!self)
         {
-            g_othersHeardNs.store(SteadyNs(), std::memory_order_relaxed);
+            away::NoteOthersHeard();
             Trace("receive", datagram.from, datagram.fromPort, datagram.toPort,
                   datagram.bytes.data(), datagram.bytes.size());
         }
@@ -1191,7 +1177,7 @@ PPC_FUNC(__imp__NetDll_recv)
     if (!lobby) { t_lastError = 10057; ctx.r3.u64 = uint32_t(-1); return; }
     if (!bytes) { t_lastError = 10014; ctx.r3.u64 = uint32_t(-1); return; }
     const size_t got = lobby->Receive(bytes, ctx.r6.u32);
-    if (got) g_othersHeardNs.store(SteadyNs(), std::memory_order_relaxed);
+    if (got) away::NoteOthersHeard();
     if (!got && !lobby->Closed())
     {
         t_lastError = 10035;   // WSAEWOULDBLOCK: the title's sockets never block

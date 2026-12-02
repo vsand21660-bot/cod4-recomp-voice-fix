@@ -4,6 +4,20 @@ All notable changes to the Modern Warfare 2 Android native recompilation project
 
 ## [Unreleased]
 
+- **Black Ops III left in the background no longer holds a core.** Its
+  render thread, `2_Backend`, waits for its last swap's flip by polling
+  D3D's pending-swap count in guest code (`sub_82478270`), and D3D retires a
+  flip only at a blank: the pause stopped the blank timer at once, the flip
+  never came, and the thread spun at 100% of a core on the Retroid Pocket
+  Flip 2 for as long as the game was away. The timer now stops only once
+  every swap the title made has had the blanks that flip it
+  (`runtime/gpu/blank_hold.h`, `blank_hold_test`); the render thread then
+  makes one more frame and is held at `VdSwap` like the other titles' frame
+  loops. Windows, the main menu held: `2_Backend` 99% to under 0.2%, the
+  process 107% to 12%. The pause gate is the runtime's, not the Android
+  layer's (`runtime/away.h`), and a desktop diagnostics build goes away and
+  back on a schedule, `MW2_PAUSE_AT=<s>:<s>`, to measure a title in the
+  background on a PC ([docs/android.md](docs/android.md#staying-alive-in-the-background-gameservicekt)).
 - **A game left in the background stops, unless other players are in it.**
   Every title went on rendering frames nobody saw behind another app:
   Modern Warfare 3's multiplayer at 240% of an AYN Thor's processor, more

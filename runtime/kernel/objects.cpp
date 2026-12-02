@@ -5,9 +5,7 @@
 #include "../crash.h"
 #include "../env.h"
 #include "../title.h"
-#ifdef MW2_ANDROID
-#include "../android/android.h"
-#endif
+#include "../away.h"
 
 #include <algorithm>
 #include <chrono>
@@ -368,12 +366,7 @@ uint32_t kernel::Wait(Dispatcher* const* objects, uint32_t count, bool all,
     return result;
 }
 
-void kernel::HoldWhileAway()
-{
-#ifdef MW2_ANDROID
-    android::WaitWhilePaused();
-#endif
-}
+void kernel::HoldWhileAway() { away::WaitWhilePaused(); }
 
 // The processor to whoever is ready for it. A thread that yields again
 // within 50 microseconds of its last yield is spinning, and sleeps instead

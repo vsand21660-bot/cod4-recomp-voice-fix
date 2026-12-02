@@ -536,8 +536,8 @@ keeps nothing, as nothing here keeps a skill.
 
 Android's pause holds a game where it stands ([android.md](android.md#staying-alive-in-the-background-gameservicekt)),
 and a held host is the last row above for everyone else. So a game that has
-other players in it is not held. The signal is `kernel::OthersHeard`
-(`runtime/kernel/net.cpp`): the title took a datagram from another copy of the
+other players in it is not held. The signal is `away::OthersHeard`
+(`runtime/away.h`, told by `runtime/kernel/net.cpp`): the title took a datagram from another copy of the
 game in the last five seconds. Every title's game traffic reaches it through
 `NetDll_recvfrom` and the online service (relay, LAN or Steam), whoever hosts
 and whoever joined: the signal is in the kernel every title shares, not in a
@@ -548,7 +548,7 @@ itself can reach it, so those are held. What it does not see: a player who has
 sent nothing for five seconds, and the demonware services of Advanced Warfare
 and Black Ops III, which are not other players.
 
-Kept running, the game's frames come ten a second (`android::PaceWhileAway`),
+Kept running, the game's frames come ten a second (`away::PaceWhileAway`),
 drawn and let go unseen; its mixer and voice capture are held and the sound
 stream paused, as nobody hears them. When the others are gone (five seconds
 without a packet), the next wait or frame holds the game as an offline one.

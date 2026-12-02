@@ -47,6 +47,7 @@
 #include "../env.h"
 #include "../guest.h"
 #include "../log.h"
+#include "../away.h"
 
 #ifdef MW2_ANDROID
 #include "../android/android.h"
@@ -132,7 +133,7 @@ namespace
 #ifdef MW2_ANDROID
         // Nothing is sent from a game the player has left: the button cannot
         // be held there, and a stuck one must not leave the microphone live.
-        return android::voice::Talking() && !android::Paused();
+        return android::voice::Talking() && !away::Paused();
 #elif defined(MW2_USE_SDL)
         // T: no pad button is bound to it (input.cpp's kKeys). Read here
         // rather than there because it is not a controller's button, and only
@@ -266,19 +267,15 @@ namespace
         for (;;)
         {
             std::this_thread::sleep_for(std::chrono::milliseconds(5));
-#ifdef MW2_ANDROID
-            // The app is not in front: nothing is captured or sent until it
-            // is back, and the time away is owed nobody.
-            const bool wasAway = android::WaitWhilePaused(/*evenOnline=*/true);
-#endif
+            // The game is away: nothing is captured or sent until it is
+            // back, and the time away is owed nobody.
+            const bool wasAway = away::WaitWhilePaused(/*evenOnline=*/true);
             std::unique_lock<std::mutex> guard(g_lock);
-#ifdef MW2_ANDROID
             if (wasAway)
             {
                 last = Clock::now();
                 owed = 0.0;
             }
-#endif
             if (!g_open)
             {
                 g_wake.wait(guard, [] { return g_open; });
