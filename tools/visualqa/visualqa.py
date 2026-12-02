@@ -35,6 +35,7 @@ import device as phone  # noqa: E402
 import frames  # noqa: E402
 import gamelog  # noqa: E402
 import scenarios  # noqa: E402
+import screen  # noqa: E402
 
 # The most pictures kept for one run: a run that fails on every frame is
 # explained by its first few.
@@ -92,7 +93,7 @@ def measured(source, mask, cache, times=None):
 
 def examine(recordings, out, log=None, dumps=None, mask="hud", assume_play=True, combat_from=None, play_from=0.0,
             expect_driver=None, thresholds=None, by_hand=False, over_at=None, rain=False, levels=0,
-            view_jumps=False):
+            view_jumps=False, stopped=()):
     """Checks a run's recordings (file, seconds of the run at its start), frames and log; returns the report."""
     thresholds = thresholds or detectors.Thresholds()
     out = Path(out)
@@ -139,6 +140,11 @@ def examine(recordings, out, log=None, dumps=None, mask="hud", assume_play=True,
                 pictures[id(finding)] = saved[finding.frame]
     if log is not None:
         findings += detectors.from_log(log, thresholds, expect_driver, exempt, by_hand, levels)
+    for name, wanted, timeout, text in stopped:
+        findings.append(detectors.Finding(
+            "step", detectors.FAIL, 0.0,
+            f"the menu script stopped at its step \"{name}\": the screen did not show \"{wanted}\" in {timeout:g} s "
+            f"(it read: {text[:160]})"))
     findings.sort(key=lambda finding: (finding.severity != detectors.FAIL, finding.seconds))
     report = {
         "verdict": detectors.verdict(findings),
@@ -181,6 +187,39 @@ def write_report(report, out, name):
 # ---- runs on a phone
 
 
+def drive(scenario, target, clock, stopped, made):
+    """The menus of a scenario, step by step as the screen shows each one, then the walk of its level.
+
+    A step that waits for a screen that does not come in its time stops the script: `stopped` gets its name and
+    what the screen said (the run is then reported as failed at that step); `made` lists the steps made, in order."""
+    for step in scenario.steps:
+        if step.after and step.after not in made:
+            continue
+        try:
+            if step.wait:
+                shown, text = screen.wait_for(target, step.wait, step.timeout)
+                if not shown:
+                    stopped.append((step.name, step.wait, step.timeout, screen.normalise(text)))
+                    return
+            # A step with `only_if` is made while the screen shows it, up to `repeat` times (a first run has
+            # several screens of the same kind); any other step once.
+            sent = 0
+            while sent < max(step.repeat, 1):
+                if step.only_if and not screen.shows(screen.read(target), step.only_if):
+                    break
+                if step.send:
+                    target.live(scenario.game, step.send)
+                if not sent:
+                    made.append(step.name)
+                sent += 1
+                time.sleep(step.settle)
+        except (RuntimeError, subprocess.TimeoutExpired) as error:
+            stopped.append((step.name, step.wait, step.timeout, f"the screen could not be read: {error}"))
+            return
+    if scenario.level is not None and clock.wait_play(scenario.level + 1, scenario.seconds) is not None:
+        target.live(scenario.game, scenario.live_script())
+
+
 def record_on_device(scenario, name, serial, arguments):
     """One scenario on one phone, recorded; returns what checks it (a call), or its report when it was not run."""
     out = Path(arguments.out) / name / scenario.name
@@ -216,9 +255,7 @@ def record_on_device(scenario, name, serial, arguments):
             target.install(scenario.game, arguments.apks)
             # Advanced Warfare's install disc's packages lie beside its executables.
             target.provision(scenario.game, image, files, packages=test_files is not None)
-        # A profile that has not been used asks for its first-run menus.
-        fresh = scenario.prepared and not target.has_profile(scenario.game)
-        switches = scenario.switches(f"{target.external(scenario.game)}/vqframes", arguments.dump_every, fresh)
+        switches = scenario.switches(f"{target.external(scenario.game)}/vqframes", arguments.dump_every)
         frame_log = f"{target.external(scenario.game)}/frames.csv"
         if arguments.frame_log is not None:
             switches["MW2_FRAME_LOG"] = frame_log
@@ -228,16 +265,9 @@ def record_on_device(scenario, name, serial, arguments):
         if scenario.level is not None:
             switches["MW2_INPUT_LIVE"] = f"{target.external(scenario.game)}/{phone.LIVE}"
         clock = target.start(scenario.game, scenario.title, switches)
-        if scenario.level is not None:
-            # A level loads when it loads: the menus before it and its walk are written once the log says the
-            # lobby, and then the level, are in play.
-            def walk_the_level():
-                if scenario.menu and clock.wait_play(1, scenario.seconds) is not None:
-                    target.live(scenario.game, scenario.menu_script(fresh))
-                if clock.wait_play(scenario.level + 1, scenario.seconds) is not None:
-                    target.live(scenario.game, scenario.live_script())
-
-            threading.Thread(target=walk_the_level, daemon=True).start()
+        stopped, made = [], []
+        if scenario.level is not None or scenario.steps:
+            threading.Thread(target=drive, args=(scenario, target, clock, stopped, made), daemon=True).start()
         try:
             # The menus before play are not recorded: three minutes of a segment are better spent on the level.
             record_from = max(0.0, scenario.play_from - arguments.lead)
@@ -266,7 +296,9 @@ def record_on_device(scenario, name, serial, arguments):
                          dumps=dumps, mask="hud", combat_from=scenario.combat_at(log),
                          play_from=scenario.judged_from(log), expect_driver=arguments.driver,
                          over_at=scenario.over_at(log), rain=scenario.rain, view_jumps=scenario.view_jumps,
-                         levels=0 if scenario.level is None else scenario.level + 1)
+                         levels=0 if scenario.level is None else scenario.level + 1, stopped=stopped)
+        if scenario.steps:
+            (out / "steps.txt").write_text("\n".join(made) + "\n", encoding="utf-8")
         write_report(report, out, f"{name}/{scenario.name}")
         return report
 
@@ -428,6 +460,9 @@ def main():
         command.add_argument("--apks", default=os.environ.get("VISUALQA_APKS", "."),
                              help="the folder of <game>.vq.apk and <game>-game.vq.apk")
         command.add_argument("--suffix", default=".vq", help="the test app's package suffix")
+        command.add_argument("--serial", action="append", default=[], metavar="NAME=SERIAL",
+                             help="the adb serial of a phone that is on Wi-Fi, as the lock folder's devices.txt "
+                                  "names it (the third column), where the USB serial of `scenarios.DEVICES` is not")
         command.add_argument("--lock-dir", default=os.environ.get("VISUALQA_LOCK_DIR"),
                              help="the folder of device locks; a run without one must say --no-lock")
         command.add_argument("--no-lock", action="store_true", help="the phone is nobody else's")
@@ -437,6 +472,9 @@ def main():
                              help="the Vulkan driver a run must have used: a run on another one fails")
         command.add_argument("--dump-every", type=int, default=240,
                              help="the game writes every so many of its frames itself as well (0: none)")
+        command.add_argument("--bit-rate", type=int, default=None,
+                             help="the recording's bits a second (device.BIT_RATE, 12 million): a phone with no room "
+                                  "for 250 MB of recording says less and sees a flash less well")
         command.add_argument("--lead", type=float, default=12.0, help="seconds recorded before play")
         command.add_argument("--battery-floor", type=int, default=20)
         command.add_argument("--keep", action="store_true", help="leave the test app on the phone after the run")
@@ -476,6 +514,11 @@ def main():
     # `--suite` reads as the flag the release notes name it by.
     argv = ["suite" if argument == "--suite" else argument for argument in sys.argv[1:]]
     arguments = parser.parse_args(argv)
+    if getattr(arguments, "bit_rate", None):
+        phone.BIT_RATE = arguments.bit_rate
+    for given in getattr(arguments, "serial", []):
+        name, _, serial = given.partition("=")
+        scenarios.DEVICES[name] = serial
     if arguments.command in ("suite", "run") and not arguments.lock_dir and not arguments.no_lock:
         raise SystemExit("name the folder of device locks (--lock-dir or VISUALQA_LOCK_DIR), or say --no-lock")
     handler = {"suite": command_suite, "run": command_run, "windows": command_windows, "analyse": command_analyse,

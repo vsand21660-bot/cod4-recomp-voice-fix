@@ -148,6 +148,8 @@ class RunClock:
         self.noughts = []
         # The seconds of the run at which the log said a level came into play, in order.
         self.plays = []
+        # Every line of the game's log, in order, for a script that waits on one (wait_line).
+        self.lines = []
         self.played = threading.Condition()
         self.reader = threading.Thread(target=self._read, daemon=True)
         self.reader.start()
@@ -158,10 +160,11 @@ class RunClock:
             if found:
                 self.noughts.append(float(found.group(1)) - float(found.group(2)))
             playing = _PLAYING.search(line)
-            if playing:
-                with self.played:
+            with self.played:
+                self.lines.append(line)
+                if playing:
                     self.plays.append(float(playing.group(1)))
-                    self.played.notify_all()
+                self.played.notify_all()
 
     def wait_play(self, count, timeout):
         """The second of the run the `count`th level (counting from 1) came into play at; None after `timeout` seconds."""
@@ -169,6 +172,22 @@ class RunClock:
             if not self.played.wait_for(lambda: len(self.plays) >= count, timeout):
                 return None
             return self.plays[count - 1]
+
+    def wait_line(self, pattern, timeout, after=0):
+        """(index, match) of the first log line from index `after` on that the pattern finds; None after `timeout` seconds."""
+        found = re.compile(pattern)
+        deadline = time.monotonic() + timeout
+        with self.played:
+            while True:
+                for index in range(after, len(self.lines)):
+                    match = found.search(self.lines[index])
+                    if match:
+                        return index, match
+                after = len(self.lines)
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    return None
+                self.played.wait(left)
 
     def close(self):
         self.process.terminate()
@@ -329,10 +348,6 @@ class Device:
             if header[:4] in (b"LIVE", b"PIRS", b"CON "):
                 titles.append(header[0x411:0x411 + 0x80].decode("utf-16-be", "ignore").split("\0")[0])
         return titles
-
-    def has_profile(self, game):
-        """Whether an app set up by hand has used its multiplayer profile (Black Ops III's `mp/saves`): a fresh install has not."""
-        return self.has(f"{self.external(game)}/mp/saves/profiles.txt")
 
     def live(self, game, line):
         """Adds a line to the run's live input script (MW2_INPUT_LIVE): its times count from the moment the game reads it."""

@@ -53,16 +53,6 @@ DEVICES = {
 }
 
 
-def shifted(script, delay):
-    """A pad script with every entry `delay` seconds later."""
-    entries = []
-    for entry in script.split(","):
-        if entry:
-            at, _, rest = entry.partition(":")
-            entries.append(f"{float(at) + delay:g}:{rest}")
-    return ",".join(entries)
-
-
 def walk(start, end, fire_from=None, rest=0.0):
     """A pad script that walks and turns from `start` to `end` seconds, and fires from `fire_from`.
 
@@ -93,6 +83,26 @@ def walk(start, end, fire_from=None, rest=0.0):
         if rest and step % 4 == 0:
             at += rest
     return ",".join(entries)
+
+
+@dataclass
+class Step:
+    """One press, or a few, of a menu path, made when the screen shows what the step waits for.
+
+    `wait` is a phrase the screen must show first (screen.shows: `!phrase` for one it must not, `a|b` for either),
+    `send` a live script (times from the moment the game reads it), `settle` the seconds to let the menu answer,
+    `only_if` a phrase the screen must show now for the step to be made at all (a menu that only a first run
+    has), `after` an earlier step that must have been made, `timeout` the seconds the wait may take before the run fails with this step's name."""
+    name: str
+    send: str = ""
+    wait: str = ""
+    timeout: float = 30.0
+    settle: float = 1.0
+    only_if: str = ""
+    # The name of an earlier step that must have been made, for the steps that follow a step that only_if chose.
+    after: str = ""
+    # With `only_if`: the most times the step is made in a row, while the screen shows it.
+    repeat: int = 1
 
 
 @dataclass
@@ -135,18 +145,12 @@ class Scenario:
     rain: bool = False
     # The map shows a frame of another view now and then, on the PC build as well (Thresholds.view_jump_share).
     view_jumps: bool = False
-    # The menus a profile that has never been used asks for, added to `inputs` when the app has no profile of
-    # its own yet (a fresh install): Black Ops III's multiplayer opens on Choose Specialist, a tutorial that
-    # waits for RB, then for the left stick (to the right), then A (Unlock), A (Unlock and Equip).
-    first_run: str = ""
     # Why the scenario cannot yet start what it names: it is skipped and says so, never run to a pass that
     # looked at a menu.
     blocked: str = None
-    # Live menus (`menu_script`): `menu` up to the first run's menus, `later` after them, `first_run_delay` seconds
-    # later when there is a first run.
-    menu: str = ""
-    later: str = ""
-    first_run_delay: float = 0.0
+    # The menus before the level, as steps that wait for the screen (`Step`); empty for a scenario whose
+    # `inputs` by the clock are enough.
+    steps: tuple = ()
 
     def judged_from(self, log):
         """The second of the run from which the picture is judged as play."""
@@ -172,29 +176,17 @@ class Scenario:
             return None
         return log.in_play_at + self.over_after
 
-    def menu_script(self, fresh=False):
-        """The menus that are written live once the title's first level (its lobby) is in play, or ''.
-
-        Their times count from that moment, so a title that is slower or faster to its lobby does not move them.
-        A fresh profile's first-run menus come between, and the rest of them later by `first_run_delay`."""
-        if fresh and self.first_run:
-            parts = (self.menu, self.first_run, shifted(self.later, self.first_run_delay))
-        else:
-            parts = (self.menu, self.later)
-        return ",".join(part for part in parts if part)
-
-    def input_script(self, fresh=False):
-        inputs = self.inputs
+    def input_script(self):
         if self.level is not None:
-            return inputs
+            return self.inputs
         steps = walk(self.play_from, self.seconds - 2, self.combat_from, self.rest)
-        return f"{inputs},{steps}" if inputs else steps
+        return f"{self.inputs},{steps}" if self.inputs else steps
 
-    def switches(self, dump_folder=None, dump_every=0, fresh=False):
+    def switches(self, dump_folder=None, dump_every=0):
         values = {
             "MW2_REPORT": "1", "MW2_REPORT_SECONDS": "1", "MW2_STUTTERS": "1",
             "MW2_RUN_SECONDS": str(self.seconds), "MW2_CONSOLE": self.console,
-            "MW2_INPUT_SCRIPT": self.input_script(fresh),
+            "MW2_INPUT_SCRIPT": self.input_script(),
         }
         if dump_folder and dump_every:
             values["MW2_DUMP_FRAMES"] = dump_folder
@@ -308,15 +300,40 @@ SUITE = [
              combat_after=20, needs_pack="The Giant", view_jumps=True),
     # Black Ops III's multiplayer is online ("Public Match"); a match with bots is the local one: Play Local,
     # Multiplayer, Setup Game, Setup Bots (three a side, with the right arrow), Start Game, on Combine's Team
-    # Deathmatch, which is its default. A fresh profile meets Choose Specialist at Multiplayer (`first_run`)
-    # and everything after it comes 16 s later. The match is the log's second level and opens on Choose Class
-    # (A takes the first class); the bots are in it from its start.
-    Scenario("bo3-bots", "bo3", "CAMPAIGN", 200, "", "20:a,28:a", 100,
+    # Deathmatch, which is its default. Each step waits for the screen of the one before (a Flip 2 takes seconds
+    # longer than a Thor to load the lobby, and a profile that has not chosen a specialist meets Choose
+    # Specialist there: a tutorial that waits for RB, the left stick to the right, then A, A; and one that has no
+    # settings yet asks for the brightness and the safe area first). The match is the
+    # log's third level and opens on Choose Class (A takes the first class); the bots are in it from its start.
+    # The menus take a Thor 80 s and a Flip 2 170 s, and the match loads 60 to 80 s more, hence the length.
+    Scenario("bo3-bots", "bo3", "CAMPAIGN", 260, "", "", 100,
              "Black Ops III, Combine: Team Deathmatch, local, with three bots a side", prepared=True,
              level=2, level_skips="1:a,4:a", level_walk_from=8.0, combat_after=0,
-             menu="2:down,3:down,4:down,8:a,15:a", first_run="19:rb,23:lx+:0.4,27:a,31:a", first_run_delay=16.0,
-             later="22:down,27:a,34:down,35:down,36:down,40:a,45:right,46:right,47:right,50:down,51:right,"
-                   "52:right,53:right,56:b,58:b,60:up,62:a"),
+             steps=(
+                 Step("title screen", "0:a", wait="to start", timeout=150, settle=3),
+                 Step("first-run screens", wait="brightness|safe area|play local", timeout=60, settle=0),
+                 Step("brightness and safe area", "0:a", only_if="brightness|safe area", repeat=4, settle=3),
+                 Step("main menu", "0.2:down,0.9:down,1.6:down", wait="play local", timeout=60, settle=2.5),
+                 Step("Play Local", "0:a", settle=1.5),
+                 Step("Play Local dialog", "0:a", wait="local area network", timeout=20),
+                 Step("local menu", "0:a", wait="find lan game", timeout=30),
+                 Step("multiplayer lobby", wait="setup game|choose specialist", timeout=180, settle=2),
+                 Step("browse specialists", "0:rb", only_if="choose specialist", settle=2),
+                 Step("pick an ability", "0:lx+:0.4", after="browse specialists", settle=2),
+                 Step("unlock", "0:a", after="browse specialists", settle=2),
+                 Step("unlock confirmation", "0:a", wait="unlock confirmation", timeout=15, after="browse specialists"),
+                 Step("lobby after the specialist", wait="setup game", timeout=60, after="browse specialists", settle=2),
+                 Step("Setup Game", "0:down", settle=1),
+                 Step("open Setup Game", "0:a", settle=1),
+                 Step("Setup Game menu", "0.2:down,0.9:down,1.6:down", wait="change game mode", timeout=20, settle=2.5),
+                 Step("open Setup Bots", "0:a", settle=1),
+                 Step("Setup Bots", "0.2:right,0.9:right,1.6:right,2.3:down,3.0:right,3.7:right,4.4:right",
+                      wait="desired team size", timeout=20, settle=5.5),
+                 Step("leave Setup Bots", "0:b", wait="desired team size", timeout=10, settle=2),
+                 Step("close the Setup Game menu", "0:b", wait="change game mode", timeout=20, settle=2),
+                 Step("up to Start Game", "0:up", wait="!change game mode", timeout=20, settle=1.5),
+                 Step("Start Game", "0:a", settle=1),
+             )),
 ]
 
 
