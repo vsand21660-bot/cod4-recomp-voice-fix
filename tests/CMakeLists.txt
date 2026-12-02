@@ -162,6 +162,17 @@ add_executable(miss-budget-test
 target_include_directories(miss-budget-test PRIVATE "${MW2_RUNTIME}/gpu/vulkan")
 add_test(NAME miss-budget COMMAND miss-budget-test)
 
+# ---- how far the pipeline warm-up has got -----------------------------------
+# The shaders counter (runtime/gpu/vulkan/warmup_progress.h): done is never more
+# than the total, and reaches it however each pipeline came out (Discord C0137,
+# aw-recomp#4: "712 / 703 (101%)" and a counter that stopped at 99%).
+find_package(Threads REQUIRED)
+add_executable(warmup-progress-test
+    "${CMAKE_CURRENT_SOURCE_DIR}/warmup_progress_test.cpp")
+target_include_directories(warmup-progress-test PRIVATE "${MW2_RUNTIME}/gpu/vulkan")
+target_link_libraries(warmup-progress-test PRIVATE Threads::Threads)
+add_test(NAME warmup-progress COMMAND warmup-progress-test)
+
 # ---- how much the sound sink holds beyond what the device takes at once ------
 # The mixer's lateness and the device's silences (runtime/audio_cushion.h): a
 # story movie's sound over a level loading, on two fast cores (aw-recomp#22).

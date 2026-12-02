@@ -50,6 +50,30 @@ class DriverGateTest {
     }
 
     @Test
+    fun firstFramesThatLookLikeAPictureNeverUndoAFailedTest() {
+        // C0138: "driver self-test system: FAILED ..." and then "driver result system: good".
+        val kept = DriverGate.afterFirstFrames(selfTest)
+        assertEquals(selfTest, kept)
+        // So the gate asks, run after run, however many pictures the runs show.
+        val again = DriverGate.afterFirstFrames(kept)
+        assertTrue(DriverGate.decide(again, "") is DriverGate.Decision.Ask)
+        // "Try anyway" is that very failure, taken once; the pictures that follow do not take it back or give it back.
+        val why = DriverGate.failure(selfTest)!!
+        assertEquals(DriverGate.Decision.Start, DriverGate.decide(DriverGate.afterFirstFrames(selfTest), why))
+        // A failure the run itself found (a picture of one colour for a minute) is kept the same.
+        val flat = "fail: its frames were one colour for 60 s"
+        assertEquals(flat, DriverGate.afterFirstFrames(flat))
+    }
+
+    @Test
+    fun aDriverNothingIsKnownAgainstIsGoodAfterItsFirstPicture() {
+        assertEquals("good", DriverGate.afterFirstFrames(null))
+        assertEquals("good", DriverGate.afterFirstFrames("ok"))
+        assertEquals("good", DriverGate.afterFirstFrames("good"))
+        assertEquals(DriverGate.Decision.Start, DriverGate.decide(DriverGate.afterFirstFrames("ok"), ""))
+    }
+
+    @Test
     fun theDialogGetsTheFirstClauseOnly() {
         assertEquals(
             "the test frame is wrong: the green texture came out #000000, not #00FF00",

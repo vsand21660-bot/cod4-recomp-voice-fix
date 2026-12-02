@@ -111,6 +111,53 @@ class FrameWatchTest {
         assertEquals(FrameWatch.Verdict.WATCHING, feed(once, 1, List(60) { black } + picture + List(300) { black }))
     }
 
+    // C0138 (Black Ops III 0.1.3, a Mali-G57 MC2 on PanVK 27.0.0 r10), the looks the log shows: the first frame a
+    // near-black clear (1 in a thousand unlike its neighbours, 994 the ground's colour, 3221 draws), then 21 looks of
+    // one colour with 51 draws, then six looks "a picture" at 998 the ground's colour, brightness 0, 54 draws.
+    // The app said "the run's first frames are a picture (28 looks judged: 21 one colour, 0 speckle)".
+    private val c0138First = Look(false, 1, 994, 1, 3221)
+    private val c0138Black = Look(true, 0, 1000, 0, 51)
+    private val c0138Dark = Look(false, 0, 998, 0, 54)
+
+    @Test
+    fun aBlackFrameWithAFewLitSamplesIsOneColour() {
+        assertEquals(FrameWatch.Kind.FLAT, c0138First.kind)
+        assertEquals(FrameWatch.Kind.FLAT, c0138Dark.kind)
+        // From ONE_COLOUR per thousand of the frame up; a loading screen's line of text (987 here) is still a picture.
+        assertEquals(FrameWatch.Kind.FLAT, FrameWatch.kind(false, 0, FrameWatch.ONE_COLOUR, 0, 54))
+        assertEquals(FrameWatch.Kind.PICTURE, FrameWatch.kind(false, 0, FrameWatch.ONE_COLOUR - 1, 0, 54))
+        assertEquals(FrameWatch.Kind.PICTURE, FrameWatch.kind(false, 0, 987, 0, 54))
+        // With nothing drawn it is a loading screen, as strict black is.
+        assertEquals(FrameWatch.Kind.IDLE, FrameWatch.kind(false, 0, 998, 0, 0))
+    }
+
+    @Test
+    fun theBlackScreenOfC0138IsNotAPicture() {
+        val watch = FrameWatch()
+        val log = listOf(c0138First) + List(21) { c0138Black } + List(6) { c0138Dark }
+        assertEquals(FrameWatch.Verdict.WATCHING, feed(watch, 1, log))
+        assertEquals("28 looks judged: 28 one colour, 0 speckle", watch.counts())
+        // And it goes on: one colour for a minute is what the player is asked about, never a driver that draws.
+        assertEquals(FrameWatch.Verdict.WATCHING, feed(watch, 29, List(91) { c0138Dark }))
+        assertEquals(FrameWatch.Verdict.FLAT, feed(watch, 120, listOf(c0138Dark)))
+    }
+
+    @Test
+    fun aRunOfMostlyOneColourIsNotAPictureBySixInARow() {
+        // The guard on its own: 21 looks of one colour, then looks that are pictures by every number.
+        val watch = FrameWatch()
+        assertEquals(FrameWatch.Verdict.WATCHING, feed(watch, 1, List(21) { black } + List(6) { picture }))
+        // It is a picture once one colour is no more than half of what was judged: 21 and 21.
+        assertEquals(FrameWatch.Verdict.WATCHING, feed(watch, 28, List(14) { picture }))
+        assertEquals(FrameWatch.Verdict.GOOD, feed(watch, 42, listOf(picture)))
+        // A run that starts as the healthy ones do (the phones' own: one to three looks of black first) is not held up.
+        assertEquals(FrameWatch.Verdict.GOOD, feed(FrameWatch(), 1, List(3) { black } + List(6) { picture }))
+        // A long first load: 16 looks of one colour, the longest of any recording, then pictures: 16 more.
+        val slow = FrameWatch()
+        assertEquals(FrameWatch.Verdict.WATCHING, feed(slow, 1, List(16) { black } + List(15) { picture }))
+        assertEquals(FrameWatch.Verdict.GOOD, feed(slow, 32, listOf(picture)))
+    }
+
     @Test
     fun aLookIsCountedOnceAndNoneIsNothing() {
         val watch = FrameWatch()

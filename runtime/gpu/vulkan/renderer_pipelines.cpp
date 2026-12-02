@@ -3,6 +3,7 @@
 #include "renderer_state.h"
 #include "shader_build.h"
 #include "miss_budget.h"
+#include "warmup_progress.h"
 #include "../internal.h"
 #include "../../diagnostics.h"
 #include "../../frame_rate.h"
@@ -559,6 +560,10 @@ namespace vk::renderer::detail
         // MW2_SHADER_PREWARM_ALL): what the app shows over the black screen.
         std::atomic<uint32_t> g_bootTotal{ 0 };
         std::atomic<uint32_t> g_bootDone{ 0 };
+        // What the app's counter shows (warmup_progress.h): every item put on a
+        // queue, or built before the first frame, and every one dealt with. The
+        // two above are the log's: what was asked for and what a worker compiled.
+        progress::WarmupProgress g_progress;
         // When each worker's pipeline under way began (steady_clock
         // nanoseconds, 0: none), for the log's line about a window that has
         // had no frame for a while (vk::renderer::PipelineWork). A slot a
@@ -720,6 +725,10 @@ namespace vk::renderer::detail
 
                 const PipelineKey key = KeyOf(item.recorded);
 
+                // Finished on every way out of this turn of the loop, however
+                // the pipeline came out (warmup_progress.h).
+                progress::Settling settling(g_progress);
+
                 // Built already, or being built by another thread, whose
                 // publishing it is what a draw waiting for it sees.
                 {
@@ -766,6 +775,7 @@ namespace vk::renderer::detail
                     std::lock_guard lock(g_pipelinesMutex);
                     g_building.erase(key);
                 }
+                settling.Done();
                 if (!built || !made) continue;
                 g_statCompleted.fetch_add(1, std::memory_order_relaxed);
                 g_statLastCompileMs.store(tookMs, std::memory_order_relaxed);
@@ -1010,6 +1020,7 @@ namespace vk::renderer::detail
                 }
                 {
                     std::lock_guard lock(warmup::g_warmupMutex);
+                    warmup::g_progress.Expect();
                     warmup::g_demandQueue.push_back({ recorded });
                     warmup::g_statQueued.fetch_add(1, std::memory_order_relaxed);
                 }
@@ -1264,8 +1275,11 @@ namespace vk::renderer::detail
     WarmupStats GetWarmupStats()
     {
         WarmupStats s;
-        s.queued = warmup::g_statQueued.load(std::memory_order_relaxed);
-        s.completed = warmup::g_statCompleted.load(std::memory_order_relaxed);
+        // The counter's, not the log's: what the warm-up was given and has dealt
+        // with, which never shows more done than there is.
+        const progress::WarmupProgress::Counts counts = warmup::g_progress.Read();
+        s.queued = counts.total;
+        s.completed = counts.done;
         s.misses = warmup::g_statMisses.load(std::memory_order_relaxed);
         s.lastCompileMs = warmup::g_statLastCompileMs.load(std::memory_order_relaxed);
         s.cutsceneActive = warmup::g_cutsceneActive.load(std::memory_order_relaxed);
@@ -1482,7 +1496,11 @@ namespace vk::renderer::detail
                                        (hasFastLibraries || std::chrono::steady_clock::now() < syncDeadline));
             if (syncCandidate)
             {
+                // Built before the first frame: expected and finished at once, so that the
+                // counter's total is everything the warm-up was given (warmup_progress.h).
+                warmup::g_progress.Expect();
                 if (EnsurePipeline(key, *vertex, *pixel)) g.prewarmed++;
+                warmup::g_progress.Finish();
                 const uint32_t percent = 100 * uint32_t(i + 1) / uint32_t(wanted.size());
                 const uint32_t step = prewarmAll ? 10 : 25;
                 if (percent >= last + step) { LOGI("compiling shaders: %u%%", percent); last = percent; }
@@ -1491,6 +1509,7 @@ namespace vk::renderer::detail
             {
                 // Enqueue for background warmup scheduler
                 std::lock_guard lock(warmup::g_warmupMutex);
+                warmup::g_progress.Expect();
                 warmup::g_warmupQueue.push_back({ want });
                 warmup::g_statQueued.fetch_add(1, std::memory_order_relaxed);
             }

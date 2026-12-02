@@ -107,7 +107,7 @@ def watch(speckle, flat):
             run = 0
         else:
             run += 1
-        if run >= GOOD_LOOKS:
+        if run >= GOOD_LOOKS and flats * 2 <= judged:
             return "good"
         if judged >= NOISE_LOOKS and speckles * 5 >= judged * 4:
             return "noise"

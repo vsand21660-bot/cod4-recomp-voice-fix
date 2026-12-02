@@ -10,7 +10,8 @@ package com.mw2.recomp
  * frame twice a second (runtime/gpu/vulkan/picture_probe.h) and this decides
  * over the looks:
  *
- *   GOOD   [GOOD_LOOKS] looks in a row were a picture. Final: the driver
+ *   GOOD   [GOOD_LOOKS] looks in a row were a picture, and no more than
+ *          half of the looks judged were one colour. Final: the driver
  *          draws, nothing is looked at again in this run, and no later run
  *          on it is watched (GameActivity).
  *   NOISE  [NOISE_LOOKS] looks were judged, no run of pictures among them,
@@ -42,7 +43,12 @@ package com.mw2.recomp
  *    99 times a frame under its logos, its videos and the black between
  *    them, and 3,588 under a level's fade.) What keeps a healthy run clear
  *    is time: the longest stretch of one colour in any recording is 8
- *    seconds, where the verdict wants 60.
+ *    seconds, where the verdict wants 60. A frame is one colour when
+ *    [ONE_COLOUR] per thousand of it or more is the one colour, not only
+ *    when every sample is: the runtime's strict test took a black frame with a
+ *    few lit samples for a picture (C0138). The Thor's and the Flip 2's
+ *    own starts, run through this, are still called a picture after 7 to
+ *    9 looks judged.
  */
 class FrameWatch {
     enum class Verdict { WATCHING, GOOD, NOISE, FLAT }
@@ -75,7 +81,8 @@ class FrameWatch {
         }
         judged++
         verdict = when {
-            pictureRun >= GOOD_LOOKS -> Verdict.GOOD
+            // A run whose looks are mostly one colour has not shown a picture by six in a row.
+            pictureRun >= GOOD_LOOKS && flatLooks * 2 <= judged -> Verdict.GOOD
             judged >= NOISE_LOOKS && speckleLooks * 5 >= judged * 4 -> Verdict.NOISE
             judged >= FLAT_LOOKS && flatLooks == judged -> Verdict.FLAT
             else -> Verdict.WATCHING
@@ -102,9 +109,18 @@ class FrameWatch {
         /** Draws in a frame of one colour that make it the game's: any. */
         const val DRAWS = 1
 
+        /**
+         * Per thousand samples of the frame's middle colour from which a frame is one colour: all
+         * but a speck of it. A black screen with a cursor, a spinner or a line of small print in
+         * it is the game's black, not a picture (C0138: Black Ops III on a Mali-G57 drew 998 in a
+         * thousand black with a handful of lit samples for six looks in a row, and those six were
+         * called a picture).
+         */
+        const val ONE_COLOUR = 990
+
         /** Per thousand: [isolated], [ground], [stable] (picture_probe.h); [draws] the frame's. */
         fun kind(flat: Boolean, isolated: Int, ground: Int, stable: Int, draws: Int): Kind = when {
-            flat -> if (draws >= DRAWS) Kind.FLAT else Kind.IDLE
+            flat || ground >= ONE_COLOUR -> if (draws >= DRAWS) Kind.FLAT else Kind.IDLE
             isolated >= SPECKLE && ground >= GROUND && stable * MOVED <= isolated -> Kind.SPECKLE
             else -> Kind.PICTURE
         }
