@@ -295,6 +295,11 @@ class MainActivity : AppCompatActivity() {
             showDetail(getString(R.string.entry_settings), getString(R.string.settings_detail))
             startActivity(Intent(this, SettingsActivity::class.java))
         }
+        findViewById<Button>(R.id.entry_achievements).setOnClickListener {
+            select(it as Button)
+            showDetail(getString(R.string.achievements_title), getString(R.string.achievements_detail))
+            startActivity(Intent(this, AchievementsActivity::class.java))
+        }
         findViewById<Button>(R.id.log).setOnClickListener {
             select(it as Button)
             showDetail(getString(R.string.view_log), "")

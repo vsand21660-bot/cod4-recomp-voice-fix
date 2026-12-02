@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- German, translated from values/strings_achievements.xml: the same format placeholders and escapes (LocaleResourcesTest checks them). -->
+<resources>
+    <string name="entry_achievements">Erfolge</string>
+    <string name="achievements_title">Erfolge</string>
+    <string name="achievements_detail">Welche Erfolge des Spiels du erreicht hast, wann, und was noch fehlt. Sie werden auf diesem Gerät im Ordner „achievements“ des Spielordners gespeichert.</string>
+    <string name="achievements_summary">%1$d von %2$d · %3$d von %4$d G</string>
+    <string name="achievements_none">Starte das Spiel einmal, damit seine Erfolge aufgelistet werden.</string>
+    <string name="achievements_empty">Dieses Spiel hat keine Erfolge.</string>
+    <string name="achievement_secret">Geheimer Erfolg</string>
+    <string name="achievement_secret_hint">Spiel weiter, um herauszufinden, wie du ihn erreichst.</string>
+    <string name="achievement_earned">Erreicht</string>
+    <string name="achievement_earned_on">Erreicht am %1$s</string>
+    <string name="achievement_unlocked">Erfolg freigeschaltet</string>
+    <string name="achievement_popups">Erfolgs-Popups</string>
+    <string name="achievement_popups_hint">Ein Kasten am oberen Rand des Spielbilds für ein paar Sekunden, sooft das Spiel dir einen Erfolg gibt. Erfolge werden auch gespeichert, wenn er nicht gezeigt wird.</string>
+    <string name="achievement_sound">Erfolgs-Ton</string>
+    <string name="achievement_sound_hint">Ein kurzer Klang, wenn du einen Erfolg erreichst. Er ertönt auch, wenn die Popups ausgeschaltet sind.</string>
+</resources>

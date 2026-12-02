@@ -1619,9 +1619,37 @@ class GameActivity : AppCompatActivity(), NativeListener {
             val counts = List(Prefs.MAX_BOTS + 1) { if (it == 0) getString(R.string.menu_bots_none) else it.toString() }
             rows.add(GameMenu.Choice(getString(R.string.menu_bots), counts, prefs.botCount.coerceIn(0, Prefs.MAX_BOTS)) { setBotCount(it) })
         }
+        rows.add(GameMenu.Entry(getString(R.string.achievements_title)) { menu.push(achievementsPage()) })
         rows.add(GameMenu.Entry(getString(R.string.share_performance)) { menu.close(); sharePerformance() })
         rows.add(GameMenu.Entry(getString(R.string.quit)) { menu.push(quitPage()) })
         menu.open(GameMenu.Page(getString(R.string.menu), rows, getString(R.string.menu_hint)))
+    }
+
+    /**
+     * The game's achievements as the Achievements screen lists them (earned
+     * first, locked ones dimmed, secret ones as such), as a page of the menu
+     * so that the game goes on under it and a pad can scroll it.
+     */
+    private fun achievementsPage(): GameMenu.Page {
+        val listing = AchievementLines.read(this, prefs.gameDirectory)
+        if (listing == null || listing.achievements.isEmpty()) {
+            val said = getString(if (listing == null) R.string.achievements_none else R.string.achievements_empty)
+            return GameMenu.Page(getString(R.string.achievements_title), listOf(GameMenu.Info(said)))
+        }
+        val rows = mutableListOf<GameMenu.Row>(GameMenu.Info(AchievementLines.summary(this, listing)))
+        for (line in AchievementLines.lines(this, listing, resources.configuration.locales[0])) {
+            rows.add(
+                GameMenu.Info(
+                    label = line.name,
+                    detail = if (line.earned.isEmpty()) line.description else line.description + "\n" + line.earned,
+                    trailing = line.score,
+                    hasIcon = true,
+                    icon = if (line.iconShown) line.icon else null,
+                    dimmed = line.dimmed,
+                ),
+            )
+        }
+        return GameMenu.Page(getString(R.string.achievements_title), rows)
     }
 
     /**
@@ -2543,6 +2571,39 @@ class GameActivity : AppCompatActivity(), NativeListener {
                     noticeView = null
                 }
             }, 10_000L)
+        }
+    }
+
+    /**
+     * The popup's picture and the chime are made off the runtime's thread,
+     * which is the title's own: a few milliseconds of text layout are not
+     * the game's to lose, and unlocks that come together are shown one
+     * after the other in the order they came (this is a single thread).
+     */
+    private val achievementWork: java.util.concurrent.ExecutorService by lazy {
+        java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "achievement-popup").apply { isDaemon = true } }
+    }
+
+    /**
+     * The title earned an achievement (the runtime has recorded it already):
+     * the popup over the picture, which Settings can turn off, and the chime,
+     * which it can turn off on its own.
+     */
+    override fun onAchievement(id: Int, name: String, gamerscore: Int) {
+        val popup = prefs.achievementPopups
+        val sound = prefs.achievementSound
+        if (!popup && !sound) return
+        val folder = Achievements.folder(prefs.gameDirectory)
+        achievementWork.execute {
+            if (sound) AchievementChime.play()
+            if (!popup) return@execute
+            try {
+                val picture = AchievementToast.forAchievement(this, folder, Title.titleId, id, name, gamerscore)
+                NativeBridge.nativeShowToast(AchievementToast.pixels(picture), picture.width, picture.height)
+                picture.recycle()
+            } catch (failure: Throwable) {
+                android.util.Log.w("achievement", "the popup for $id was not drawn", failure)
+            }
         }
     }
 

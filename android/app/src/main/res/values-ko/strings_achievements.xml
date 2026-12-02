@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Korean, translated from values/strings_achievements.xml: the same format placeholders and escapes (LocaleResourcesTest checks them). -->
+<resources>
+    <string name="entry_achievements">도전 과제</string>
+    <string name="achievements_title">도전 과제</string>
+    <string name="achievements_detail">게임의 도전 과제 중 달성한 것, 달성한 시각, 남은 것을 보여 줍니다. 이 기기의 게임 폴더 안 achievements 폴더에 저장됩니다.</string>
+    <string name="achievements_summary">%2$d개 중 %1$d개 · %4$d G 중 %3$d G</string>
+    <string name="achievements_none">게임을 한 번 실행하면 도전 과제 목록이 표시됩니다.</string>
+    <string name="achievements_empty">이 게임에는 도전 과제가 없습니다.</string>
+    <string name="achievement_secret">비밀 도전 과제</string>
+    <string name="achievement_secret_hint">계속 플레이하며 달성 방법을 알아보세요.</string>
+    <string name="achievement_earned">달성함</string>
+    <string name="achievement_earned_on">%1$s에 달성</string>
+    <string name="achievement_unlocked">도전 과제 잠금 해제</string>
+    <string name="achievement_popups">도전 과제 알림</string>
+    <string name="achievement_popups_hint">게임에서 도전 과제를 얻을 때마다 게임 화면 위쪽에 상자를 몇 초 동안 표시합니다. 표시 여부와 관계없이 도전 과제는 저장됩니다.</string>
+    <string name="achievement_sound">도전 과제 효과음</string>
+    <string name="achievement_sound_hint">도전 과제를 얻을 때 짧은 효과음을 재생합니다. 알림을 꺼도 재생됩니다.</string>
+</resources>

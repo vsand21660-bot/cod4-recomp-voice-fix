@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Italian, translated from values/strings_achievements.xml: the same format placeholders and escapes (LocaleResourcesTest checks them). -->
+<resources>
+    <string name="entry_achievements">Obiettivi</string>
+    <string name="achievements_title">Obiettivi</string>
+    <string name="achievements_detail">Quali obiettivi del gioco hai ottenuto, quando, e quali restano. Sono conservati su questo dispositivo, nella cartella achievements della cartella del gioco.</string>
+    <string name="achievements_summary">%1$d di %2$d · %3$d di %4$d G</string>
+    <string name="achievements_none">Avvia il gioco una volta per elencare i suoi obiettivi.</string>
+    <string name="achievements_empty">Questo gioco non ha obiettivi.</string>
+    <string name="achievement_secret">Obiettivo segreto</string>
+    <string name="achievement_secret_hint">Continua a giocare per scoprire come ottenerlo.</string>
+    <string name="achievement_earned">Ottenuto</string>
+    <string name="achievement_earned_on">Ottenuto il %1$s</string>
+    <string name="achievement_unlocked">Obiettivo sbloccato</string>
+    <string name="achievement_popups">Notifiche degli obiettivi</string>
+    <string name="achievement_popups_hint">Un riquadro in alto sull\'immagine del gioco per qualche secondo ogni volta che il gioco ti assegna un obiettivo. Gli obiettivi vengono conservati anche se non viene mostrato.</string>
+    <string name="achievement_sound">Suono degli obiettivi</string>
+    <string name="achievement_sound_hint">Un breve suono quando ottieni un obiettivo. Si sente anche con le notifiche disattivate.</string>
+</resources>

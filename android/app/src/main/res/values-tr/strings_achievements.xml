@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Turkish, translated from values/strings_achievements.xml: the same format placeholders and escapes (LocaleResourcesTest checks them). -->
+<resources>
+    <string name="entry_achievements">Başarımlar</string>
+    <string name="achievements_title">Başarımlar</string>
+    <string name="achievements_detail">Oyunun hangi başarımlarını kazandığınızı, ne zaman kazandığınızı ve nelerin kaldığını gösterir. Bu cihazda, oyun klasörünün içindeki achievements klasöründe saklanır.</string>
+    <string name="achievements_summary">%1$d / %2$d · %3$d / %4$d G</string>
+    <string name="achievements_none">Başarımlarını listelemek için oyunu bir kez başlatın.</string>
+    <string name="achievements_empty">Bu oyunda başarım yok.</string>
+    <string name="achievement_secret">Gizli başarım</string>
+    <string name="achievement_secret_hint">Nasıl kazanılacağını öğrenmek için oynamaya devam edin.</string>
+    <string name="achievement_earned">Kazanıldı</string>
+    <string name="achievement_earned_on">%1$s tarihinde kazanıldı</string>
+    <string name="achievement_unlocked">Başarım kilidi açıldı</string>
+    <string name="achievement_popups">Başarım bildirimleri</string>
+    <string name="achievement_popups_hint">Oyun size her başarım verdiğinde oyun görüntüsünün üstünde birkaç saniyeliğine bir kutu gösterilir. Gösterilsin ya da gösterilmesin başarımlar saklanır.</string>
+    <string name="achievement_sound">Başarım sesi</string>
+    <string name="achievement_sound_hint">Bir başarım kazandığınızda kısa bir zil sesi çalar. Bildirimler kapalıyken de çalar.</string>
+</resources>

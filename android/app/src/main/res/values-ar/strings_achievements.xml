@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Arabic (Modern Standard), translated from values/strings_achievements.xml: the same format placeholders and escapes (LocaleResourcesTest checks them). -->
+<resources>
+    <string name="entry_achievements">الإنجازات</string>
+    <string name="achievements_title">الإنجازات</string>
+    <string name="achievements_detail">أي إنجازات اللعبة حصلت عليها، ومتى، وما تبقى منها. تُحفظ على هذا الجهاز في مجلد الإنجازات داخل مجلد اللعبة.</string>
+    <string name="achievements_summary">%1$d من %2$d · %3$d من %4$d G</string>
+    <string name="achievements_none">شغّل اللعبة مرة واحدة لتظهر قائمة إنجازاتها.</string>
+    <string name="achievements_empty">لا تحتوي هذه اللعبة على إنجازات.</string>
+    <string name="achievement_secret">إنجاز سري</string>
+    <string name="achievement_secret_hint">واصل اللعب لتعرف كيف تحصل عليه.</string>
+    <string name="achievement_earned">تم الحصول عليه</string>
+    <string name="achievement_earned_on">تم الحصول عليه %1$s</string>
+    <string name="achievement_unlocked">تم فتح الإنجاز</string>
+    <string name="achievement_popups">إشعارات الإنجازات</string>
+    <string name="achievement_popups_hint">مربع أعلى صورة اللعبة لبضع ثوانٍ في كل مرة تمنحك اللعبة إنجازًا. تُحفظ الإنجازات سواء ظهر أم لا.</string>
+    <string name="achievement_sound">صوت الإنجازات</string>
+    <string name="achievement_sound_hint">نغمة قصيرة عند حصولك على إنجاز. تُشغَّل حتى عند إيقاف الإشعارات.</string>
+</resources>

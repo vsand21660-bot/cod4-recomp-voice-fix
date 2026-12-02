@@ -229,6 +229,9 @@
                 <Button android:id="@+id/settings" style="@style/MenuEntry"
                     android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
                     android:text="@string/entry_settings" />
+                <Button android:id="@+id/entry_achievements" style="@style/MenuEntry"
+                    android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+                    android:text="@string/entry_achievements" />
                 <Button android:id="@+id/log" style="@style/MenuEntry"
                     android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
                     android:text="@string/view_log" />

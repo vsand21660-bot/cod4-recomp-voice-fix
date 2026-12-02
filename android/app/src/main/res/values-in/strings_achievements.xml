@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Indonesian, translated from values/strings_achievements.xml: the same format placeholders and escapes (LocaleResourcesTest checks them). -->
+<resources>
+    <string name="entry_achievements">Pencapaian</string>
+    <string name="achievements_title">Pencapaian</string>
+    <string name="achievements_detail">Pencapaian game mana yang sudah Anda raih, kapan, dan apa yang tersisa. Semuanya disimpan di perangkat ini, di folder achievements dalam folder game.</string>
+    <string name="achievements_summary">%1$d dari %2$d · %3$d dari %4$d G</string>
+    <string name="achievements_none">Jalankan game sekali untuk menampilkan daftar pencapaiannya.</string>
+    <string name="achievements_empty">Game ini tidak memiliki pencapaian.</string>
+    <string name="achievement_secret">Pencapaian rahasia</string>
+    <string name="achievement_secret_hint">Teruslah bermain untuk mengetahui cara meraihnya.</string>
+    <string name="achievement_earned">Diraih</string>
+    <string name="achievement_earned_on">Diraih pada %1$s</string>
+    <string name="achievement_unlocked">Pencapaian terbuka</string>
+    <string name="achievement_popups">Notifikasi pencapaian</string>
+    <string name="achievement_popups_hint">Kotak di bagian atas gambar game selama beberapa detik setiap kali game memberi Anda pencapaian. Pencapaian tetap disimpan, ditampilkan atau tidak.</string>
+    <string name="achievement_sound">Suara pencapaian</string>
+    <string name="achievement_sound_hint">Bunyi lonceng singkat saat Anda meraih pencapaian. Tetap berbunyi meskipun notifikasi dimatikan.</string>
+</resources>
