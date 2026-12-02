@@ -113,6 +113,8 @@
     <string name="dlc_check_incomplete">%1$s ist unvollständig: Kopiere es erneut von deiner Konsole.</string>
     <string name="dlc_check_other_game">%1$s gehört zu einem anderen Spiel (%2$s), nicht zu diesem.</string>
     <string name="dlc_check_other_kind">%1$s ist kein Kartenpaket und kein Titel-Update dieses Spiels.</string>
+    <string name="dlc_check_wrong_update">%1$s ist Titel-Update %2$d, aber diese App braucht Titel-Update %3$d (die Datei mit dem Namen %4$s).</string>
+    <string name="dlc_check_unneeded_update">%1$s ist ein Titel-Update. Dieses Spiel braucht keines: Es nutzt die Disc, wie sie ist. Lass das Update weg.</string>
     <string name="dlc_check_not_a_package">%1$s ist kein Paket von der Festplatte einer Konsole.</string>
     <string name="dlc_check_twice">%1$s ist doppelt vorhanden; die neuere Kopie wird verwendet.</string>
     <string name="aw_install_disc_needed">Die Spieldisc ist eingerichtet. Wähle jetzt das Image der zweiten Disc, der Installationsdisc: Das Spiel braucht auch deren Dateien.</string>
@@ -560,6 +562,7 @@
     <string name="build_name_multiplayer">Mehrspieler</string>
     <string name="build_name_update">Mehrspieler mit deinem Titel-Update</string>
     <string name="build_update_missing">Das Titel-Update ist nicht mehr im DLC-Ordner: Füge es unter „DLC hinzufügen“ erneut hinzu.</string>
+    <string name="build_update_hint">Diese App braucht Titel-Update %1$d (die Datei mit dem Namen %2$s). Falls du genau dieses hinzugefügt hast, kopiere es noch einmal von der Konsole: Eine beschädigte oder abgeschnittene Datei scheitert genauso.</string>
     <string name="build_step_prepare">Toolchain wird entpackt: %1$d von %2$d Dateien</string>
     <string name="build_step_toolchain">Toolchain-Paket wird heruntergeladen: %1$d von %2$d MB</string>
     <string name="build_step_recompile">%1$s wird rekompiliert</string>
@@ -642,6 +645,8 @@
     <string name="setup_disc_incomplete">Das ist %1$s, aber ein Teil der Disc fehlt (der Mehrspieler). Wähle die vollständige .iso-Datei deiner Disc aus.</string>
     <string name="setup_disc_version">Das ist %1$s, aber die Programmdatei darauf hat die Version %2$s, und diese App unterstützt Version %3$s (andere Region, andere Edition oder andere Pressung der Disc). Wähle ein Image der unterstützten Disc.</string>
     <string name="setup_disc_version_found">Das ist %1$s, aber die Programmdatei darauf hat die Version %2$s, die diese App nicht unterstützt (andere Region, andere Edition oder andere Pressung der Disc).</string>
+    <string name="setup_disc_version_newer">Das ist %1$s, aber die Programmdatei darauf hat die Version %2$s, einen neueren Stand als Version %3$s, die diese App unterstützt. Das ist eine spätere Pressung oder Neuauflage der Disc oder ein Abbild, in das schon ein Titel-Update eingearbeitet ist. Die App nimmt nur die Ausgabe %4$s, für die sie gemacht wurde, so wie sie gepresst wurde. Wähle ein Abbild dieser Disc.</string>
+    <string name="setup_disc_version_older">Das ist %1$s, aber die Programmdatei darauf hat die Version %2$s, einen älteren Stand als Version %3$s, die diese App unterstützt (eine frühe Pressung). Die App nimmt nur die Ausgabe %4$s, für die sie gemacht wurde. Wähle ein Abbild dieser Disc.</string>
     <string name="setup_disc_altered">Das ist %1$s, aber %2$s darauf ist nicht die der Disc: Die Datei wurde beim Erstellen des Images verändert oder beschädigt. Erstelle die .iso-Datei noch einmal von deiner Disc.</string>
     <string name="setup_disc_permission">Android erlaubt dieser App nicht mehr, %1$s zu lesen: Die Leseberechtigung wurde zurückgenommen. Wähle die .iso-Datei erneut aus.</string>
     <string name="setup_disc_unreadable">%1$s konnte nicht bis zum Ende gelesen werden (%2$s). Die Datei ist vielleicht beschädigt, oder die Karte oder das Laufwerk, auf dem sie liegt, ist ausgefallen. Wähle sie erneut aus oder kopiere sie zuerst in den eigenen Speicher des Telefons.</string>

@@ -116,6 +116,7 @@ class GameBuildService : Service() {
             is GameBuild.Outcome.Failed -> {
                 state.wanted = false
                 state.error = outcome.message
+                state.errorPlain = outcome.plain
                 // The app does not try by itself again what has just failed:
                 // the launcher says the code is to be built, and why it was not.
                 if (state.automatic) state.stopped = true
@@ -176,6 +177,11 @@ class GameBuildService : Service() {
         var error: String
             get() = store.getString("error", "").orEmpty()
             set(value) = store.edit().putString("error", value).apply()
+
+        /** Whether [error] is a sentence for the player that is shown as it is (GameBuild.Outcome.Failed.plain), not the build's own words. */
+        var errorPlain: Boolean
+            get() = store.getBoolean("errorPlain", false)
+            set(value) = store.edit().putBoolean("errorPlain", value).apply()
 
         /** The build in hand, or the last, was started by the app after an update of it (GameUpdate), not by the player. */
         var automatic: Boolean
@@ -276,6 +282,9 @@ class GameBuildService : Service() {
          * the front, which is when a foreground service may be started.
          */
         fun resumeIfInterrupted(context: Context) {
+            // The system ended the app while Android's question about the build tools was open (the player
+            // allowed installs in Settings): the question is asked again (SetupResume).
+            SetupResume.recover(context)
             val state = State(context)
             if (!state.wanted || state.paused || GameBuild.progress.running) return
             // Android still asks the player about the toolchain package.

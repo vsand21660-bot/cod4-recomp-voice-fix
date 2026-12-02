@@ -113,6 +113,8 @@
     <string name="dlc_check_incomplete">%1$s が不完全です。本体からもう一度コピーしてください。</string>
     <string name="dlc_check_other_game">%1$s は別のゲーム（%2$s）用です。このゲームには使えません。</string>
     <string name="dlc_check_other_kind">%1$s はこのゲームのマップパックまたはタイトルアップデートではありません。</string>
+    <string name="dlc_check_wrong_update">%1$sはタイトルアップデート%2$dですが、このアプリに必要なのはタイトルアップデート%3$dです（ファイル名：%4$s）。</string>
+    <string name="dlc_check_unneeded_update">%1$sはタイトルアップデートです。このゲームには不要です。ディスクそのままで動くので、アップデートは入れないでください。</string>
     <string name="dlc_check_not_a_package">%1$s は本体のハードディスクのパッケージではありません。</string>
     <string name="dlc_check_twice">%1$s が重複しています。新しい方を使用します。</string>
     <string name="aw_install_disc_needed">ゲームディスクの設定が完了しました。次に2枚目のインストールディスクのイメージを選んでください。ゲームにはこのディスクのファイルも必要です。</string>
@@ -559,6 +561,7 @@
     <string name="build_name_multiplayer">マルチプレイヤー</string>
     <string name="build_name_update">タイトルアップデート適用のマルチプレイヤー</string>
     <string name="build_update_missing">タイトルアップデートがDLCフォルダにありません。「DLCを追加」で再度追加してください。</string>
+    <string name="build_update_hint">このアプリにはタイトルアップデート%1$dが必要です（ファイル名：%2$s）。それを追加した場合は、本体からもう一度コピーしてください。破損したファイルや途中で切れたファイルも同じように失敗します。</string>
     <string name="build_step_prepare">ツールチェーンを展開中：%2$d 個中 %1$d 個のファイル</string>
     <string name="build_step_toolchain">ツールチェーンパッケージをダウンロード中：%1$d / %2$d MB</string>
     <string name="build_step_recompile">%1$s を再コンパイル中</string>
@@ -641,6 +644,8 @@
     <string name="setup_disc_incomplete">これは%1$sですが、ディスクの一部（マルチプレイヤー）が欠けています。ディスクの完全な.isoファイルを選んでください。</string>
     <string name="setup_disc_version">これは%1$sですが、実行ファイルのバージョンは%2$sで、このアプリが対応しているのはバージョン%3$sです（別の地域版、エディション、またはプレス）。対応しているディスクのイメージを選んでください。</string>
     <string name="setup_disc_version_found">これは%1$sですが、実行ファイルのバージョンは%2$sで、このアプリは対応していません（別の地域版、エディション、またはプレス）。</string>
+    <string name="setup_disc_version_newer">これは%1$sですが、実行ファイルのバージョンは%2$sで、このアプリが対応するバージョン%3$sより新しいビルドです。後のプレスや再販のディスク、またはタイトルアップデートがすでに組み込まれたイメージだと考えられます。このアプリは、元になった%4$s版のプレスそのままのものにしか対応しません。そのディスクのイメージを選んでください。</string>
+    <string name="setup_disc_version_older">これは%1$sですが、実行ファイルのバージョンは%2$sで、このアプリが対応するバージョン%3$sより古いビルドです（初期のプレス）。このアプリは、元になった%4$s版にしか対応しません。そのディスクのイメージを選んでください。</string>
     <string name="setup_disc_altered">これは%1$sですが、中の%2$sがディスクのものと違います。イメージを作るときに変更されたか壊れたようです。ディスクから.isoファイルをもう一度作ってください。</string>
     <string name="setup_disc_permission">Androidがこのアプリに%1$sの読み取りを許可しなくなりました（読み取りの権限が取り消されました）。.isoファイルをもう一度選んでください。</string>
     <string name="setup_disc_unreadable">%1$sを最後まで読み取れませんでした（%2$s）。ファイルが壊れているか、保存先のカードやドライブに問題があるかもしれません。もう一度選ぶか、先に本体のストレージにコピーしてください。</string>

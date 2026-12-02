@@ -113,6 +113,8 @@
     <string name="dlc_check_incomplete">الملف %1$s غير مكتمل: انسخه مجددًا من جهازك.</string>
     <string name="dlc_check_other_game">‏%1$s مخصص للعبة أخرى (%2$s)، وليس لهذه اللعبة.</string>
     <string name="dlc_check_other_kind">%1$s ليس حزمة خرائط أو تحديثًا لهذه اللعبة.</string>
+    <string name="dlc_check_wrong_update">%1$s هو تحديث اللعبة رقم %2$d، لكن هذا التطبيق يحتاج إلى تحديث اللعبة رقم %3$d (الملف المسمى %4$s).</string>
+    <string name="dlc_check_unneeded_update">%1$s هو تحديث للعبة. هذه اللعبة لا تحتاج إلى أي تحديث: فهي تعمل بالقرص كما هو، فلا تضف التحديث.</string>
     <string name="dlc_check_not_a_package">%1$s ليس حزمة من القرص الصلب لجهاز ألعاب.</string>
     <string name="dlc_check_twice">‏%1$s موجود مرتين؛ سيتم استخدام النسخة الأحدث.</string>
     <string name="aw_install_disc_needed">تم إعداد قرص اللعبة. اختر الآن صورة القرص الثاني، قرص التثبيت: فاللعبة تحتاج ملفاته أيضًا.</string>
@@ -564,6 +566,7 @@
     <string name="build_name_multiplayer">اللعب الجماعي</string>
     <string name="build_name_update">اللعب الجماعي مع تحديث اللعبة الخاص بك</string>
     <string name="build_update_missing">لم يعد تحديث اللعبة في مجلد DLC: أضفه مجددًا من إضافة محتوى DLC.</string>
+    <string name="build_update_hint">يحتاج هذا التطبيق إلى تحديث اللعبة رقم %1$d (الملف المسمى %2$s). إذا كان هو ما أضفته، فانسخه من جهاز الألعاب مرة أخرى: الملف التالف أو المقطوع يفشل بالطريقة نفسها.</string>
     <string name="build_step_prepare">جارٍ فك حزمة أدوات البناء: %1$d من %2$d ملف</string>
     <string name="build_step_toolchain">جارٍ تنزيل حزمة أدوات البناء: %1$d من %2$d MB</string>
     <string name="build_step_recompile">جارٍ إعادة ترجمة %1$s</string>
@@ -646,6 +649,8 @@
     <string name="setup_disc_incomplete">هذا %1$s، لكن جزءًا من القرص مفقود فيه (اللعب الجماعي). اختر ملف ‎.iso الكامل لقرصك.</string>
     <string name="setup_disc_version">هذا %1$s، لكن الملف التنفيذي فيه هو الإصدار %2$s بينما يدعم هذا التطبيق الإصدار %3$s (منطقة أخرى أو نسخة أخرى أو طبعة أخرى من القرص). اختر صورة القرص المدعوم.</string>
     <string name="setup_disc_version_found">هذا %1$s، لكن الملف التنفيذي فيه هو الإصدار %2$s، وهذا التطبيق لا يدعمه (منطقة أخرى أو نسخة أخرى أو طبعة أخرى من القرص).</string>
+    <string name="setup_disc_version_newer">هذا %1$s، لكن الملف التنفيذي فيه هو الإصدار %2$s، وهو بناء أحدث من الإصدار %3$s الذي يدعمه هذا التطبيق. أي طبعة لاحقة أو إعادة إصدار للقرص، أو صورة فيها تحديث اللعبة مدمج بالفعل. يقبل التطبيق فقط إصدار %4$s الذي صُنع منه، كما طُبع. اختر صورة ذلك القرص.</string>
+    <string name="setup_disc_version_older">هذا %1$s، لكن الملف التنفيذي فيه هو الإصدار %2$s، وهو بناء أقدم من الإصدار %3$s الذي يدعمه هذا التطبيق (طبعة مبكرة). يقبل التطبيق فقط إصدار %4$s الذي صُنع منه. اختر صورة ذلك القرص.</string>
     <string name="setup_disc_altered">هذا %1$s، لكن الملف %2$s الموجود فيه ليس هو الذي في القرص: تم تغييره أو تلفه عند إنشاء الصورة. أنشئ ملف ‎.iso من قرصك مرة أخرى.</string>
     <string name="setup_disc_permission">لم يعد Android يسمح لهذا التطبيق بقراءة %1$s: تم سحب إذن قراءته. اختر ملف ‎.iso من جديد.</string>
     <string name="setup_disc_unreadable">تعذّرت قراءة %1$s حتى النهاية (%2$s). ربما الملف تالف، أو تعطّلت البطاقة أو وحدة التخزين الموجود عليها. اختره من جديد، أو انسخه أولًا إلى مساحة تخزين الهاتف نفسه.</string>

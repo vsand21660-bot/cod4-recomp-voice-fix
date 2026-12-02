@@ -113,6 +113,8 @@
     <string name="dlc_check_incomplete">%1$s tidak lengkap: salin lagi dari konsol Anda.</string>
     <string name="dlc_check_other_game">%1$s untuk game lain (%2$s), bukan game ini.</string>
     <string name="dlc_check_other_kind">%1$s bukan map pack atau title update untuk game ini.</string>
+    <string name="dlc_check_wrong_update">%1$s adalah title update %2$d, tetapi aplikasi ini memerlukan title update %3$d (file bernama %4$s).</string>
+    <string name="dlc_check_unneeded_update">%1$s adalah title update. Game ini tidak memerlukannya: game ini memakai disk apa adanya, jadi jangan sertakan update itu.</string>
     <string name="dlc_check_not_a_package">%1$s bukan paket dari hard disk konsol.</string>
     <string name="dlc_check_twice">%1$s ada dua kali; salinan yang lebih baru yang dipakai.</string>
     <string name="aw_install_disc_needed">Disk game sudah disiapkan. Sekarang pilih image disk kedua, yaitu disk instalasi: game juga memerlukan file-filenya.</string>
@@ -559,6 +561,7 @@
     <string name="build_name_multiplayer">multiplayer</string>
     <string name="build_name_update">multiplayer dengan title update Anda</string>
     <string name="build_update_missing">Pembaruan judul sudah tidak ada di folder DLC: tambahkan lagi lewat Tambah DLC.</string>
+    <string name="build_update_hint">Aplikasi ini memerlukan title update %1$d (file bernama %2$s). Jika itu yang Anda tambahkan, salin lagi dari konsol: file yang rusak atau terpotong gagal dengan cara yang sama.</string>
     <string name="build_step_prepare">Mengekstrak toolchain: %1$d dari %2$d file</string>
     <string name="build_step_toolchain">Mengunduh paket toolchain: %1$d dari %2$d MB</string>
     <string name="build_step_recompile">Mengompilasi ulang %1$s</string>
@@ -641,6 +644,8 @@
     <string name="setup_disc_incomplete">Ini adalah %1$s, tetapi sebagian disk tidak ada (bagian multiplayer). Pilih file .iso lengkap dari disk Anda.</string>
     <string name="setup_disc_version">Ini adalah %1$s, tetapi file eksekusinya versi %2$s dan aplikasi ini mendukung versi %3$s (region, edisi, atau cetakan disk lain). Pilih image disk yang didukung.</string>
     <string name="setup_disc_version_found">Ini adalah %1$s, tetapi file eksekusinya versi %2$s, yang tidak didukung aplikasi ini (region, edisi, atau cetakan disk lain).</string>
+    <string name="setup_disc_version_newer">Ini adalah %1$s, tetapi file eksekusinya versi %2$s, build yang lebih baru daripada versi %3$s yang didukung aplikasi ini. Itu pressing yang lebih baru atau rilis ulang dari disk, atau image yang sudah menyertakan title update. Aplikasi hanya menerima rilis %4$s yang menjadi dasarnya, sebagaimana di-press. Pilih image disk itu.</string>
+    <string name="setup_disc_version_older">Ini adalah %1$s, tetapi file eksekusinya versi %2$s, build yang lebih lama daripada versi %3$s yang didukung aplikasi ini (pressing awal). Aplikasi hanya menerima rilis %4$s yang menjadi dasarnya. Pilih image disk itu.</string>
     <string name="setup_disc_altered">Ini adalah %1$s, tetapi %2$s di dalamnya bukan milik disk: file diubah atau rusak saat image dibuat. Buat ulang file .iso dari disk Anda.</string>
     <string name="setup_disc_permission">Android tidak lagi mengizinkan aplikasi ini membaca %1$s: izin untuk membacanya telah dicabut. Pilih lagi file .iso-nya.</string>
     <string name="setup_disc_unreadable">%1$s tidak bisa dibaca sampai akhir (%2$s). File mungkin rusak, atau kartu atau drive tempatnya berada bermasalah. Pilih lagi, atau salin dulu ke penyimpanan internal ponsel.</string>

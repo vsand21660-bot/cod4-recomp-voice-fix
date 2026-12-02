@@ -113,6 +113,8 @@
     <string name="dlc_check_incomplete">Plik %1$s jest niekompletny: skopiuj go ponownie z konsoli.</string>
     <string name="dlc_check_other_game">%1$s jest do innej gry (%2$s), nie do tej.</string>
     <string name="dlc_check_other_kind">%1$s nie jest pakietem map ani aktualizacją tej gry.</string>
+    <string name="dlc_check_wrong_update">%1$s to aktualizacja tytułu %2$d, ale ta aplikacja potrzebuje aktualizacji tytułu %3$d (plik o nazwie %4$s).</string>
+    <string name="dlc_check_unneeded_update">%1$s to aktualizacja tytułu. Ta gra żadnej nie potrzebuje: używa płyty taką, jaka jest, więc pomiń aktualizację.</string>
     <string name="dlc_check_not_a_package">%1$s nie jest pakietem z dysku twardego konsoli.</string>
     <string name="dlc_check_twice">%1$s występuje dwa razy; używana jest nowsza kopia.</string>
     <string name="aw_install_disc_needed">Płyta z grą jest gotowa. Teraz wybierz obraz drugiej płyty, czyli płyty instalacyjnej: gra potrzebuje też jej plików.</string>
@@ -562,6 +564,7 @@
     <string name="build_name_multiplayer">tryb wieloosobowy</string>
     <string name="build_name_update">tryb wieloosobowy z twoją aktualizacją tytułu</string>
     <string name="build_update_missing">Aktualizacji tytułu nie ma już w folderze DLC: dodaj ją ponownie w Dodaj DLC.</string>
+    <string name="build_update_hint">Ta aplikacja potrzebuje aktualizacji tytułu %1$d (plik o nazwie %2$s). Jeśli to ją dodałeś, skopiuj ją z konsoli jeszcze raz: uszkodzony lub ucięty plik kończy się tak samo.</string>
     <string name="build_step_prepare">Rozpakowywanie narzędzi: %1$d z %2$d plików</string>
     <string name="build_step_toolchain">Pobieranie pakietu narzędzi kompilacji: %1$d z %2$d MB</string>
     <string name="build_step_recompile">Rekompilacja: %1$s</string>
@@ -644,6 +647,8 @@
     <string name="setup_disc_incomplete">To jest %1$s, ale brakuje w nim części płyty (trybu wieloosobowego). Wybierz kompletny plik .iso swojej płyty.</string>
     <string name="setup_disc_version">To jest %1$s, ale jego plik wykonywalny ma wersję %2$s, a ta aplikacja obsługuje wersję %3$s (inny region, inne wydanie lub inne tłoczenie płyty). Wybierz obraz obsługiwanej płyty.</string>
     <string name="setup_disc_version_found">To jest %1$s, ale jego plik wykonywalny ma wersję %2$s, której ta aplikacja nie obsługuje (inny region, inne wydanie lub inne tłoczenie płyty).</string>
+    <string name="setup_disc_version_newer">To jest %1$s, ale jego plik wykonywalny ma wersję %2$s, czyli nowszą kompilację niż wersja %3$s obsługiwana przez tę aplikację. To późniejsze tłoczenie lub wznowienie płyty albo obraz, w którym aktualizacja tytułu jest już wbudowana. Aplikacja obsługuje tylko wydanie %4$s, dla którego powstała, w postaci z tłoczenia. Wybierz obraz tej płyty.</string>
+    <string name="setup_disc_version_older">To jest %1$s, ale jego plik wykonywalny ma wersję %2$s, czyli starszą kompilację niż wersja %3$s obsługiwana przez tę aplikację (wczesne tłoczenie). Aplikacja obsługuje tylko wydanie %4$s, dla którego powstała. Wybierz obraz tej płyty.</string>
     <string name="setup_disc_altered">To jest %1$s, ale %2$s na nim nie jest plikiem z płyty: plik został zmieniony lub uszkodzony przy tworzeniu obrazu. Utwórz plik .iso z płyty jeszcze raz.</string>
     <string name="setup_disc_permission">Android nie pozwala już tej aplikacji czytać %1$s: uprawnienie do odczytu zostało cofnięte. Wybierz plik .iso ponownie.</string>
     <string name="setup_disc_unreadable">Nie udało się odczytać %1$s do końca (%2$s). Plik może być uszkodzony albo karta lub dysk, na którym leży, zawiódł. Wybierz go ponownie lub najpierw skopiuj do własnej pamięci telefonu.</string>

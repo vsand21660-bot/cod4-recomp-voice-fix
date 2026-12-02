@@ -192,13 +192,16 @@ object ToolchainInstall {
             val answered = PendingIntent.getBroadcast(
                 context, id, Intent(context, ToolchainInstallReceiver::class.java), PendingIntent.FLAG_UPDATE_CURRENT or mutable,
             )
+            val allowed = context.packageManager.canRequestPackageInstalls()
             synchronized(lock) {
                 session = id
                 answer = null
                 confirmation = null
                 asked = false
-                allowedAtCommit = context.packageManager.canRequestPackageInstalls()
+                allowedAtCommit = allowed
             }
+            // Kept past this process: the system ends the app when the player allows it to install packages (SetupResume).
+            SetupResume.questionPut(context, allowed)
             opened.commit(answered.intentSender)
         }
     }
@@ -252,7 +255,7 @@ object ToolchainInstall {
     private fun attempt(context: Context, kit: GameBuild.Kit, automatic: Boolean, progress: (Int, Int) -> Unit): Result {
         // A session from an earlier run that Android has not answered, or has
         // answered since: its answer is this run's.
-        if (synchronized(lock) { session != -1 }) return await()
+        if (synchronized(lock) { session != -1 }) return awaitAnswer(context)
         if (automatic && (!Toolchain.present(context) || metered(context))) return Result.Left
         val file = File(context.cacheDir, kit.toolchainAsset)
         downloadFailed = false
@@ -274,14 +277,23 @@ object ToolchainInstall {
         } catch (error: Exception) {
             return Result.Failed(error.message ?: error.toString())
         }
-        val result = await()
+        val result = awaitAnswer(context)
         if (result is Result.Installed) file.delete()
         return result
     }
 
+    /** [await], and the question is no longer a pending one (SetupResume) when it ended in an answer. */
+    private fun awaitAnswer(context: Context): Result = await().also { if (it !is Result.Asked) SetupResume.questionAnswered(context) }
+
     /** Android's answer to the session, from ToolchainInstallReceiver. */
     internal fun answered(context: Context, intent: Intent) {
+        val from = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1)
+        var ended = false
         val idle = synchronized(lock) {
+            // The system answers the sessions the app abandoned too (commit): the one a process that was ended
+            // left, when the player allowed installs in Settings, comes in as an abort while the new session's
+            // question is on its way, and took that question away (aw#16, HyperOS).
+            if (!isCurrent(from, session)) return
             when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
                 PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                     confirmation = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
@@ -302,12 +314,18 @@ object ToolchainInstall {
                 }
             }
             lock.notifyAll()
+            ended = answer != null
             answer != null && waiting == 0
         }
+        // Whatever it was, the question is not a pending one now (SetupResume).
+        if (ended) SetupResume.questionAnswered(context)
         // The player has answered a question the build stopped at: it
         // carries on, and says so itself if that answer was no.
         if (idle) GameBuildService.resumeIfInterrupted(context)
     }
+
+    /** Whether an answer from session [from] (-1: the system did not say) is the one in hand, [session], and not a stale one's. */
+    internal fun isCurrent(from: Int, session: Int): Boolean = from == -1 || from == session
 
     /**
      * An aborted session that was committed while the app was not allowed to

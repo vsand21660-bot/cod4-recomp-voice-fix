@@ -113,6 +113,8 @@
     <string name="dlc_check_incomplete">%1$s 不完整：请从主机重新复制。</string>
     <string name="dlc_check_other_game">%1$s 属于另一款游戏（%2$s），不是这款。</string>
     <string name="dlc_check_other_kind">%1$s 不是本游戏的地图包或游戏更新。</string>
+    <string name="dlc_check_wrong_update">%1$s 是游戏更新 %2$d，但本应用需要游戏更新 %3$d（文件名为 %4$s）。</string>
+    <string name="dlc_check_unneeded_update">%1$s 是游戏更新。本游戏不需要任何更新：它直接使用光盘，请不要添加该更新。</string>
     <string name="dlc_check_not_a_package">%1$s 不是来自主机硬盘的数据包。</string>
     <string name="dlc_check_twice">%1$s 有两份，将使用较新的那份。</string>
     <string name="aw_install_disc_needed">游戏光盘已设置好。现在请选择第二张光盘（安装光盘）的镜像：游戏也需要它的文件。</string>
@@ -559,6 +561,7 @@
     <string name="build_name_multiplayer">多人游戏</string>
     <string name="build_name_update">带有你的游戏更新的多人游戏</string>
     <string name="build_update_missing">游戏更新已不在 DLC 文件夹中：请在“添加 DLC”中重新添加。</string>
+    <string name="build_update_hint">本应用需要游戏更新 %1$d（文件名为 %2$s）。如果你添加的就是它，请从主机重新复制：损坏或中途截断的文件也会以同样方式失败。</string>
     <string name="build_step_prepare">正在解压工具链：第 %1$d 个文件，共 %2$d 个</string>
     <string name="build_step_toolchain">正在下载工具链包：%1$d / %2$d MB</string>
     <string name="build_step_recompile">正在重新编译%1$s</string>
@@ -641,6 +644,8 @@
     <string name="setup_disc_incomplete">这是 %1$s，但缺少光盘的一部分内容（多人游戏）。请选择你光盘的完整 .iso 文件。</string>
     <string name="setup_disc_version">这是 %1$s，但其中的可执行文件是版本 %2$s，而此应用支持的是版本 %3$s（其他地区、其他版本或其他压制批次的光盘）。请选择受支持光盘的镜像。</string>
     <string name="setup_disc_version_found">这是 %1$s，但其中的可执行文件是版本 %2$s，此应用不支持该版本（其他地区、其他版本或其他压制批次的光盘）。</string>
+    <string name="setup_disc_version_newer">这是 %1$s，但其中的可执行文件是版本 %2$s，比本应用支持的版本 %3$s 更新。这是光盘的较晚压制版或再版，或是已合并游戏更新的镜像。本应用只支持其所基于的 %4$s 版本的原始压制光盘。请选择该光盘的镜像。</string>
+    <string name="setup_disc_version_older">这是 %1$s，但其中的可执行文件是版本 %2$s，比本应用支持的版本 %3$s 更旧（早期压制版）。本应用只支持其所基于的 %4$s 版本。请选择该光盘的镜像。</string>
     <string name="setup_disc_altered">这是 %1$s，但其中的 %2$s 与光盘上的不一致：文件在制作镜像时被改动或损坏。请用你的光盘重新制作 .iso 文件。</string>
     <string name="setup_disc_permission">Android 不再允许此应用读取 %1$s：读取权限已被收回。请重新选择 .iso 文件。</string>
     <string name="setup_disc_unreadable">无法把 %1$s 读到末尾（%2$s）。文件可能已损坏，或它所在的存储卡或硬盘出了故障。请重新选择，或先把它复制到手机自己的存储空间。</string>

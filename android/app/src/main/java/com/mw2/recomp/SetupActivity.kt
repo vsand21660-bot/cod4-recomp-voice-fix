@@ -443,13 +443,15 @@ class SetupActivity : AppCompatActivity() {
      * leads (WrongDisc), whatever stopped the build; for a stop that is none of the player's storage, network
      * or tools -- the build's own, such as a title update that does not apply -- so does a comparison still
      * running, and the build's own reason follows in place of the sentence that only says to retry.
+     * A [plain] reason, a sentence written for the player (the title update that is not the one the app needs,
+     * UpdateNeeds), is always shown: it is what there is to act on.
      */
-    private fun buildFailure(technical: String): String {
+    private fun buildFailure(technical: String, plain: Boolean): String {
         val problem = buildProblem()
         val own = problem == R.string.setup_build_failed
         val lead = WrongDisc.kind(WrongDisc.setUpImages(prefs)).takeIf { it == WrongDisc.Lead.UNSUPPORTED || own }
             ?.let { WrongDisc.sentence(this, it) }
-        return WrongDisc.text(lead, if (own && lead != null) technical else getString(problem))
+        return WrongDisc.text(lead, if (plain || (own && lead != null)) technical else getString(problem))
     }
 
     private fun shareLog() {
@@ -664,7 +666,7 @@ class SetupActivity : AppCompatActivity() {
             }
             !now.running && error.isNotEmpty() -> {
                 put(sentence, getString(R.string.setup_build_running, game))
-                say(buildFailure(error))
+                say(buildFailure(error, state.errorPlain))
                 bar(null)
                 buttons(R.string.setup_retry to { build() })
             }

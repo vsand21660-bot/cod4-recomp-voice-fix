@@ -103,6 +103,10 @@ object Dlc {
             PackageCheck.Problem.INCOMPLETE -> context.getString(R.string.dlc_check_incomplete, name)
             PackageCheck.Problem.OTHER_GAME -> context.getString(R.string.dlc_check_other_game, name, "%08X".format(found.titleId))
             PackageCheck.Problem.OTHER_KIND -> context.getString(R.string.dlc_check_other_kind, name)
+            // A title update of another number than the one this game needs, or for a game that needs none (UpdateNeeds).
+            PackageCheck.Problem.WRONG_UPDATE, PackageCheck.Problem.UNNEEDED_UPDATE ->
+                UpdateNeeds.message(Title.titleId, name, found.version)?.let { UpdateNeeds.text(context, it) }
+                    ?: context.getString(R.string.dlc_check_other_kind, name)
             PackageCheck.Problem.NOT_A_PACKAGE, null -> context.getString(R.string.dlc_check_not_a_package, name)
         }
     }
@@ -133,6 +137,16 @@ object Dlc {
         }
         return said
     }
+
+    /**
+     * What is said of the title updates in the dlc folder that are another
+     * number than the one this game needs (UpdateNeeds): the number each is
+     * and the one needed, by the package's own header. Empty when there are none.
+     */
+    fun wrongUpdates(context: Context): List<String> =
+        candidates(context).sortedBy { it.name }.mapNotNull { file ->
+            check(file).takeIf { it.problem == PackageCheck.Problem.WRONG_UPDATE }?.let { sentence(context, file.name, it) }
+        }
 
     /** The player's packages in the dlc folder, the title update first. */
     fun installed(context: Context): List<Package> =

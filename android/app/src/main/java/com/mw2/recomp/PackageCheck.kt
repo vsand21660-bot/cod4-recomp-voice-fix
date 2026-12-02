@@ -37,8 +37,12 @@ object PackageCheck {
     private const val CONTENT = 0x00000002
     private const val UPDATE = 0x000B0000
 
-    /** What is wrong with a file, each with its own sentence (strings.xml, dlc_check_*). */
-    enum class Problem { NOT_A_PACKAGE, OTHER_GAME, OTHER_KIND, DAMAGED, INCOMPLETE }
+    /**
+     * What is wrong with a file, each with its own sentence (strings.xml, dlc_check_*).
+     * [WRONG_UPDATE] is a title update of another number than the one the game
+     * needs, and [UNNEEDED_UPDATE] one for a game that needs none (UpdateNeeds).
+     */
+    enum class Problem { NOT_A_PACKAGE, OTHER_GAME, OTHER_KIND, DAMAGED, INCOMPLETE, WRONG_UPDATE, UNNEEDED_UPDATE }
 
     /**
      * A file's own account of itself: [problem] null for a whole package of
@@ -64,6 +68,9 @@ object PackageCheck {
      * Reads [head], the file's first [HEADER] bytes or all of a shorter
      * file, of a file [size] bytes long (0 when its length is not known):
      * for the game [titleId], which takes its title update's package or not.
+     * A title update of another number than the game needs, or for a game
+     * that needs none, is a problem of its own (UpdateNeeds), told with its
+     * [Header.version].
      */
     fun header(head: ByteArray, size: Long, titleId: Int, takesUpdate: Boolean): Header {
         if (head.size < 4) return Header(Problem.NOT_A_PACKAGE)
@@ -80,7 +87,15 @@ object PackageCheck {
         val type = word(head, 0x344)
         val title = word(head, 0x360)
         if (title != titleId) return Header(Problem.OTHER_GAME, name, titleId = title)
-        if (type != CONTENT && !(type == UPDATE && takesUpdate)) return Header(Problem.OTHER_KIND, name, titleId = title)
+        if (type == UPDATE) {
+            val version = word(head, 0x358)
+            if (!takesUpdate) return Header(Problem.UNNEEDED_UPDATE, name, true, version, titleId = title)
+            if (UpdateNeeds.verdict(title.toLong() and 0xFFFFFFFFL, version) is UpdateNeeds.Verdict.Wrong) {
+                return Header(Problem.WRONG_UPDATE, name, true, version, titleId = title)
+            }
+        } else if (type != CONTENT) {
+            return Header(Problem.OTHER_KIND, name, titleId = title)
+        }
         val blocks = word(head, 0x395)
         val bytes = if (blocks > 0) offset(blocks - 1) + BLOCK else HEADER.toLong()
         val problem = if (size in 1 until bytes) Problem.INCOMPLETE else null
