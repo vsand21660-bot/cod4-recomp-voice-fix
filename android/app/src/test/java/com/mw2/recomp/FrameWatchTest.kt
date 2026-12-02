@@ -315,6 +315,29 @@ class FrameWatchTest {
     }
 
     @Test
+    fun theDepthTestsAfterABindAreSaidWhereTheTestAskedAndNowhereElse() {
+        // The K56's own driver (Mali-G57 r41p0, inside Arm's erratum 3809538): the cutout's depth is left
+        // where it discards with the tests left as they were, and not with them set again.
+        val bind = "left as they were: lost (#FF0000, #FF0000); set again: kept (#00FFFF, #FF0000)"
+        val mali = DriverSelfTest.parse(
+            "stage=open\nstage=device\ndevice=Mali-G57\nvendor=0x13B5\ndeviceId=0x90910010\ndriverName=Mali-G57\n" +
+                "driverInfo=v1.r41p0-01eac0\napi=1.3.225\nstage=compare\nbind=$bind\nresult=pass\n",
+            ended = true,
+        )
+        assertTrue(mali.passed)
+        assertEquals(bind, mali.bind)
+        assertEquals(
+            "passed; the depth tests after a pipeline bind (a cutout's discard): $bind; " +
+                "Mali-G57 (vendor 0x13B5 device 0x90910010), Mali-G57 v1.r41p0-01eac0, Vulkan 1.3.225",
+            mali.line(),
+        )
+        // No other driver is asked, and its line is what it was.
+        val adreno = DriverSelfTest.parse("stage=open\ndevice=Adreno (TM) 740\nvendor=0x5143\nresult=pass\n", ended = true)
+        assertEquals("", adreno.bind)
+        assertFalse(adreno.line().contains("pipeline bind"))
+    }
+
+    @Test
     fun aCrashIsTheDriversWhenItsInnermostFramesAreInADriver() {
         // The Snapdragon 8 Elite player's crash, as Tombstone.read writes a backtrace.
         val qualcomm = "    signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault address 0x0\n    thread 1234 (pipelines):\n" +

@@ -45,6 +45,13 @@ object DriverSelfTest {
         val form: String = "",
         /** Why the frame drawn the usual way failed, where [form] saved the test; else "". */
         val usual: String = "",
+        /**
+         * On Arm's own driver, what a cutout drawn after a pipeline bind left of its depth, with the depth
+         * tests left as they were and set again (selftest.cpp, the report's `bind=`): each "kept" or
+         * "lost" with the two pixels read. "" where the test did not ask. The renderer sets them again
+         * on every Mali (bind_state.h); "lost" on the first is Arm's erratum 3809538.
+         */
+        val bind: String = "",
     ) {
         /** One line for the log and a shared report. */
         fun line(): String = buildString {
@@ -57,6 +64,7 @@ object DriverSelfTest {
             )
             // Which of the other ways came out right names what the driver gets wrong.
             if (variants.isNotEmpty()) append("; the frame drawn other ways: $variants")
+            if (bind.isNotEmpty()) append("; the depth tests after a pipeline bind (a cutout's discard): $bind")
             if (device.isNotEmpty()) append("; $device (vendor $vendorId device $deviceId), $driverName $driverInfo, Vulkan $api")
         }
     }
@@ -102,6 +110,7 @@ object DriverSelfTest {
             variants = variants.joinToString(", "),
             form = form,
             usual = if (form.isEmpty()) "" else values["base"].orEmpty().removePrefix("fail:"),
+            bind = values["bind"].orEmpty(),
         )
     }
 
