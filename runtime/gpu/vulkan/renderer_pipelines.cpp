@@ -1268,14 +1268,33 @@ namespace vk::renderer::detail
         return found;
     }
 
-    // The consumer, standing still for a pipeline another thread is building,
-    // builds the next one the frame will ask for itself (State::missHelp:
-    // where the look-ahead has put the frame's pipelines on the queue in its
-    // order and the driver is given several creations at once). It stands on
-    // one of the fastest cores and does nothing with it meanwhile; on a chip
-    // with two of them that is half of what compiles fast. Only one found
-    // still on the queue a moment after the workers were told of it: every
-    // worker is at one already. False with none there.
+    // The consumer builds pipelines too while it stands still for one
+    // (State::missHelp: where the look-ahead has put the frame's pipelines on
+    // the queue in its order and the driver is given several creations at
+    // once). It stands on one of the fastest cores and does nothing with it
+    // meanwhile; on a chip with two of them that is half of what compiles
+    // fast. In two cases and no other, since a build cannot be left: it goes
+    // on for its whole time after the pipeline waited for has come.
+    //   - The one it waits for, where nobody has begun it (every worker is at
+    //     another): built here, at once (WaitForMissedPipeline).
+    //   - The next one on the queue while the wait is young (HelpWindow): the
+    //     one waited for has only just been begun by a worker, and this one
+    //     will be done about when it is. A simulated 130 ms compile on six
+    //     threads showed why not later: a wait that began a build 40 ms in
+    //     ended 40 ms after its pipeline was there, every time.
+    static void BuiltByConsumer(const warmup::QueueItem& item)
+    {
+        // As a worker builds it: the draw that uses it finds it built, as it
+        // finds a worker's, and counts and records it then.
+        t_warmupThread = true;
+        const warmup::Taken taken = warmup::BuildTaken(item, false, warmup::kBuildSlots);
+        t_warmupThread = false;
+        if (!taken.made) return;
+        warmup::g_statCompleted.fetch_add(1, std::memory_order_relaxed);
+        g_pipelinesBuiltForDraws.fetch_add(1, std::memory_order_relaxed);
+        g.ahead.helped++;
+    }
+
     static bool HelpWorkers()
     {
         warmup::QueueItem item{};
@@ -1286,18 +1305,16 @@ namespace vk::renderer::detail
             item = queue.front();
             queue.pop_front();
         }
-        // As a worker builds it: the draw that uses it finds it built, as it
-        // finds a worker's, and counts and records it then.
-        t_warmupThread = true;
-        const warmup::Taken taken = warmup::BuildTaken(item, false, warmup::kBuildSlots);
-        t_warmupThread = false;
-        if (taken.made)
-        {
-            warmup::g_statCompleted.fetch_add(1, std::memory_order_relaxed);
-            g_pipelinesBuiltForDraws.fetch_add(1, std::memory_order_relaxed);
-            g.ahead.helped++;
-        }
+        BuiltByConsumer(item);
         return true;
+    }
+
+    // How young a wait is for the consumer to begin a build of its own in it:
+    // an eighth of what the last compile took, 2 to 40 ms.
+    static std::chrono::microseconds HelpWindow()
+    {
+        const uint32_t last = warmup::g_statLastCompileMs.load(std::memory_order_relaxed);
+        return std::chrono::microseconds(std::clamp<uint32_t>(last * 125, 2000, 40000));
     }
 
     // A pipeline a draw is stood still for past its frame's share of skips
@@ -1309,21 +1326,36 @@ namespace vk::renderer::detail
     bool WaitForMissedPipeline(const PipelineKey& key, uint32_t depthControl, uint32_t modeCntl, VkPipeline& built)
     {
         if (g.missGivenUp.contains(key)) return false;
+        const Recorded recorded{ key.vertexShader, key.pixelShader, key.colourFormat, key.depthFormat,
+                                 key.topology, depthControl, key.blendControl, key.colourMask,
+                                 modeCntl, key.samples };
+        // Nobody has begun it: the consumer's to build (BuiltByConsumer has
+        // why). Otherwise at the front of the workers' queue.
+        bool mine = false;
+        if (g.missHelp)
         {
-            const Recorded recorded{ key.vertexShader, key.pixelShader, key.colourFormat, key.depthFormat,
-                                     key.topology, depthControl, key.blendControl, key.colourMask,
-                                     modeCntl, key.samples };
+            std::lock_guard lock(g_pipelinesMutex);
+            mine = !g.pipelines.contains(key) && !g_building.contains(key);
+        }
+        if (!mine)
+        {
             std::lock_guard lock(warmup::g_warmupMutex);
             warmup::g_demandQueue.push_front({ recorded, true });
-            warmup::g_lastUrgentUs.store(warmup::NowUs(), std::memory_order_relaxed);
         }
-        warmup::g_warmupCv.notify_all();
+        warmup::g_lastUrgentUs.store(warmup::NowUs(), std::memory_order_relaxed);
+        if (!mine) warmup::g_warmupCv.notify_all();
 
         stutters::Timed timed(stutters::kPipelines);
         Standing standing;
         gpu::detail::SetCurrentDrawStage("Draw_EnsurePipeline_WaitForWorker");
         const auto from = std::chrono::steady_clock::now();
         const auto until = from + std::chrono::milliseconds(miss_budget::kWaitMilliseconds);
+        if (mine)
+        {
+            warmup::g_progress.Expect();
+            BuiltByConsumer({ recorded, true });
+        }
+        const auto young = from + HelpWindow();
         uint64_t seen = g_pipelinesPublished.load(std::memory_order_acquire);
         bool found = false;
         while (!found && std::chrono::steady_clock::now() < until)
@@ -1349,7 +1381,8 @@ namespace vk::renderer::detail
                 std::this_thread::sleep_for(std::chrono::microseconds(250));
                 // Then the map is looked into again: what it built may be
                 // what was waited for.
-                if (g.missHelp && g_pipelinesPublished.load(std::memory_order_acquire) == seen && HelpWorkers())
+                if (g.missHelp && std::chrono::steady_clock::now() < young &&
+                    g_pipelinesPublished.load(std::memory_order_acquire) == seen && HelpWorkers())
                     break;
             }
             seen = g_pipelinesPublished.load(std::memory_order_acquire);
