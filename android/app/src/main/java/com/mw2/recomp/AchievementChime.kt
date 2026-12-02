@@ -73,12 +73,17 @@ object AchievementChime {
             track.write(data, 0, data.size)
             track.setNotificationMarkerPosition(data.size - 1)
             track.setPlaybackPositionUpdateListener(object : AudioTrack.OnPlaybackPositionUpdateListener {
-                override fun onMarkerReached(t: AudioTrack) = t.release()
+                override fun onMarkerReached(t: AudioTrack) {
+                    android.util.Log.i("achievement", "chime played to its end")
+                    t.release()
+                }
                 override fun onPeriodicNotification(t: AudioTrack) = Unit
             })
             track.play()
-        } catch (_: Throwable) {
+            android.util.Log.i("achievement", "chime started: ${data.size} samples at $RATE Hz, track state ${track.playState}")
+        } catch (failure: Throwable) {
             // No sound is no reason to lose the popup.
+            android.util.Log.w("achievement", "the chime did not play", failure)
         }
     }
 }
