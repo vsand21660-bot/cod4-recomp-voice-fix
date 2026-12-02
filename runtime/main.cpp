@@ -1,5 +1,6 @@
 #include <ppc_recomp_shared.h>
 #include "title.h"
+#include "achievements.h"
 #include "guest_memory.h"
 #include "guest.h"
 #include "log.h"
@@ -333,6 +334,7 @@ int mw2::Run(int argc, char** argv)
     }
     kernel::Initialise(launch.gameRoot, launch.xexHeader);
     launch.xexHeader.clear();
+    achievements::Start(launch.gameRoot);
     crash::Step("gpu", "bringing up the renderer");
     gpu::Initialise();
     // The device is known now, and nothing of the title has run: the launcher

@@ -49,6 +49,20 @@ add_executable(durable-test
 target_include_directories(durable-test PRIVATE "${MW2_RUNTIME}")
 add_test(NAME durable COMMAND durable-test)
 
+# ---- achievements ----------------------------------------------------------
+# The SPA's reader on an XDBF made in the test and on damaged ones, the XEX
+# resource the SPA is found by, the unlock file (once only, on disk before the
+# title hears, read back, its backup read when it was lost), names.toml's text
+# and the popup's queue and fade (runtime/achievements.h).
+add_executable(achievements-test
+    "${CMAKE_CURRENT_SOURCE_DIR}/achievements_test.cpp"
+    "${MW2_RUNTIME}/xdbf.cpp"
+    "${MW2_RUNTIME}/achievement_store.cpp"
+    "${MW2_RUNTIME}/toast.cpp"
+    "${MW2_RUNTIME}/kernel/durable.cpp")
+target_include_directories(achievements-test PRIVATE "${MW2_RUNTIME}")
+add_test(NAME achievements COMMAND achievements-test)
+
 # ---- the log's repeat counting ---------------------------------------------
 # The rule that keeps a run readable when it logs one thing a thousand times
 # (runtime/log.h): a line is written as it doubles with the count beside it, two

@@ -2,9 +2,11 @@
 """Writes the SPIR-V of the fixed shaders in runtime/gpu/vulkan/shaders as
 arrays of words: sharpen_shaders.inc, the two that sharpen the frame on its
 way to the window (runtime/gpu/vulkan/sharpen.cpp), selftest_shaders.inc,
-the three of the driver self-test (runtime/gpu/vulkan/selftest.cpp), and
+the three of the driver self-test (runtime/gpu/vulkan/selftest.cpp),
 frame_table_shaders.inc, the one that draws the frame through the display's
-colour table (runtime/gpu/vulkan/display_table.cpp).
+colour table (runtime/gpu/vulkan/display_table.cpp), and toast_shaders.inc,
+the two that lay the achievement popup over the window
+(runtime/gpu/vulkan/toast_draw.cpp).
 
 The runtime writes its other SPIR-V itself (spirv.h), because those shaders
 are made while the title runs. These are fixed, and the fragment shader is a
@@ -45,6 +47,11 @@ OUTPUTS = [
     ]),
     ("frame_table_shaders.inc", [
         ("kFrameTableFragment", "frame_table.frag"),
+    ]),
+    # The popup's triangle is the sharpening's, which covers the target.
+    ("toast_shaders.inc", [
+        ("kToastVertex", "sharpen.vert"),
+        ("kToastFragment", "toast.frag"),
     ]),
 ]
 
