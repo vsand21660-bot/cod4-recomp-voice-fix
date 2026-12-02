@@ -221,6 +221,8 @@
     <string name="sun_shadows_hint">Les ombres projetées par le soleil coûtent un cinquième d\'image ou plus. Auto les affiche si une demi-minute de jeu a tenu la fréquence d\'images avec de la marge ; Activé les garde au prix d\'une fréquence plus basse ; Désactivé ne les affiche jamais.</string>
     <string name="small_gpu">Mode petite puce graphique : %1$s</string>
     <string name="small_gpu_hint">Pour les téléphones et consoles portables dotés d\'une petite puce graphique. Le jeu dessine une image plus petite, menus et HUD compris, et l\'écran l\'agrandit : plus douce et plus rapide. Auto l\'active avec une puce Mali à un ou deux cœurs. Il prend effet au prochain démarrage du jeu.</string>
+    <string name="picture_shape">Format de l\'image : %1$s</string>
+    <string name="picture_shape_hint">16:9 est l\'image de la console. 4:3 est le mode 4:3 propre au jeu : ses menus, son HUD et son champ de vision sont conçus pour un écran 4:3, et l\'image s\'affiche entre des bandes noires sur les côtés (étirée jusqu\'aux bords quand Remplir l\'écran est activé). Il prend effet au prochain démarrage du jeu.</string>
     <string name="depth_of_field">Profondeur de champ : %1$s</string>
     <string name="depth_of_field_hint">Le flou du jeu sur ce qui n\'est pas net, par exemple ce qui est près de vous quand vous visez dans un viseur. Désactivé le retire : une à deux millisecondes de puce graphique par image là où une scène l\'utilise, et une image plus nette.</string>
     <string name="menu_depth_of_field">Profondeur de champ</string>

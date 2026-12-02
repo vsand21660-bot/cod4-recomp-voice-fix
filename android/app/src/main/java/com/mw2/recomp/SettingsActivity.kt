@@ -116,7 +116,7 @@ class SettingsActivity : AppCompatActivity() {
         prefs = Prefs(this)
         colorValues(
             R.id.resolution_label, R.id.render_scale_label, R.id.detail_label, R.id.fps_limit_label,
-            R.id.sun_shadows_label, R.id.small_gpu_label, R.id.scene_label, R.id.driver_label, R.id.fov_label, R.id.texture_label,
+            R.id.sun_shadows_label, R.id.small_gpu_label, R.id.picture_shape_label, R.id.scene_label, R.id.driver_label, R.id.fov_label, R.id.texture_label,
             R.id.touch_look_label, R.id.touch_look_vertical_label, R.id.touch_look_aiming_label, R.id.gyro_label,
             R.id.gyro_sensitivity_label, R.id.bot_count_label, R.id.bot_skill_label,
             R.id.match_gravity_label, R.id.match_speed_label, R.id.match_jump_label,
@@ -736,12 +736,32 @@ class SettingsActivity : AppCompatActivity() {
         findViewById<Button>(R.id.driver_other).setOnClickListener {
             startActivity(Intent(this, DriverActivity::class.java))
         }
+        // 16:9, 4:3: read when the game starts. The row is the titles' that offer the 4:3 mode (Title.hasPictureShape).
+        val pictureShapeLabel: TextView = findViewById(R.id.picture_shape_label)
+        val pictureShape: SeekBar = findViewById(R.id.picture_shape)
+        pictureShape.max = PictureShape.FOUR_THREE
+        pictureShape.setOnSeekBarChangeListener(object : Simple() {
+            override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
+                pictureShapeLabel.text = pictureShapeText(value)
+                if (fromUser) prefs.pictureShape = value
+            }
+        })
+        if (!Title.hasPictureShape) {
+            listOf(R.id.picture_shape_label, R.id.picture_shape, R.id.picture_shape_hint).forEach {
+                findViewById<android.view.View>(it).visibility = android.view.View.GONE
+            }
+        }
         findViewById<Button>(R.id.reset_graphics).setOnClickListener {
             prefs.resetGraphics()
             showGraphics()
             android.widget.Toast.makeText(this, R.string.reset_graphics_done, android.widget.Toast.LENGTH_SHORT).show()
         }
     }
+
+    private fun pictureShapeText(choice: Int): String = getString(
+        R.string.picture_shape,
+        getString(if (choice == PictureShape.FOUR_THREE) R.string.picture_shape_4_3 else R.string.picture_shape_16_9),
+    )
 
     private fun depthOfFieldText(on: Boolean): String =
         getString(R.string.depth_of_field, getString(if (on) R.string.state_on else R.string.state_off))
@@ -791,6 +811,10 @@ class SettingsActivity : AppCompatActivity() {
         val depthOfField: SeekBar = findViewById(R.id.depth_of_field)
         depthOfField.progress = if (prefs.depthOfField) 1 else 0
         findViewById<TextView>(R.id.depth_of_field_label).text = depthOfFieldText(prefs.depthOfField)
+
+        val pictureShape: SeekBar = findViewById(R.id.picture_shape)
+        pictureShape.progress = prefs.pictureShape
+        findViewById<TextView>(R.id.picture_shape_label).text = pictureShapeText(prefs.pictureShape)
 
         val renderScale: SeekBar = findViewById(R.id.render_scale)
         renderScale.progress = (prefs.renderScale - 1).coerceIn(0, 2)

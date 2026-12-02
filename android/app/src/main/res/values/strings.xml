@@ -250,6 +250,10 @@
     <string name="sun_shadows_hint">The shadows the sun casts cost a fifth or more of a frame. Auto has them where half a minute of play held its frame rate with room to spare; On keeps them at a lower frame rate; Off never draws them.</string>
     <string name="small_gpu">Small graphics chip mode: %1$s</string>
     <string name="small_gpu_hint">For phones and handhelds with a small graphics chip. The game draws a smaller picture, its menus and HUD included, and the screen enlarges it: softer, and faster. Auto turns it on for a Mali chip with one or two cores. It takes effect the next time the game starts.</string>
+    <string name="picture_shape">Picture shape: %1$s</string>
+    <string name="picture_shape_16_9" translatable="false">16:9</string>
+    <string name="picture_shape_4_3" translatable="false">4:3</string>
+    <string name="picture_shape_hint">16:9 is the console\'s picture. 4:3 is the game\'s own 4:3 mode: its menus, HUD and field of view are laid out for a 4:3 screen, and the picture is shown between black bars at the sides (stretched to the edges where Fill screen is on). It takes effect the next time the game starts.</string>
     <string name="depth_of_field">Depth of field: %1$s</string>
     <string name="depth_of_field_hint">The game\'s blur of what is out of focus, such as what is near you when you aim down a sight. Off takes it away: a millisecond or two of the graphics chip\'s time a frame where a scene uses it, and a sharper picture.</string>
     <string name="menu_depth_of_field">Depth of field</string>

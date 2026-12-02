@@ -1167,12 +1167,19 @@ class GameActivity : AppCompatActivity(), NativeListener {
         setContentView(root)
     }
 
+    /**
+     * The picture shape the runtime was started with: the switch is read when the game starts, so a
+     * change made in Settings meanwhile waits for the next start.
+     */
+    private val pictureShapeOfRun: Int by lazy { prefs.pictureShape }
+
     /** The pixels the renderer is given: the view's, times the resolution setting (Prefs.surfaceScale). */
     private fun surfaceSize(): Pair<Int, Int> {
         val scale = prefs.surfaceScale
         val height = max(240, (surfaceView.height * scale).roundToInt())
-        val width = if (prefs.fillScreen) max(320, (height * 16f / 9f).roundToInt())
-        else max(320, (surfaceView.width * scale).roundToInt())
+        val width = if (prefs.fillScreen) {
+            max(320, (height * PictureShape.surfaceAspect(pictureShapeOfRun, Title.hasPictureShape)).roundToInt())
+        } else max(320, (surfaceView.width * scale).roundToInt())
         return width to height
     }
 
@@ -1377,6 +1384,10 @@ class GameActivity : AppCompatActivity(), NativeListener {
         // Unset leaves it to the runtime: a Mali of one or two shader cores.
         if (prefs.smallGpu != 0) {
             NativeBridge.nativeSetOption("MW2_SMALL_GPU", if (prefs.smallGpu == 1) "1" else "0")
+        }
+        // The 4:3 picture (runtime/render_size.cpp), read at the title's start.
+        PictureShape.forRun(prefs.pictureShape, Title.hasPictureShape).forEach { (name, value) ->
+            NativeBridge.nativeSetOption(name, value)
         }
         if (!prefs.depthOfField) NativeBridge.nativeSetOption("MW2_DOF", "0")
         NativeBridge.nativeSetOption("MW2_STUTTERS", "1")

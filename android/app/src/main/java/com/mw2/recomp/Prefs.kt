@@ -162,6 +162,18 @@ class Prefs(context: Context) {
         set(value) = store.edit().putBoolean(KEY_FILL_SCREEN, value).apply()
 
     /**
+     * Picture shape (Settings, Graphics, Advanced): [PictureShape.WIDE], the
+     * console's 16:9 and the default, or [PictureShape.FOUR_THREE], the game's
+     * own 4:3 mode shown between black bars (MW2_PICTURE_43). It applies at
+     * the next game start. A title that does not offer it is always wide.
+     */
+    var pictureShape: Int
+        get() = if (!Title.hasPictureShape) PictureShape.WIDE
+        else store.getInt(KEY_PICTURE_SHAPE, PictureShape.WIDE).coerceIn(PictureShape.WIDE, PictureShape.FOUR_THREE)
+        set(value) = store.edit()
+            .putInt(KEY_PICTURE_SHAPE, value.coerceIn(PictureShape.WIDE, PictureShape.FOUR_THREE)).apply()
+
+    /**
      * Once per install: a saved cap goes, so the screen's own rate takes
      * over. Before the cap followed the screen, the settings screen and the
      * old 60 FPS lock saved the old defaults (30 for Modern Warfare 3 on an
@@ -1066,6 +1078,7 @@ class Prefs(context: Context) {
         private const val KEY_TEXTURE_MB = "textureBudgetMB"
         private const val KEY_SHOW_STATS = "showStats"
         private const val KEY_FILL_SCREEN = "fillScreen"
+        private const val KEY_PICTURE_SHAPE = "pictureShape"
         private const val KEY_60HZ = "prefer60Hz"
         private const val KEY_CAP_FOLLOWS_SCREEN = "fpsCapFollowsScreen"
         private const val KEY_FOV = "fov"

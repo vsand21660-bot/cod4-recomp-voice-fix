@@ -279,6 +279,24 @@ render::Size render::Frame()
     return frame;
 }
 
+bool render::Picture43()
+{
+    static const bool on = [] {
+        if (!env::Flag("MW2_PICTURE_43")) return false;
+        LOGI("render: the 4:3 picture (MW2_PICTURE_43): the title is told the TV is not widescreen, and the "
+             "picture is shown at 4:3 between black bars");
+        return true;
+    }();
+    return on;
+}
+
+bool render::VideoWidescreen() { return Widescreen(Frame()) && !Picture43(); }
+
+render::Size render::Shown(Size image)
+{
+    return Picture43() && Widescreen(image) ? Size{ 4, 3 } : image;
+}
+
 render::Size render::SceneAsked()
 {
     static const Size scene = [] {

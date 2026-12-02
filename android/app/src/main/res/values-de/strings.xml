@@ -221,6 +221,8 @@
     <string name="sun_shadows_hint">Die Schatten der Sonne kosten ein Fünftel eines Frames oder mehr. Auto zeigt sie, wenn eine halbe Minute Spielzeit die Bildrate mit Reserve gehalten hat; An behält sie bei niedrigerer Bildrate; Aus zeichnet sie nie.</string>
     <string name="small_gpu">Modus für kleine Grafikchips: %1$s</string>
     <string name="small_gpu_hint">Für Handys und Handhelds mit kleinem Grafikchip. Das Spiel zeichnet ein kleineres Bild, Menüs und HUD eingeschlossen, und der Bildschirm vergrößert es: weicher und schneller. Auto schaltet es bei einem Mali-Chip mit einem oder zwei Kernen ein. Es gilt ab dem nächsten Start des Spiels.</string>
+    <string name="picture_shape">Bildformat: %1$s</string>
+    <string name="picture_shape_hint">16:9 ist das Bild der Konsole. 4:3 ist der eigene 4:3-Modus des Spiels: Menüs, HUD und Sichtfeld sind für einen 4:3-Bildschirm ausgelegt, und das Bild erscheint zwischen schwarzen Balken an den Seiten (bis zu den Rändern gedehnt, wenn Bildschirm füllen an ist). Es gilt ab dem nächsten Start des Spiels.</string>
     <string name="depth_of_field">Schärfentiefe: %1$s</string>
     <string name="depth_of_field_hint">Die Unschärfe des Spiels für alles außerhalb des Fokus, etwa für das, was beim Zielen durchs Visier nahe vor dir liegt. Aus entfernt sie: ein bis zwei Millisekunden Grafikchip-Zeit pro Frame, wo eine Szene sie nutzt, und ein schärferes Bild.</string>
     <string name="menu_depth_of_field">Schärfentiefe</string>

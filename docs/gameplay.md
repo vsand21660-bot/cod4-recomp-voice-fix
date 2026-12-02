@@ -403,3 +403,50 @@ or split screen's narrower view keeps its proportion. The weapon in the
 player's hands is drawn with the view's angle as well: at 120 it is smaller
 and longer, and more of the arms shows. A wider view has more in it: the S.S.D.D. flight spends
 14.9 ms a frame in the renderer at 90 where it spends 13.2 at 65.
+
+## Picture shape
+
+`MW2_PICTURE_43=1` (the app's Graphics > Advanced > **Picture shape**: 16:9, the
+default, or 4:3; `runtime/render_size.cpp`, `runtime/kernel/video.cpp`,
+`runtime/gpu/vulkan/presenter.cpp`) runs the game in its own 4:3 mode, as on a
+console set to a 4:3 TV. The video mode (`VdQueryVideoMode`, `XGetVideoMode`,
+`VdQueryVideoFlags`) says the TV is not widescreen, so the title lays its
+menus and HUD out for 4:3 and draws its view with the 4:3 field of view
+(`cg_fov` is the angle across a 4:3 picture, [Field of view](#field-of-view):
+the view is as tall as the 16:9 one and narrower, so the 4:3 picture is the
+middle of the 16:9 one; measured on Call of Duty 4's F.N.G., the 4:3 window's
+960x720 against the 16:9 window's centre, mean difference 12 of 255 against
+25 for the same crop shifted 60 pixels). The title's frame is the size it
+always draws at (1280x720, or the small chip's 960x540) with the 4:3 layout
+squeezed into it, as the console's scaler would; the presenter shows the whole
+frame at 4:3 between black bars (`render::Shown`, `Letterbox`), so nothing is
+stretched. A cinematic is still letterboxed by the title inside the 4:3 picture
+(Modern Warfare 2's briefing: 16:9, with bars above and below).
+
+Unset, nothing changes: the video mode, the frame and the presenter are as they
+were. The app reads the setting when the game starts. **Fill screen** with 4:3
+stretches the 4:3 picture to the edges (the surface is made 4:3, not 16:9,
+`PictureShape.surfaceAspect`), as the setting says. The on-screen controls are
+placed by fractions of the window and are not tied to the picture: they sit
+where they did, partly over the bars.
+
+Checked on Windows, each title's menu and a level, 16:9 and 4:3
+(`MW2_PICTURE_43` on and off; window shots in the run's notes):
+
+| Title | 4:3 menus and HUD | 4:3 field of view | Broken? | Offered |
+|---|---|---|---|---|
+| Modern Warfare 3 | laid out for 4:3 (the three mode tiles narrower, text unstretched) | yes | no | yes |
+| Modern Warfare 2 | laid out for 4:3; briefing movies letterboxed by the title | yes | no | yes |
+| Call of Duty 4 | laid out for 4:3 (menu, objective card, compass) | yes (centre crop of the 16:9 view) | no | yes |
+| Advanced Warfare | laid out for 4:3 (main menu, campaign menu, difficulty dialog) | yes | no | yes |
+| Black Ops III | multiplayer menus and HUD laid out for 4:3 | yes | no | yes |
+| World at War | laid out for 4:3 (Solo Campaign menu, text unstretched) | yes | no | yes |
+| Black Ops | laid out for 4:3 (the first-run dialog, subtitles) | not measured; the cutscene looked tighter than 16:9's | no | yes |
+| Ghosts | laid out for 4:3 (main menu, campaign menu, opening scenes) | yes | no | yes |
+
+`Title.hasPictureShape` (`android/.../Title.kt`) hides the row for a title
+whose 4:3 mode is broken; none is.
+
+The field of view was measured on Call of Duty 4 only (above); the other
+titles' 4:3 views were judged by eye against their 16:9 ones, and Black Ops'
+cutscene looked tighter than its 16:9 one.

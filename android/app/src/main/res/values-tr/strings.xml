@@ -221,6 +221,8 @@
     <string name="sun_shadows_hint">Güneşin oluşturduğu gölgeler bir karenin beşte birini ya da daha fazlasını harcar. Otomatik, yarım dakikalık oynanışta kare hızı rahatça korunduysa onları açık tutar; Açık, daha düşük kare hızında da tutar; Kapalı hiç çizmez.</string>
     <string name="small_gpu">Küçük grafik yongası modu: %1$s</string>
     <string name="small_gpu_hint">Küçük grafik yongalı telefonlar ve el konsolları için. Oyun, menüleri ve HUD\'u dahil daha küçük bir görüntü çizer ve ekran onu büyütür: daha yumuşak ve daha hızlı. Otomatik, bir veya iki çekirdekli bir Mali yongasında açar. Oyunun bir sonraki başlatılışında geçerli olur.</string>
+    <string name="picture_shape">Görüntü oranı: %1$s</string>
+    <string name="picture_shape_hint">16:9 konsolun görüntüsüdür. 4:3 oyunun kendi 4:3 modudur: menüleri, HUD\'u ve görüş alanı 4:3 bir ekrana göre yerleşir ve görüntü yanlarda siyah bantlar arasında gösterilir (Ekranı doldur açıkken kenarlara kadar gerilir). Oyunun bir sonraki başlatılışında geçerli olur.</string>
     <string name="depth_of_field">Alan derinliği: %1$s</string>
     <string name="depth_of_field_hint">Oyunun odak dışında kalanları bulanıklaştırması; nişan alırken yakınınızdaki şeylerin bulanması gibi. Kapalı bunu kaldırır: bir sahne onu kullandığında kare başına grafik çipinden bir iki milisaniye kazanılır ve görüntü netleşir.</string>
     <string name="menu_depth_of_field">Alan derinliği</string>

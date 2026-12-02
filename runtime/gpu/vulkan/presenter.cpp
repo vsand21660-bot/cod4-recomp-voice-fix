@@ -816,12 +816,15 @@ namespace
     }
 
     // Where the frame lands in a window of another shape: as large as fits
-    // at the frame's own proportions, centred, the rest black. Nothing is
-    // squashed, and the window can be any shape at all. Under MW2_STRETCH=1
+    // at the frame's own proportions (4:3 under the 4:3 picture, whose frame
+    // has the 4:3 layout squeezed into it), centred, the rest black. Nothing
+    // is squashed, and the window can be any shape at all. Under MW2_STRETCH=1
     // it fills the window whatever the shapes: a CRT TV fed a widescreen
     // signal shows a 4:3 picture made as wide as that at its own shape.
-    void Letterbox(uint32_t frameWidth, uint32_t frameHeight, VkOffset3D& from, VkOffset3D& to)
+    void Letterbox(uint32_t imageWidth, uint32_t imageHeight, VkOffset3D& from, VkOffset3D& to)
     {
+        const render::Size shape = render::Shown({ imageWidth, imageHeight });
+        const uint32_t frameWidth = shape.width, frameHeight = shape.height;
         if (g.stretch)
         {
             from = { 0, 0, 0 };

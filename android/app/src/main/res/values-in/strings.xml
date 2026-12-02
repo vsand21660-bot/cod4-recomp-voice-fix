@@ -221,6 +221,8 @@
     <string name="sun_shadows_hint">Bayangan dari matahari memakan seperlima frame atau lebih. Otomatis menampilkannya jika setengah menit bermain mempertahankan frame rate dengan ruang lebih; Aktif mempertahankannya dengan frame rate lebih rendah; Nonaktif tidak pernah menggambarnya.</string>
     <string name="small_gpu">Mode chip grafis kecil: %1$s</string>
     <string name="small_gpu_hint">Untuk ponsel dan perangkat genggam dengan chip grafis kecil. Game menggambar gambar yang lebih kecil, termasuk menu dan HUD-nya, lalu layar memperbesarnya: lebih lembut dan lebih cepat. Auto menyalakannya pada chip Mali dengan satu atau dua inti. Berlaku saat game dimulai berikutnya.</string>
+    <string name="picture_shape">Bentuk gambar: %1$s</string>
+    <string name="picture_shape_hint">16:9 adalah gambar konsol. 4:3 adalah mode 4:3 bawaan game: menu, HUD, dan bidang pandangnya ditata untuk layar 4:3, dan gambar ditampilkan di antara bilah hitam di sisi kiri dan kanan (diregangkan sampai tepi jika Penuhi layar menyala). Berlaku saat game dimulai berikutnya.</string>
     <string name="depth_of_field">Kedalaman bidang: %1$s</string>
     <string name="depth_of_field_hint">Efek buram game untuk apa yang di luar fokus, misalnya yang dekat denganmu saat membidik lewat teropong. Nonaktif menghilangkannya: satu sampai dua milidetik waktu chip grafis per frame saat adegan memakainya, dan gambar yang lebih tajam.</string>
     <string name="menu_depth_of_field">Kedalaman bidang</string>
