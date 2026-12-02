@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Japanese, translated from values/strings_achievements.xml: the same format placeholders and escapes (LocaleResourcesTest checks them). -->
+<resources>
+    <string name="entry_achievements">実績</string>
+    <string name="achievements_title">実績</string>
+    <string name="achievements_detail">ゲームの実績のうち、獲得したもの、獲得した日時、残りを表示します。実績はこの端末のゲームフォルダ内の achievements フォルダに保存されます。</string>
+    <string name="achievements_summary">%1$d / %2$d · %3$d / %4$d G</string>
+    <string name="achievements_none">実績を一覧表示するには、一度ゲームを起動してください。</string>
+    <string name="achievements_empty">このゲームには実績がありません。</string>
+    <string name="achievement_secret">シークレット実績</string>
+    <string name="achievement_secret_hint">プレイを続けて、獲得方法を見つけましょう。</string>
+    <string name="achievement_earned">獲得済み</string>
+    <string name="achievement_earned_on">%1$s に獲得</string>
+    <string name="achievement_unlocked">実績が解除されました</string>
+    <string name="achievement_popups">実績の通知</string>
+    <string name="achievement_popups_hint">ゲームで実績を獲得するたびに、ゲーム画面の上部にボックスを数秒間表示します。表示するかどうかにかかわらず、実績は保存されます。</string>
+    <string name="achievement_sound">実績の効果音</string>
+    <string name="achievement_sound_hint">実績を獲得したときに短いチャイムを鳴らします。通知をオフにしても鳴ります。</string>
+</resources>

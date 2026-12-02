@@ -298,6 +298,13 @@ object NativeBridge {
     /** Feeds a console command into IW4 Cbuf_AddText queue (god, give all, map, etc.) */
     external fun nativeRunConsoleCommand(command: String)
 
+    /**
+     * The achievement popup's picture (AchievementToast.compose, pixels as
+     * AchievementToast.pixels gives them), which the runtime lays over the
+     * game for a few seconds, one at a time. Any thread.
+     */
+    external fun nativeShowToast(pixels: IntArray, width: Int, height: Int)
+
     // ---- the button bits the guest expects ----------------------------------
     // XINPUT_GAMEPAD_*, as runtime/kernel/input.cpp reads them.
     const val UP = 0x0001
@@ -336,6 +343,13 @@ interface NativeListener {
 
     /** A sentence the player is to read during the run: a mode that cannot go online. */
     fun onNotice(text: String)
+
+    /**
+     * The title earned achievement [id] (runtime/achievements.cpp): the app
+     * draws its popup and plays its chime. [name] is the game's own, the
+     * run's language's, for when the app has not the achievement's texts.
+     */
+    fun onAchievement(id: Int, name: String, gamerscore: Int)
 
     /**
      * The title asked for its other executable, by its name on the disc, with

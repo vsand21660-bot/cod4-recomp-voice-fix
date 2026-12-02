@@ -297,6 +297,32 @@
                     android:text="@string/show_stats_hint" />
 
                 <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/achievement_popups"
+                    style="@style/SettingSwitch"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/achievement_popups" />
+
+                <TextView
+                    style="@style/SettingHint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/achievement_popups_hint" />
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/achievement_sound"
+                    style="@style/SettingSwitch"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/achievement_sound" />
+
+                <TextView
+                    style="@style/SettingHint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/achievement_sound_hint" />
+
+                <androidx.appcompat.widget.SwitchCompat
                     android:id="@+id/fill_screen"
                     style="@style/SettingSwitch"
                     android:layout_width="match_parent"

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Simplified Chinese, translated from values/strings_achievements.xml: the same format placeholders and escapes (LocaleResourcesTest checks them). -->
+<resources>
+    <string name="entry_achievements">成就</string>
+    <string name="achievements_title">成就</string>
+    <string name="achievements_detail">显示你已获得游戏的哪些成就、何时获得以及还剩哪些。成就保存在此设备上游戏文件夹内的 achievements 文件夹中。</string>
+    <string name="achievements_summary">%1$d / %2$d · %3$d / %4$d G</string>
+    <string name="achievements_none">请先启动一次游戏，以列出它的成就。</string>
+    <string name="achievements_empty">此游戏没有成就。</string>
+    <string name="achievement_secret">隐藏成就</string>
+    <string name="achievement_secret_hint">继续游戏，找出获得它的方法。</string>
+    <string name="achievement_earned">已获得</string>
+    <string name="achievement_earned_on">获得于 %1$s</string>
+    <string name="achievement_unlocked">成就已解锁</string>
+    <string name="achievement_popups">成就提示</string>
+    <string name="achievement_popups_hint">每当游戏给你一项成就时，在游戏画面顶部显示几秒钟的提示框。无论是否显示，成就都会保存。</string>
+    <string name="achievement_sound">成就音效</string>
+    <string name="achievement_sound_hint">获得成就时播放一段简短的提示音。即使关闭了提示框也会播放。</string>
+</resources>

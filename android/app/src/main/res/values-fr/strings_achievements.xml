@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- French, translated from values/strings_achievements.xml: the same format placeholders and escapes (LocaleResourcesTest checks them). -->
+<resources>
+    <string name="entry_achievements">Succès</string>
+    <string name="achievements_title">Succès</string>
+    <string name="achievements_detail">Quels succès du jeu vous avez obtenus, quand, et ce qu\'il reste à faire. Ils sont conservés sur cet appareil, dans le dossier achievements du dossier du jeu.</string>
+    <string name="achievements_summary">%1$d sur %2$d · %3$d sur %4$d G</string>
+    <string name="achievements_none">Lancez le jeu une fois pour afficher la liste de ses succès.</string>
+    <string name="achievements_empty">Ce jeu n\'a aucun succès.</string>
+    <string name="achievement_secret">Succès secret</string>
+    <string name="achievement_secret_hint">Continuez à jouer pour découvrir comment l\'obtenir.</string>
+    <string name="achievement_earned">Obtenu</string>
+    <string name="achievement_earned_on">Obtenu le %1$s</string>
+    <string name="achievement_unlocked">Succès débloqué</string>
+    <string name="achievement_popups">Notifications de succès</string>
+    <string name="achievement_popups_hint">Un cadre en haut de l\'image du jeu pendant quelques secondes chaque fois que le jeu vous donne un succès. Les succès sont conservés qu\'il s\'affiche ou non.</string>
+    <string name="achievement_sound">Son des succès</string>
+    <string name="achievement_sound_hint">Une courte sonnerie quand vous obtenez un succès. Elle retentit même si les notifications sont désactivées.</string>
+</resources>

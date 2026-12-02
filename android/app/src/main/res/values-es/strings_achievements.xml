@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spanish, translated from values/strings_achievements.xml: the same format placeholders and escapes (LocaleResourcesTest checks them). -->
+<resources>
+    <string name="entry_achievements">Logros</string>
+    <string name="achievements_title">Logros</string>
+    <string name="achievements_detail">Qué logros del juego has conseguido, cuándo, y cuáles te faltan. Se guardan en este dispositivo, en la carpeta achievements de la carpeta del juego.</string>
+    <string name="achievements_summary">%1$d de %2$d · %3$d de %4$d G</string>
+    <string name="achievements_none">Inicia el juego una vez para que se muestre la lista de sus logros.</string>
+    <string name="achievements_empty">Este juego no tiene logros.</string>
+    <string name="achievement_secret">Logro secreto</string>
+    <string name="achievement_secret_hint">Sigue jugando para descubrir cómo conseguirlo.</string>
+    <string name="achievement_earned">Conseguido</string>
+    <string name="achievement_earned_on">Conseguido el %1$s</string>
+    <string name="achievement_unlocked">Logro desbloqueado</string>
+    <string name="achievement_popups">Avisos de logros</string>
+    <string name="achievement_popups_hint">Un cuadro en la parte superior de la imagen del juego durante unos segundos cada vez que el juego te da un logro. Los logros se guardan se muestre o no.</string>
+    <string name="achievement_sound">Sonido de logros</string>
+    <string name="achievement_sound_hint">Un breve tono al conseguir un logro. Suena aunque los avisos estén desactivados.</string>
+</resources>

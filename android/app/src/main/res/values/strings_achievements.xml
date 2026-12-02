@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Achievements: the Achievements screen (AchievementsActivity), the game menu's page, the popup (AchievementToast) and its two settings. -->
+<resources>
+    <string name="entry_achievements">Achievements</string>
+    <string name="achievements_title">Achievements</string>
+    <string name="achievements_detail">Which of the game\'s achievements you have earned, when, and what is left. They are kept on this device, in the game folder\'s achievements folder.</string>
+    <string name="achievements_summary">%1$d of %2$d · %3$d of %4$d G</string>
+    <string name="achievements_none">Start the game once to list its achievements.</string>
+    <string name="achievements_empty">This game lists no achievements.</string>
+    <string name="achievement_secret">Secret achievement</string>
+    <string name="achievement_secret_hint">Keep playing to find out how to earn it.</string>
+    <string name="achievement_earned">Earned</string>
+    <string name="achievement_earned_on">Earned %1$s</string>
+    <string name="achievement_unlocked">Achievement unlocked</string>
+    <string name="achievement_popups">Achievement popups</string>
+    <string name="achievement_popups_hint">A box at the top of the game\'s picture for a few seconds each time the game gives you an achievement. Achievements are kept whether or not it is shown.</string>
+    <string name="achievement_sound">Achievement sound</string>
+    <string name="achievement_sound_hint">A short chime when you earn an achievement. It plays even when the popups are turned off.</string>
+</resources>

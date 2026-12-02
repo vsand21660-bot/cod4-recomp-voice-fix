@@ -47,6 +47,28 @@ object Achievements {
         val totalGamerscore: Int = achievements.sumOf { it.gamerscore }
     }
 
+    /**
+     * How one achievement reads on a list. One that is secret and not earned
+     * says nothing of itself (not its name, not what it asks, not its
+     * picture), as the console's list does; one not earned yet is dimmed and
+     * says what the game says of it before.
+     */
+    class Presented(val name: String, val description: String, val iconShown: Boolean, val dimmed: Boolean)
+
+    fun present(a: Achievement, secretName: String, secretHint: String): Presented = when {
+        a.earned -> Presented(a.name, a.description.ifEmpty { a.locked }, iconShown = true, dimmed = false)
+        a.secret -> Presented(secretName, secretHint, iconShown = false, dimmed = true)
+        else -> Presented(a.name, a.locked.ifEmpty { a.description }, iconShown = true, dimmed = true)
+    }
+
+    /**
+     * The earned ones first, the newest first (one earned at a time not
+     * known after those that have one), then the rest in the order they came
+     * in, which is the game's.
+     */
+    fun sorted(all: List<Achievement>): List<Achievement> =
+        all.sortedWith(compareByDescending<Achievement> { it.earned }.thenByDescending { it.earnedAt ?: 0L })
+
     fun folder(gameDirectory: String): File = File(gameDirectory, "achievements")
 
     /**
@@ -71,19 +93,44 @@ object Achievements {
     /** A Windows FILETIME (100 ns steps since 1601) in Unix milliseconds; 0 for one not known. */
     fun millisOf(filetime: Long): Long = if (filetime <= 0) 0 else filetime / 10_000 - 11_644_473_600_000L
 
+    /** When it was earned for a row, in the player's own format; empty for a time not known. */
+    fun dateText(millis: Long, locale: Locale): String =
+        if (millis <= 0) "" else java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT, locale).format(java.util.Date(millis))
+
     /**
      * What [folder] holds, its texts in [language]: null while there is no
      * names.toml (the game has not started since it was put there) or it is
      * not readable. An empty listing is a game whose disc lists none.
      */
     fun read(folder: File, titleId: Long, language: String): Listing? {
-        val names = try {
-            Toml.parse(File(folder, "names.toml").readText())
+        val namesText = try {
+            File(folder, "names.toml").readText()
         } catch (_: Exception) {
             return null
         }
-        val title = (names["title_id"] as? String)?.takeIf { it.isNotEmpty() } ?: String.format(Locale.ROOT, "%08X", titleId)
-        val earned = earned(File(folder, "$title.toml"))
+        return build(folder, titleId, language, namesText) { title ->
+            try {
+                File(folder, "$title.toml").readText()
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+
+    /**
+     * The listing names.toml's text says, with [unlocks] giving the unlock
+     * file's text for the title id names.toml names (null: none yet).
+     * Null when the text is not a whole names.toml.
+     */
+    fun build(folder: File, titleId: Long, language: String, namesText: String, unlocks: (String) -> String?): Listing? {
+        val names = try {
+            Toml.parse(namesText)
+        } catch (_: Exception) {
+            return null
+        }
+        val title = (names["title_id"] as? String)?.takeIf { it.isNotEmpty() && it.all { c -> c.isLetterOrDigit() } }
+            ?: String.format(Locale.ROOT, "%08X", titleId)
+        val earned = unlocks(title)?.let { earned(it) }.orEmpty()
         val all = (names["achievements"] as? List<*>).orEmpty().mapNotNull { node ->
             val entry = node as? Map<*, *> ?: return@mapNotNull null
             val id = (entry["id"] as? Long)?.toInt()?.takeIf { it > 0 } ?: return@mapNotNull null
@@ -99,18 +146,17 @@ object Achievements {
                 earnedAt = earned[id]?.let { millisOf(it) },
             )
         }
-        val order = all.sortedWith(compareByDescending<Achievement> { it.earned }.thenByDescending { it.earnedAt ?: 0L })
-        return Listing(order)
+        return Listing(sorted(all))
     }
 
     /** One achievement of [folder] by its id, in [language], or null. */
     fun find(folder: File, titleId: Long, language: String, id: Int): Achievement? =
         read(folder, titleId, language)?.achievements?.firstOrNull { it.id == id }
 
-    /** id to FILETIME (0 when it is not known), from the unlock file: both of rexglue's forms. */
-    fun earned(file: File): Map<Int, Long> {
+    /** id to FILETIME (0 when it is not known), from the unlock file's text: both of rexglue's forms. */
+    fun earned(text: String): Map<Int, Long> {
         val document = try {
-            Toml.parse(file.readText())
+            Toml.parse(text)
         } catch (_: Exception) {
             return emptyMap()
         }

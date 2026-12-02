@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Brazilian Portuguese, translated from values/strings_achievements.xml: the same format placeholders and escapes (LocaleResourcesTest checks them). -->
+<resources>
+    <string name="entry_achievements">Conquistas</string>
+    <string name="achievements_title">Conquistas</string>
+    <string name="achievements_detail">Quais conquistas do jogo você ganhou, quando, e o que falta. Elas ficam guardadas neste dispositivo, na pasta achievements dentro da pasta do jogo.</string>
+    <string name="achievements_summary">%1$d de %2$d · %3$d de %4$d G</string>
+    <string name="achievements_none">Inicie o jogo uma vez para listar as conquistas dele.</string>
+    <string name="achievements_empty">Este jogo não tem conquistas.</string>
+    <string name="achievement_secret">Conquista secreta</string>
+    <string name="achievement_secret_hint">Continue jogando para descobrir como obtê-la.</string>
+    <string name="achievement_earned">Conquistada</string>
+    <string name="achievement_earned_on">Conquistada em %1$s</string>
+    <string name="achievement_unlocked">Conquista desbloqueada</string>
+    <string name="achievement_popups">Avisos de conquistas</string>
+    <string name="achievement_popups_hint">Uma caixa no alto da imagem do jogo por alguns segundos sempre que o jogo der uma conquista a você. As conquistas são guardadas com ou sem o aviso.</string>
+    <string name="achievement_sound">Som de conquistas</string>
+    <string name="achievement_sound_hint">Um toque curto ao ganhar uma conquista. Ele toca mesmo com os avisos desligados.</string>
+</resources>

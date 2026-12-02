@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Russian, translated from values/strings_achievements.xml: the same format placeholders and escapes (LocaleResourcesTest checks them). -->
+<resources>
+    <string name="entry_achievements">Достижения</string>
+    <string name="achievements_title">Достижения</string>
+    <string name="achievements_detail">Какие достижения игры вы получили, когда, и что осталось. Они хранятся на этом устройстве, в папке achievements внутри папки игры.</string>
+    <string name="achievements_summary">%1$d из %2$d · %3$d из %4$d G</string>
+    <string name="achievements_none">Запустите игру один раз, чтобы увидеть список её достижений.</string>
+    <string name="achievements_empty">В этой игре нет достижений.</string>
+    <string name="achievement_secret">Секретное достижение</string>
+    <string name="achievement_secret_hint">Продолжайте играть, чтобы узнать, как его получить.</string>
+    <string name="achievement_earned">Получено</string>
+    <string name="achievement_earned_on">Получено: %1$s</string>
+    <string name="achievement_unlocked">Достижение разблокировано</string>
+    <string name="achievement_popups">Уведомления о достижениях</string>
+    <string name="achievement_popups_hint">Рамка в верхней части картинки игры на несколько секунд каждый раз, когда игра даёт вам достижение. Достижения сохраняются независимо от того, показывается ли она.</string>
+    <string name="achievement_sound">Звук достижений</string>
+    <string name="achievement_sound_hint">Короткий сигнал при получении достижения. Звучит, даже если уведомления отключены.</string>
+</resources>
