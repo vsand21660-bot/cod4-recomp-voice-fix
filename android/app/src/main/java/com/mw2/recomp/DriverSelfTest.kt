@@ -4,6 +4,10 @@ import android.app.ActivityManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.graphics.PixelFormat
+import android.media.ImageReader
+import android.os.Handler
+import android.os.HandlerThread
 import android.os.IBinder
 import android.os.Process
 import android.os.SystemClock
@@ -52,6 +56,12 @@ object DriverSelfTest {
          * on every Mali (bind_state.h); "lost" on the first is Arm's erratum 3809538.
          */
         val bind: String = "",
+        /**
+         * Why the swapchain stage failed (selftest.cpp, MakeSwapchain) after the frame was drawn right, or "": the
+         * driver would not make a swapchain on the window the test made, or died or hung in doing it. A driver
+         * the player chose or the catalog offers fails on it ([passed] false); the phone's own does not ([settle]).
+         */
+        val swapchainFailure: String = "",
     ) {
         /** One line for the log and a shared report. */
         fun line(): String = buildString {
@@ -62,12 +72,24 @@ object DriverSelfTest {
                     else -> "passed"
                 },
             )
+            if (passed && swapchainFailure.isNotEmpty()) {
+                append("; the swapchain stage failed ($swapchainFailure), not held against the phone's own driver: the game starts")
+            }
             // Which of the other ways came out right names what the driver gets wrong.
             if (variants.isNotEmpty()) append("; the frame drawn other ways: $variants")
             if (bind.isNotEmpty()) append("; the depth tests after a pipeline bind (a cutout's discard): $bind")
             if (device.isNotEmpty()) append("; $device (vendor $vendorId device $deviceId), $driverName $driverInfo, Vulkan $api")
         }
     }
+
+    /**
+     * What a driver's result comes to for the game. The test's window is an ImageReader's, not the game's
+     * SurfaceView, so a phone's own driver that drew the frame right and would not make a swapchain on it
+     * is not stopped from starting the game, which has the real surface: the failure stays in the log and the
+     * report. A driver the player chose or the catalog offers has no such standing: the same failure fails it.
+     */
+    fun settle(result: Result, phonesOwnDriver: Boolean): Result =
+        if (phonesOwnDriver && !result.passed && result.swapchainFailure.isNotEmpty()) result.copy(passed = true, reason = "") else result
 
     /**
      * The verdict in a report file. A file without a result line is a
@@ -94,6 +116,13 @@ object DriverSelfTest {
             stage.isEmpty() -> if (ended) "the test's process ended before it began" else "the test did not start"
             else -> "the driver ${if (ended) "crashed" else "hung"} at ${stageName(stage)}"
         }
+        // The frame was drawn right ("drawing=pass") and the swapchain stage after it failed, or died or hung.
+        val swapchainFailure = when {
+            values["drawing"] != "pass" -> ""
+            values["swapchain"]?.startsWith("fail:") == true -> values["swapchain"]!!.removePrefix("fail:").ifEmpty { "unknown" }
+            result == null && stage == "swapchain" -> "the driver ${if (ended) "crashed" else "hung"} at ${stageName(stage)}"
+            else -> ""
+        }
         val passed = result == "pass"
         // A form is only ever the reason a test passed: written before a result line, it is nothing without one.
         val form = if (passed) values["form"].orEmpty() else ""
@@ -111,6 +140,7 @@ object DriverSelfTest {
             form = form,
             usual = if (form.isEmpty()) "" else values["base"].orEmpty().removePrefix("fail:"),
             bind = values["bind"].orEmpty(),
+            swapchainFailure = swapchainFailure,
         )
     }
 
@@ -123,6 +153,7 @@ object DriverSelfTest {
         "draw" -> "drawing the test frame"
         "variants" -> "the frame drawn other ways"
         "compare" -> "reading the frame back"
+        "swapchain" -> "making a swapchain for the screen"
         else -> stage
     }
 
@@ -171,7 +202,7 @@ object DriverSelfTest {
         }
         // What the process wrote in its last moment.
         if (ended) Thread.sleep(150)
-        val result = parse(read(report), ended)
+        val result = settle(parse(read(report), ended), phonesOwnDriver = driver == null)
         endProcess(app)
         result
     }
@@ -215,12 +246,30 @@ class DriverTestService : Service() {
         if (report.isEmpty() || started) return START_NOT_STICKY
         started = true
         thread(name = "driver-selftest") {
+            // A window the compositor takes frames from, as the game's surface is: the driver must make a swapchain
+            // on it (selftest.cpp), or it draws and shows nothing. Frames presented to it are taken and dropped.
+            var reader: ImageReader? = null
+            var drain: HandlerThread? = null
             try {
+                try {
+                    reader = ImageReader.newInstance(256, 256, PixelFormat.RGBA_8888, 3)
+                    drain = HandlerThread("driver-selftest-window").also { it.start() }
+                    reader.setOnImageAvailableListener({ source ->
+                        try {
+                            source.acquireLatestImage()?.close()
+                        } catch (_: Exception) {
+                        }
+                    }, Handler(drain.looper))
+                } catch (_: Throwable) {
+                    // No window: the swapchain is not tried, as before.
+                    reader?.close()
+                    reader = null
+                }
                 if (!NativeBridge.launcher(this)) {
                     File(report).writeText("result=fail:the runtime would not load (${NativeBridge.loadError()})\n")
                 } else {
                     NativeBridge.nativeSelectDriver(directory, library)
-                    NativeBridge.nativeDriverSelfTest(report)
+                    NativeBridge.nativeDriverSelfTest(report, reader?.surface)
                 }
             } catch (error: Throwable) {
                 try {

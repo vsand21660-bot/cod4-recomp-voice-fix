@@ -414,11 +414,15 @@ MW2_NATIVE(jstring, nativeDriverDescription)(JNIEnv* env, jobject)
 }
 
 // The driver self-test (gpu/vulkan/selftest.cpp), in the process the app
-// starts for it: "" when the selected driver drew the test frame right, or
-// what went wrong. `report` is the file its steps are written to.
-MW2_NATIVE(jstring, nativeDriverSelfTest)(JNIEnv* env, jobject, jstring report)
+// starts for it: "" when the selected driver drew the test frame right and
+// made a swapchain on `surface`, or what went wrong. `report` is the file its
+// steps are written to; no surface, no swapchain.
+MW2_NATIVE(jstring, nativeDriverSelfTest)(JNIEnv* env, jobject, jstring report, jobject surface)
 {
-    return FromString(env, android::driver::SelfTest(ToString(env, report).c_str()));
+    ANativeWindow* window = surface ? ANativeWindow_fromSurface(env, surface) : nullptr;
+    const std::string said = android::driver::SelfTest(ToString(env, report).c_str(), window);
+    if (window) ANativeWindow_release(window);
+    return FromString(env, said);
 }
 
 // What the last frame looked at looked like (picture_probe.h): how many have

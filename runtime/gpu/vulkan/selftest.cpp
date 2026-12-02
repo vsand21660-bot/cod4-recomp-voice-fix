@@ -38,6 +38,8 @@
 #include <sys/system_properties.h>
 
 #include <cmath>
+#include <chrono>
+#include <algorithm>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
@@ -1049,9 +1051,80 @@ namespace
         t.quiet = false;
         t.failure = frame;
     }
+
+    // The swapchain the presenter makes (presenter.cpp, MakeSwapchain), on a window the caller gave: its
+    // surface, its formats, a swapchain of the images the presenter asks for, and one image taken from it.
+    // A driver that draws the test frame and cannot do this shows nothing in a run, and PanVK 26.3.1 is such
+    // a driver on a Mali-G57, G52, G76 and G77: vkCreateSwapchainKHR failed (-1000072003) after the frame
+    // came out right, so the app offered it as one that works.
+    bool MakeSwapchain(Test& t, ANativeWindow* window)
+    {
+        if (!vkCreateAndroidSurfaceKHR) return t.Fail("the driver has no VK_KHR_android_surface: it cannot present to the screen");
+        VkAndroidSurfaceCreateInfoKHR surfaceInfo{ VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR };
+        surfaceInfo.window = window;
+        VkSurfaceKHR surface = VK_NULL_HANDLE;
+        if (vkCreateAndroidSurfaceKHR(t.instance, &surfaceInfo, nullptr, &surface) != VK_SUCCESS)
+            return t.Fail("the driver would not make a surface for the screen (vkCreateAndroidSurfaceKHR failed)");
+        VkBool32 presents = VK_FALSE;
+        vkGetPhysicalDeviceSurfaceSupportKHR(t.physical, t.family, surface, &presents);
+        if (!presents) return t.Fail("the driver cannot present to the screen from the renderer's queue");
+        VkSurfaceCapabilitiesKHR caps{};
+        if (vkGetPhysicalDeviceSurfaceCapabilitiesKHR(t.physical, surface, &caps) != VK_SUCCESS)
+            return t.Fail("the driver would not say what the screen's surface takes");
+        uint32_t formatCount = 0;
+        vkGetPhysicalDeviceSurfaceFormatsKHR(t.physical, surface, &formatCount, nullptr);
+        std::vector<VkSurfaceFormatKHR> formats(formatCount);
+        if (formatCount) vkGetPhysicalDeviceSurfaceFormatsKHR(t.physical, surface, &formatCount, formats.data());
+        if (formats.empty()) return t.Fail("the driver offers the screen's surface no format");
+        VkSurfaceFormatKHR chosen = formats[0];
+        for (const VkSurfaceFormatKHR& f : formats)
+            if (f.format == VK_FORMAT_B8G8R8A8_UNORM) { chosen = f; break; }
+
+        VkSwapchainCreateInfoKHR info{ VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR };
+        info.surface = surface;
+        info.minImageCount = std::max(caps.minImageCount, 3u);
+        if (caps.maxImageCount && info.minImageCount > caps.maxImageCount) info.minImageCount = caps.maxImageCount;
+        info.imageFormat = chosen.format;
+        info.imageColorSpace = chosen.colorSpace;
+        info.imageExtent = caps.currentExtent;
+        if (info.imageExtent.width == UINT32_MAX || !info.imageExtent.width || !info.imageExtent.height)
+            info.imageExtent = { 256, 256 };
+        info.imageArrayLayers = 1;
+        info.imageUsage = (VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT) & caps.supportedUsageFlags;
+        info.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
+        info.preTransform = caps.currentTransform;
+        info.compositeAlpha = (caps.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR)
+                                  ? VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR
+                                  : (caps.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR)
+                                        ? VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR
+                                        : VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR;
+        info.presentMode = VK_PRESENT_MODE_FIFO_KHR;
+        info.clipped = VK_TRUE;
+        VkSwapchainKHR swapchain = VK_NULL_HANDLE;
+        const VkResult made = vkCreateSwapchainKHR(t.device, &info, nullptr, &swapchain);
+        if (made != VK_SUCCESS)
+            return t.Fail("the driver would not make a swapchain for the screen (vkCreateSwapchainKHR failed (%d))", int(made));
+        // One image taken from it, as the presenter's first frame does: the driver has the window's buffers by now.
+        VkFenceCreateInfo fenceInfo{ VK_STRUCTURE_TYPE_FENCE_CREATE_INFO };
+        VkFence fence = VK_NULL_HANDLE;
+        bool ok = true;
+        if (vkCreateFence(t.device, &fenceInfo, nullptr, &fence) == VK_SUCCESS)
+        {
+            uint32_t index = 0;
+            const VkResult taken = vkAcquireNextImageKHR(t.device, swapchain, 1'000'000'000ull, VK_NULL_HANDLE, fence, &index);
+            if (taken != VK_SUCCESS && taken != VK_SUBOPTIMAL_KHR)
+                ok = t.Fail("the driver would not give an image of its swapchain (vkAcquireNextImageKHR failed (%d))", int(taken));
+            else
+                vkWaitForFences(t.device, 1, &fence, VK_TRUE, 1'000'000'000ull);
+            vkDestroyFence(t.device, fence, nullptr);
+        }
+        vkDestroySwapchainKHR(t.device, swapchain, nullptr);
+        vkDestroySurfaceKHR(t.instance, surface, nullptr);
+        return ok;
+    }
 }
 
-std::string android::driver::SelfTest(const char* reportPath)
+std::string android::driver::SelfTest(const char* reportPath, ANativeWindow* window)
 {
     Test t;
     t.report.file = reportPath && *reportPath ? std::fopen(reportPath, "w") : nullptr;
@@ -1109,6 +1182,22 @@ std::string android::driver::SelfTest(const char* reportPath)
     // "lost" with what was read behind the cutout's discarded half (cyan when kept) and under its
     // other half (red). Said, not judged: the renderer sets them again on every Mali (bind_state.h).
     if (!t.bind.empty()) t.report.Line("bind=%s", t.bind.c_str());
+    // The frame came out right: and can the driver show it? A swapchain on the caller's window, as the presenter
+    // makes it. Not tried where the caller has no window (its own launcher process gave one). The drawing's
+    // verdict is written first and the swapchain's on its own line, so a reader can keep the one and judge the
+    // other by whose driver it is: the phone's own is not failed for a window the test made (DriverSelfTest.settle).
+    if (ok && t.failure.empty() && t.device && window)
+    {
+        t.report.Line("drawing=pass");
+        t.report.Line("stage=swapchain");
+        const auto began = std::chrono::steady_clock::now();
+        ok = MakeSwapchain(t, window);
+        const long long ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - began).count();
+        // What the stage added to the test, for whoever reads the report.
+        t.report.Line("swapchain_ms=%lld", ms);
+        if (ok && t.failure.empty()) t.report.Line("swapchain=pass");
+        else t.report.Line("swapchain=fail:%s", t.failure.empty() ? "unknown" : t.failure.c_str());
+    }
     // The last line, and the only one the verdict is read from. Nothing is
     // destroyed: the process ends with the test (DriverTestService).
     if (ok && t.failure.empty()) t.report.Line("result=pass");
@@ -1119,7 +1208,7 @@ std::string android::driver::SelfTest(const char* reportPath)
 
 #else
 
-std::string android::driver::SelfTest(const char*) { return "this build has no Vulkan"; }
+std::string android::driver::SelfTest(const char*, ANativeWindow*) { return "this build has no Vulkan"; }
 
 #endif
 #endif  // MW2_ANDROID
