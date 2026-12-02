@@ -118,6 +118,21 @@ namespace
         if (i.op == kOpISub) return LoadOf(m, i.operand[2], variable, depth + 1) || LoadOf(m, i.operand[3], variable, depth + 1);
         return false;
     }
+
+    // How many instructions of a module are [op].
+    template <size_t N>
+    uint32_t Count(const uint32_t (&words)[N], uint32_t op)
+    {
+        uint32_t found = 0;
+        for (size_t at = 5; at < N;)
+        {
+            const uint32_t count = words[at] >> 16;
+            if (!count || at + count > N) break;
+            if ((words[at] & 0xFFFF) == op) found++;
+            at += count;
+        }
+        return found;
+    }
 }
 
 int main()
@@ -148,6 +163,21 @@ int main()
         if (i.op == kOpISub && (LoadOf(vertex, i.operand[2], vertexIndex) && LoadOf(vertex, i.operand[3], baseVertex)))
             subtracts = true;
     Check(subtracts, "the vertex index is taken less the base vertex, as the renderer's");
+
+    // The two pixel shaders of the depth tests after a pipeline bind (selftest.cpp): the one drops no
+    // pixel and the other does, which is all the test asks a driver about, and neither samples a
+    // texture, so they say the same whatever the driver makes of textures.
+    constexpr uint32_t kOpKill = 252, kOpTerminateInvocation = 4416, kOpImageSampleImplicitLod = 87,
+                       kOpImageSampleExplicitLod = 88, kOpImageFetch = 95;
+    const auto drops = [](const auto& words) { return Count(words, kOpKill) + Count(words, kOpTerminateInvocation); };
+    const auto samples = [](const auto& words) {
+        return Count(words, kOpImageSampleImplicitLod) + Count(words, kOpImageSampleExplicitLod) + Count(words, kOpImageFetch);
+    };
+    Check(Read(kSelfTestDepth).valid && Read(kSelfTestCutout).valid,
+          "the two shaders of the depth tests after a bind are SPIR-V");
+    Check(drops(kSelfTestDepth) == 0, "the draw that leaves only its depth drops no pixel");
+    Check(drops(kSelfTestCutout) >= 1, "the cutout drops pixels");
+    Check(samples(kSelfTestDepth) == 0 && samples(kSelfTestCutout) == 0, "neither of the two samples a texture");
 
     std::printf("%s\n", g_failures ? "self-test shaders: FAILED" : "self-test shaders: ok");
     return g_failures ? 1 : 0;

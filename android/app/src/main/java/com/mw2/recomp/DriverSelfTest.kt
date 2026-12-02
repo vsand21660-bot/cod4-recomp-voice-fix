@@ -50,6 +50,13 @@ object DriverSelfTest {
         /** Why the frame drawn the usual way failed, where [form] saved the test; else "". */
         val usual: String = "",
         /**
+         * On Arm's own driver, what a cutout drawn after a pipeline bind left of its depth, with the depth
+         * tests left as they were and set again (selftest.cpp, the report's `bind=`): each "kept" or
+         * "lost" with the two pixels read. "" where the test did not ask. The renderer sets them again
+         * on every Mali (bind_state.h); "lost" on the first is Arm's erratum 3809538.
+         */
+        val bind: String = "",
+        /**
          * Why the swapchain stage failed (selftest.cpp, MakeSwapchain) after the frame was drawn right, or "": the
          * driver would not make a swapchain on the window the test made, or died or hung in doing it. A driver
          * the player chose or the catalog offers fails on it ([passed] false); the phone's own does not ([settle]).
@@ -70,6 +77,7 @@ object DriverSelfTest {
             }
             // Which of the other ways came out right names what the driver gets wrong.
             if (variants.isNotEmpty()) append("; the frame drawn other ways: $variants")
+            if (bind.isNotEmpty()) append("; the depth tests after a pipeline bind (a cutout's discard): $bind")
             if (device.isNotEmpty()) append("; $device (vendor $vendorId device $deviceId), $driverName $driverInfo, Vulkan $api")
         }
     }
@@ -131,6 +139,7 @@ object DriverSelfTest {
             variants = variants.joinToString(", "),
             form = form,
             usual = if (form.isEmpty()) "" else values["base"].orEmpty().removePrefix("fail:"),
+            bind = values["bind"].orEmpty(),
             swapchainFailure = swapchainFailure,
         )
     }

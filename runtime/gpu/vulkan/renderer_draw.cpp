@@ -1440,8 +1440,13 @@ void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall
         const int32_t bias = std::clamp(colour.ExpBias(), -31, 31);
         const float scale = std::bit_cast<float>(uint32_t(0x3F800000) + (bias << 23));
         const bool gammaTarget = colour.Format() == 1;
+        // MW2_TEST_MASKED_TEST_LOST=1, in a build with diagnostics: a draw with every
+        // colour channel masked passes the alpha test everywhere, which is what a
+        // driver that writes such a draw's depth without its pixel shader's discard
+        // leaves behind (mw2-recomp #2): to see that picture on a device that tests.
+        static const bool maskedTestLost = diag::Flag("MW2_TEST_MASKED_TEST_LOST");
         struct { uint32_t function; float reference; float scale; uint32_t gamma; } test{
-            alphaFunction,
+            maskedTestLost && !(r[gpu::RB_COLOR_MASK] & 0xF) ? 7u : alphaFunction,
             std::bit_cast<float>(r[gpu::RB_ALPHA_REF]),
             scale,
             gammaTarget ? 1u : 0u };
