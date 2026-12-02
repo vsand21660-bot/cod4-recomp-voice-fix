@@ -2592,6 +2592,7 @@ class GameActivity : AppCompatActivity(), NativeListener {
     override fun onAchievement(id: Int, name: String, gamerscore: Int) {
         val popup = prefs.achievementPopups
         val sound = prefs.achievementSound
+        android.util.Log.i("achievement", "$id earned: popup ${if (popup) "on" else "off"}, sound ${if (sound) "on" else "off"}")
         if (!popup && !sound) return
         val folder = Achievements.folder(prefs.gameDirectory)
         achievementWork.execute {
@@ -2600,6 +2601,7 @@ class GameActivity : AppCompatActivity(), NativeListener {
             try {
                 val picture = AchievementToast.forAchievement(this, folder, Title.titleId, id, name, gamerscore)
                 NativeBridge.nativeShowToast(AchievementToast.pixels(picture), picture.width, picture.height)
+                android.util.Log.i("achievement", "$id popup ${picture.width}x${picture.height} handed to the runtime")
                 picture.recycle()
             } catch (failure: Throwable) {
                 android.util.Log.w("achievement", "the popup for $id was not drawn", failure)
