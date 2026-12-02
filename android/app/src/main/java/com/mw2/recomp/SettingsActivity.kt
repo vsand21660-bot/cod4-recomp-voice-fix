@@ -293,7 +293,10 @@ class SettingsActivity : AppCompatActivity() {
         switch(R.id.menu_button, prefs.menuButton.shown) { shown ->
             if (shown) prefs.menuButton.show()
             else if (prefs.menuButton.hide()) {
-                android.widget.Toast.makeText(this, R.string.menu_hidden_notice, android.widget.Toast.LENGTH_LONG).show()
+                AlertDialog.Builder(this)
+                    .setMessage(R.string.menu_hidden_notice)
+                    .setPositiveButton(R.string.close, null)
+                    .show()
             }
         }
         switch(R.id.gamepad, prefs.gamepadEnabled) { prefs.gamepadEnabled = it }

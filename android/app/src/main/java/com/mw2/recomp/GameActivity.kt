@@ -2066,7 +2066,12 @@ class GameActivity : AppCompatActivity(), NativeListener {
     private fun setMenuButtonShown(shown: Boolean) {
         if (shown) prefs.menuButton.show()
         else if (prefs.menuButton.hide()) {
-            android.widget.Toast.makeText(this, R.string.menu_hidden_notice, android.widget.Toast.LENGTH_LONG).show()
+            // A dialog, not a toast: a toast cuts a text this long to two lines.
+            AlertDialog.Builder(this)
+                .setMessage(R.string.menu_hidden_notice)
+                .setPositiveButton(R.string.close, null)
+                .setOnDismissListener { goFullscreen() }
+                .show()
         }
         applyMenuButton()
     }
