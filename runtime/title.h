@@ -2778,6 +2778,15 @@
 #define T_AimAssist_TurnByStick 820C4088   // (input, output)
 #define T_AIM_INPUT_PITCH_AXIS    12u
 #define T_AIM_INPUT_YAW_AXIS      24u
+// Hunter Killer's underwater vehicle holds the view to its own nose
+// (vehCam_yawClamp and vehCam_pitchClamp 0.1) and turns by the stick alone:
+// with vehSubmarineControls 2 its controls (sub_82387E78) are the usercmd's
+// pitch and yaw bytes at +0x20 and +0x21, which CL_GamepadMove fills from
+// the right stick before it asks the aim assist for the view. An angle
+// added to the view there is taken back the frame after, so what a scene
+// takes back of a turn is owed to the stick until the scene has turned by
+// it (mouse_look.h, OwedStick; mw3#31).
+#define T_AIM_TURN_OWED           1
 #define T_CL_ControllerOf       82135AA0
 #define T_Gamepad_Settings      8212E3C8
 // A map pack's animation trees and streamed files, as the multiplayer's
