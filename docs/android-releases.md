@@ -47,11 +47,18 @@ signed with another, and a lost key means every player uninstalling.
    before the tag; a release is not drafted over one.
    The first release of each game after `bo3-bg-spin` (the blank timer held
    only once the last swap is flipped, `runtime/gpu/blank_hold.h`) also
-   passes a two-copy online pause check on a phone: two copies in one match
-   or lobby, one sent to the background for a minute; its log says
-   `android: paused; other players are in this game`, its frames come ten a
-   second, and the other copy's match goes on with both players. That path
-   was only unit-tested (`blank_hold_test`) when it changed.
+   passes a two-copy online pause check on a phone: two copies in one lobby
+   for a minute, then one match, one copy sent to the background; its log
+   says `android: paused; other players are in this game`, its frames come
+   ten a second, and the other copy's lobby or match goes on with both
+   players. In a match, Black Ops III drops a player with no input after
+   about 60 s (its own inactivity kick, in the foreground too), so the match
+   part counts 45 s from the copy's last input; after the kick the copy has
+   no other players and pauses fully, as designed. Black Ops III on android
+   7c535cc1 passed this (Flip with a PC copy, 2 Dec: lobby a full minute at
+   10.0 frames a second, 43% CPU against 163% in front; match until the kick
+   at about 61 s from the last input). That path was only unit-tested
+   (`blank_hold_test`) when it changed.
 2. Push a tag `vMAJOR.MINOR.PATCH` there (minor and patch below 100). The
    version code is `MAJOR*10000 + MINOR*100 + PATCH`, and has to be above the
    last release's and above 16, what the apps built by setup carried.
