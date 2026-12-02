@@ -591,6 +591,52 @@ from nothing.
   `tools/release/unreleased.json`): its first history named this PC's
   folders and the owner's discs.
 
+## Since, seventh (2 December 2026, Windows: Loki's start points and where the right stick matters; C0131)
+
+- **Loki's start points** are in the level script's string table, not in
+  the map's entities (`breach`, `start_rog` and `breach_start_controlroom`,
+  which an earlier scan took for starts, are script flags and entity
+  names; `set start` with them plays the opening). Read from a running
+  copy's memory, the pairs of display name and name `maps_utility::add_start`
+  was given are, in order: `infil`, `combat_one`, `moving_cover`,
+  `combat_two`, `space_breach`, `rog` and `ending`. `set start <name>`
+  before `devmap loki` (`MW2_CONSOLE="42:set start rog;45:devmap loki"`)
+  lands as follows (Windows, 1280x720; seconds are from the process start,
+  `devmap` at 45):
+
+  | start | what the player gets |
+  |---|---|
+  | `infil` (none) | the cinematic, the title card at about 80, space and "Press RB to ascend" about 100 |
+  | `combat_one` | on the hull, facing a panel; free look; nothing comes by itself |
+  | `moving_cover` | an explosion cinematic (86 to 100), then the module with the round hatch and the drifting crate; the level waits there (200 s watched, `god` on) |
+  | `combat_two` | the same module, after the allies have floated off |
+  | `space_breach` | outside, in front of the control room's dome, the sniper rifle up; tethered enemies in the distance with red lasers; waits |
+  | `rog` | the orbital strike's screen ("TGT A", a stopwatch, "Eliminate the incoming Federation forces"), about 40 s after `devmap`, after the cinematic of ODIN |
+  | `ending` | the console, "Press RT to fire"; RT ends the mission four seconds later, and the title loads `skyway`, which a copy without that level answers with `MENU_CONTENT_NOT_AVAILABLE` |
+
+  A copy with no save device (a bare Windows run) puts "Unable to write to
+  Default Save Device" up in `rog`: Down, A (`70:down,72:a`) takes it
+  away. `sv_cheats 1` then `ufo` flies (`setviewpos` does nothing here).
+- **The `rog` scene turns by the right stick.** With the exe's
+  finger-turn path run as before 89ed0085 (the angle alone: a scratch
+  switch on `MW2_TOUCH_LOOK=1`, not kept) the orbital view stayed on its
+  overview, only drifting, while the same `turn` entries and RT were
+  played; as merged (the stick beside the angle) it panned widely and the
+  reticle followed (`MW2_TRACE_LOOK=1`: the `look:` lines carry a non-zero
+  "the stick's ... put back" on 11453 of 11471 lines with the stick on, on
+  none of 11455 without; contact sheets kept off the repository). The
+  mouse alone, which in this executable already drives the right stick
+  (`mouse_look::There()` is false: no `T_Gamepad_Settings`), moves the
+  aim and plays the scene, so the PC mouse has no such bug and needed no
+  change. RT alone fires and passes the first phase; with no input the
+  scene fails and restarts about every 32 s ("Your allies have been
+  overrun", "You failed to follow orders"). **Not shown**: that this is
+  the "Use RS to aim and RT to shoot" prompt of C0131; that text
+  (`PLATFORM_ODIN_STRUGGLE_FAIL`, with the script's `LOKI_IN_YOUR_FACE` and
+  `pickup_gun` beside the first combat's strings) did not come up in any
+  run. The `LOKI_IN_YOUR_FACE` scene lies between the start of the combat
+  and `moving_cover` in the script's order and was not reached.
+
 ## Open, in order
 
 1. The phones: done (above). Left there: the Flip 2 with the app's own
