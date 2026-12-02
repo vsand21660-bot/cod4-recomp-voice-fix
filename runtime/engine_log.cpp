@@ -77,6 +77,32 @@ namespace
     }
 }
 
+#ifdef T_Scr_LinkThread
+namespace
+{
+    // The function whose calls LinkThread is linking to no definition, while
+    // it runs: the "unknown function" it gives up with is said with the name.
+    thread_local std::string t_unknownFunction;
+}
+
+// LinkThread(inst, calls, definition, far calls allowed): a definition of
+// type 0 is none, and calls to it end in CompileError2's Com_Error. The
+// caller's r29 is the variable named after the function (title.h).
+GUEST_HOOK(T_Scr_LinkThread)
+{
+    const uint32_t inst = ctx.r3.u32;
+    if (inst < 2 && ctx.r5.u32 && PPC_LOAD_U32(ctx.r5.u32 + 4) == 0)
+    {
+        const uint32_t variables = PPC_LOAD_U32(T_DATA_ScrVariables + inst * 128);
+        const uint32_t entry = variables + ((inst == 1 ? 0x4002u : 0x6000u) + ctx.r29.u32) * 16;
+        const uint32_t name = (PPC_LOAD_U32(entry + 8) >> 8) & 0xFFFF;
+        t_unknownFunction = GuestAnsi(PPC_LOAD_U32(T_DATA_ScrStrings + inst * 4) + name * 16 + 4);
+    }
+    GUEST_ORIG(T_Scr_LinkThread)(ctx, base);
+    t_unknownFunction.clear();
+}
+#endif
+
 GUEST_HOOK(T_Com_Error)
 {
     // The caller's address: the same message is raised from several places, and
@@ -101,6 +127,9 @@ GUEST_HOOK(T_Com_Error)
 #else
     LOGE("Com_Error(%u) from %08X: %s", ctx.r3.u32, (uint32_t)ctx.lr,
          Format(ctx, ctx.r4.u32).c_str());
+#ifdef T_Scr_LinkThread
+    if (!t_unknownFunction.empty()) LOGE("  the unknown function: %s", std::exchange(t_unknownFunction, {}).c_str());
+#endif
 #endif
     static const bool stack = diag::Flag("MW2_TRACE_ERRORS");
     if (stack)
