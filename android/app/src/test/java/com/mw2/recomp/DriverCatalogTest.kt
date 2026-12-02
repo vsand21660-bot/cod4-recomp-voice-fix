@@ -122,6 +122,18 @@ class DriverCatalogTest {
         assertTrue(catalog.drivers.any { it.kind == "panvk" && it.fits(mali, 33) && !it.auto })
     }
 
+    @Test
+    fun aDriverCalledBrokenOnTheChipIsNotOnThePlayersList() {
+        val k56 = "Mali-G57 (ARM), OpenGL ES 3.2 v1.r41p0-01eac0.018fc629603b7a70cc68d32f78ac8686; Vulkan 1.3.0 declared"
+        val g57 = catalog.listed(Gpu.parse(k56), 34, "aw", k56).map { it.id }
+        assertFalse(g57.toString(), "panvk-kbase-27.0.0-r10-jimvulkan" in g57)
+        assertTrue(g57.toString(), "panvk-kbase-26.3.1-zenithblue" in g57)
+        // Another Mali still lists both.
+        val g77 = "Mali-G77 (ARM), OpenGL ES 3.2 v1.r44p0"
+        val others = catalog.listed(Gpu.parse(g77), 34, "aw", g77).map { it.id }
+        assertTrue(others.toString(), "panvk-kbase-27.0.0-r10-jimvulkan" in others && "panvk-kbase-26.3.1-zenithblue" in others)
+    }
+
     private fun one(extra: String) = """{"schema":1,"version":5,"drivers":[{"id":"abc-1","name":"A","version":"1","kind":"turnip",
         "source":"s","library":"lib.so","licence":"MIT","auto":true,"minApi":30,"rank":10,
         "gpus":[{"vendor":"adreno","from":600,"to":799}],$extra}],"system":[]}"""
