@@ -53,6 +53,16 @@ DEVICES = {
 }
 
 
+def shifted(script, delay):
+    """A pad script with every entry `delay` seconds later."""
+    entries = []
+    for entry in script.split(","):
+        if entry:
+            at, _, rest = entry.partition(":")
+            entries.append(f"{float(at) + delay:g}:{rest}")
+    return ",".join(entries)
+
+
 def walk(start, end, fire_from=None, rest=0.0):
     """A pad script that walks and turns from `start` to `end` seconds, and fires from `fire_from`.
 
@@ -130,6 +140,11 @@ class Scenario:
     # Why the scenario cannot yet start what it names: it is skipped and says so, never run to a pass that
     # looked at a menu.
     blocked: str = None
+    # Live menus (`menu_script`): `menu` up to the first run's menus, `later` after them, `first_run_delay` seconds
+    # later when there is a first run.
+    menu: str = ""
+    later: str = ""
+    first_run_delay: float = 0.0
 
     def judged_from(self, log):
         """The second of the run from which the picture is judged as play."""
@@ -155,8 +170,19 @@ class Scenario:
             return None
         return log.in_play_at + self.over_after
 
+    def menu_script(self, fresh=False):
+        """The menus that are written live once the title's first level (its lobby) is in play, or ''.
+
+        Their times count from that moment, so a title that is slower or faster to its lobby does not move them.
+        A fresh profile's first-run menus come between, and the rest of them later by `first_run_delay`."""
+        if fresh and self.first_run:
+            parts = (self.menu, self.first_run, shifted(self.later, self.first_run_delay))
+        else:
+            parts = (self.menu, self.later)
+        return ",".join(part for part in parts if part)
+
     def input_script(self, fresh=False):
-        inputs = f"{self.inputs},{self.first_run}" if fresh and self.first_run else self.inputs
+        inputs = self.inputs
         if self.level is not None:
             return inputs
         steps = walk(self.play_from, self.seconds - 2, self.combat_from, self.rest)
@@ -278,17 +304,17 @@ SUITE = [
     Scenario("bo3-giant", "bo3", "MULTIPLAYER", 190, "", "20:a,28:a,33:a,40:down,42:a,56:a,62:a,70:a,80:a,90:a", 48,
              "Black Ops III, The Giant: the mainframe to the player going down", prepared=True, level=1,
              combat_after=20, needs_pack="The Giant"),
-    # A fresh profile asks for a specialist before the lobby opens (`first_run`). The match is the log's second
-    # level and opens on Choose Class (A takes the first class); the bots are in it from its start.
-    Scenario("bo3-bots", "bo3", "CAMPAIGN", 200,
-             "60:set bot_maxAllies 3;60.5:set bot_maxAxis 3;62:ui_mapname mp_sector;63:ui_gametype tdm;"
-             "64:g_gametype tdm;66:lobbyLaunchGame 1 mp_sector tdm", "20:a,28:a,36:a,46:a,88:a,92:a,96:a", 100,
-             "Black Ops III, Combine: Team Deathmatch with three of the title's bots a side", prepared=True,
-             level=1, level_skips="1:a,4:a", level_walk_from=8.0, combat_after=0,
-             first_run="50:rb,54:lx+:0.4,58:a,62:a",
-             blocked="the match does not start: `lobbyLaunchGame` is not what starts one; A from the lobby goes "
-                     "Public Match, Playlists, Team Deathmatch and Searching for game (nobody to find), and the "
-                     "log's second level is the class editor; the menu path to a private match with bots is open"),
+    # Black Ops III's multiplayer is online ("Public Match"); a match with bots is the local one: Play Local,
+    # Multiplayer, Setup Game, Setup Bots (three a side, with the right arrow), Start Game, on Combine's Team
+    # Deathmatch, which is its default. A fresh profile meets Choose Specialist at Multiplayer (`first_run`)
+    # and everything after it comes 16 s later. The match is the log's second level and opens on Choose Class
+    # (A takes the first class); the bots are in it from its start.
+    Scenario("bo3-bots", "bo3", "CAMPAIGN", 200, "", "20:a,28:a", 100,
+             "Black Ops III, Combine: Team Deathmatch, local, with three bots a side", prepared=True,
+             level=2, level_skips="1:a,4:a", level_walk_from=8.0, combat_after=0,
+             menu="2:down,3:down,4:down,8:a,15:a", first_run="19:rb,23:lx+:0.4,27:a,31:a", first_run_delay=16.0,
+             later="22:down,27:a,34:down,35:down,36:down,40:a,45:right,46:right,47:right,50:down,51:right,"
+                   "52:right,53:right,56:b,58:b,60:up,62:a"),
 ]
 
 

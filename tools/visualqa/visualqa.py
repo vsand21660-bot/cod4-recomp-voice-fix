@@ -228,8 +228,11 @@ def record_on_device(scenario, name, serial, arguments):
             switches["MW2_INPUT_LIVE"] = f"{target.external(scenario.game)}/{phone.LIVE}"
         clock = target.start(scenario.game, scenario.title, switches)
         if scenario.level is not None:
-            # A level loads when it loads: its walk is written once the log says it is in play.
+            # A level loads when it loads: the menus before it and its walk are written once the log says the
+            # lobby, and then the level, are in play.
             def walk_the_level():
+                if scenario.menu and clock.wait_play(1, scenario.seconds) is not None:
+                    target.live(scenario.game, scenario.menu_script(fresh))
                 if clock.wait_play(scenario.level + 1, scenario.seconds) is not None:
                     target.live(scenario.game, scenario.live_script())
 
