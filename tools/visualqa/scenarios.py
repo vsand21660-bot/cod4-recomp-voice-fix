@@ -133,6 +133,8 @@ class Scenario:
     combat_after: float = None
     # It rains on the map: a drop close to the camera is a bar of one frame (Thresholds.streak_wide).
     rain: bool = False
+    # The map shows a frame of another view now and then, on the PC build as well (Thresholds.view_jump_share).
+    view_jumps: bool = False
     # The menus a profile that has never been used asks for, added to `inputs` when the app has no profile of
     # its own yet (a fresh install): Black Ops III's multiplayer opens on Choose Specialist, a tutorial that
     # waits for RB, then for the left stick (to the right), then A (Unlock), A (Unlock and Equip).
@@ -303,7 +305,7 @@ SUITE = [
     # The Giant is a map pack's; its opening film is skipped by A.
     Scenario("bo3-giant", "bo3", "MULTIPLAYER", 190, "", "20:a,28:a,33:a,40:down,42:a,56:a,62:a,70:a,80:a,90:a", 48,
              "Black Ops III, The Giant: the mainframe to the player going down", prepared=True, level=1,
-             combat_after=20, needs_pack="The Giant"),
+             combat_after=20, needs_pack="The Giant", view_jumps=True),
     # Black Ops III's multiplayer is online ("Public Match"); a match with bots is the local one: Play Local,
     # Multiplayer, Setup Game, Setup Bots (three a side, with the right arrow), Start Game, on Combine's Team
     # Deathmatch, which is its default. A fresh profile meets Choose Specialist at Multiplayer (`first_run`)

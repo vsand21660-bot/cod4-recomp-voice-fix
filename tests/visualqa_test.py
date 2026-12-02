@@ -97,6 +97,15 @@ class PictureChecks(unittest.TestCase):
         dark[20][60:420, 300:314] = 0
         self.assertEqual(checks(dark, rain=True).get("local-flicker"), detectors.FAIL)
 
+    def test_a_frame_of_another_view_is_said_where_the_map_has_them(self):
+        # The whole view shifted for one frame, further than a jolt of a hit moves it (The Giant, on the PC build too).
+        blocks = np.random.default_rng(3).integers(0, 255, (54, 96, 3)).astype(np.uint8)
+        base = cv2.resize(blocks, (WIDTH, HEIGHT), interpolation=cv2.INTER_NEAREST)
+        still = [base] * 60
+        still[20] = np.roll(base, 230, axis=1)
+        self.assertEqual(checks(still).get("local-flicker"), detectors.FAIL)
+        self.assertEqual(checks(still, view_jumps=True).get("local-flicker"), detectors.NOTE)
+
     def test_patch_lit_for_one_frame(self):
         pictures = drifting(60)
         pictures[20] = self.wedge(pictures[20])
