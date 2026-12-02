@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import threading
 import time
+import xml.etree.ElementTree as ET
 
 # The longest a slot is held (device-locks/README.txt allows 30 minutes).
 SLOT_SECONDS = 28 * 60
@@ -33,6 +34,12 @@ ACTIVITY = "com.mw2.recomp.MainActivity"
 # In a test app's `dlc` folder while it has the packages of a folder of test
 # files: the folder they go back to (Device.provision, Device.remove).
 LENT = "lent-from.txt"
+# The run's live input script, in the app's external folder (MW2_INPUT_LIVE).
+LIVE = "live-input.txt"
+# What a run sets in an app that is already set up: the first-run help dims the picture until it is closed,
+# and the touch controls and the statistics line are drawn over it; neither is the game's.
+RUN_PREFS = {"seenGameHelp": True, "touchControls": False, "showStats": False, "seenWelcome": True,
+             "seenPadWarning": True, "playerNameAsked": True, "autoLaunch": True}
 
 
 def find_adb():
@@ -120,6 +127,7 @@ class DeviceLock:
 
 
 _CLOCKED = re.compile(r"^\s*(\d+\.\d+)\s.*\b(?:at|since) (\d+\.\d+) s\b")
+_PLAYING = re.compile(r"stutters: in play at (\d+\.\d+) s\b")
 
 
 class RunClock:
@@ -138,6 +146,9 @@ class RunClock:
             [device.adb_path, "-s", device.serial, "logcat", "-v", "epoch", "-T", "1", "-s", "mw2"],
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, text=True, errors="replace")
         self.noughts = []
+        # The seconds of the run at which the log said a level came into play, in order.
+        self.plays = []
+        self.played = threading.Condition()
         self.reader = threading.Thread(target=self._read, daemon=True)
         self.reader.start()
 
@@ -146,6 +157,18 @@ class RunClock:
             found = _CLOCKED.match(line)
             if found:
                 self.noughts.append(float(found.group(1)) - float(found.group(2)))
+            playing = _PLAYING.search(line)
+            if playing:
+                with self.played:
+                    self.plays.append(float(playing.group(1)))
+                    self.played.notify_all()
+
+    def wait_play(self, count, timeout):
+        """The second of the run the `count`th level (counting from 1) came into play at; None after `timeout` seconds."""
+        with self.played:
+            if not self.played.wait_for(lambda: len(self.plays) >= count, timeout):
+                return None
+            return self.plays[count - 1]
 
     def close(self):
         self.process.terminate()
@@ -266,14 +289,63 @@ class Device:
         finally:
             local.unlink()
 
+    def set_prefs(self, game, values):
+        """Sets preferences of an app that is already set up and leaves every other one as it is.
+
+        `provision` writes a whole file, for an app it has just installed. An app set up by hand (Black Ops III's
+        takes minutes to build its game code on the phone) keeps its driver choices and what it has learnt of the
+        phone; what a run has to change is the help over the picture and the touch controls, which are not the game's.
+        """
+        package = self.package(game)
+        self.shell(f"am force-stop {package}")
+        said = self.shell(f"run-as {package} cat shared_prefs/mw2.xml")
+        root = ET.fromstring(said) if said.lstrip().startswith("<?xml") else ET.Element("map")
+        for name, value in values.items():
+            for old in [element for element in root if element.get("name") == name]:
+                root.remove(old)
+            if isinstance(value, bool):
+                ET.SubElement(root, "boolean", name=name, value=str(value).lower())
+            elif isinstance(value, int):
+                ET.SubElement(root, "int", name=name, value=str(value))
+            else:
+                ET.SubElement(root, "string", name=name).text = str(value)
+        self._push_text("<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n"
+                        + ET.tostring(root, encoding="unicode") + "\n", "/data/local/tmp/vq_prefs.xml")
+        self.shell(f"run-as {package} sh -c 'mkdir -p shared_prefs; cp /data/local/tmp/vq_prefs.xml shared_prefs/mw2.xml'")
+        self.shell("rm -f /data/local/tmp/vq_prefs.xml")
+
+    def package_titles(self, game):
+        """The display names of the content packages in a test app's `dlc` folder: what each package's header says.
+
+        A package (STFS) has its display name in UTF-16 at 0x411. A run of a map that is a pack's asks for
+        it by name, and a phone without the pack is not a failed run.
+        """
+        folder = f"{self.external(game)}/dlc"
+        titles = []
+        for name in self.shell(f"ls {folder}").split():
+            done = subprocess.run([self.adb_path, "-s", self.serial, "exec-out", f"head -c 4352 {folder}/{name}"],
+                                  capture_output=True, timeout=120, stdin=subprocess.DEVNULL)
+            header = done.stdout
+            if header[:4] in (b"LIVE", b"PIRS", b"CON "):
+                titles.append(header[0x411:0x411 + 0x80].decode("utf-16-be", "ignore").split("\0")[0])
+        return titles
+
+    def has_profile(self, game):
+        """Whether an app set up by hand has used its multiplayer profile (Black Ops III's `mp/saves`): a fresh install has not."""
+        return self.has(f"{self.external(game)}/mp/saves/profiles.txt")
+
+    def live(self, game, line):
+        """Adds a line to the run's live input script (MW2_INPUT_LIVE): its times count from the moment the game reads it."""
+        self.shell(f"printf '%s\\n' '{line}' >> {self.external(game)}/{LIVE}")
+
     def start(self, game, title, options):
         """Starts a run with these switches; returns the clock that places the phone's time in the run."""
         package, external = self.package(game), self.external(game)
         self.shell(f"am force-stop {package}")
         self._push_text("".join(f"{name}={value}\n" for name, value in options.items()), f"{external}/options.txt")
         self.shell(f"run-as {package} sh -c 'printf \"{title}\\n\\n\" > files/run_request.txt'")
-        self.shell(f"rm -f {external}/game.log; run-as {package} rm -f files/game.log; rm -rf {external}/vqframes; "
-                   f"mkdir -p {external}/vqframes")
+        self.shell(f"rm -f {external}/game.log {external}/{LIVE}; run-as {package} rm -f files/game.log; "
+                   f"rm -rf {external}/vqframes; mkdir -p {external}/vqframes")
         clock = RunClock(self)
         self.shell(f"input keyevent KEYCODE_WAKEUP; svc power stayon true; am start -n {package}/{ACTIVITY}")
         deadline = time.monotonic() + 40

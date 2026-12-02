@@ -104,21 +104,69 @@ class Scenario:
     # Seconds the player stands still after every twelve of walking.
     rest: float = 0.0
 
+    # An app that is already set up (Black Ops III builds its game code on the phone in minutes, from a disc
+    # and map packs): the run neither installs nor removes it, and only sets the preferences that keep the
+    # help and the touch controls out of the picture.
+    prepared: bool = False
+    # The display name of the content package a map is (the Giant is a pack's); without it on the phone the
+    # scenario is skipped, not failed: the map is not in the game's menu.
+    needs_pack: str = None
+    # A level that loads when it loads (the zombies' maps take 53 to 105 s, by what the phone has already
+    # compiled) and ends when the player goes down: its walk starts, and the picture is judged, from the
+    # log's own "in play at" of the level, `level` counting those lines from 0 (the title's lobby is the
+    # first). The walk is a live script (MW2_INPUT_LIVE), written once the level is in play; `inputs` are only
+    # the menus before it. `level_skips` are its opening film's, `level_walk_from` the seconds after the
+    # level's start at which the player stands in it, `combat_after` those after which zombies are on screen.
+    level: int = None
+    level_skips: str = "0:a,3:a"
+    level_walk_from: float = 8.0
+    combat_after: float = None
+    # It rains on the map: a drop close to the camera is a bar of one frame (Thresholds.streak_wide).
+    rain: bool = False
+    # The menus a profile that has never been used asks for, added to `inputs` when the app has no profile of
+    # its own yet (a fresh install): Black Ops III's multiplayer opens on Choose Specialist, a tutorial that
+    # waits for RB, then for the left stick (to the right), then A (Unlock), A (Unlock and Equip).
+    first_run: str = ""
+    # Why the scenario cannot yet start what it names: it is skipped and says so, never run to a pass that
+    # looked at a menu.
+    blocked: str = None
+
+    def judged_from(self, log):
+        """The second of the run from which the picture is judged as play."""
+        if self.level is None or log is None or len(log.plays_from) <= self.level:
+            return self.play_from
+        return log.plays_from[self.level]
+
+    def combat_at(self, log):
+        """The second of the run from which there is a fight on screen, or None."""
+        if self.combat_after is None or log is None or len(log.plays_from) <= self.level:
+            return self.combat_from
+        return log.plays_from[self.level] + self.combat_after
+
+    def live_script(self):
+        """The line the walk of a level is, with times counted from the moment the level is in play."""
+        fire = None if self.combat_after is None else self.level_walk_from + self.combat_after
+        walking = walk(self.level_walk_from, self.seconds, fire)
+        return f"{self.level_skips},{walking}" if self.level_skips else walking
+
     def over_at(self, log):
         """The second of the run from which nothing is judged, or None."""
         if self.over_after is None or log is None or log.in_play_at is None:
             return None
         return log.in_play_at + self.over_after
 
-    def input_script(self):
+    def input_script(self, fresh=False):
+        inputs = f"{self.inputs},{self.first_run}" if fresh and self.first_run else self.inputs
+        if self.level is not None:
+            return inputs
         steps = walk(self.play_from, self.seconds - 2, self.combat_from, self.rest)
-        return f"{self.inputs},{steps}" if self.inputs else steps
+        return f"{inputs},{steps}" if inputs else steps
 
-    def switches(self, dump_folder=None, dump_every=0):
+    def switches(self, dump_folder=None, dump_every=0, fresh=False):
         values = {
             "MW2_REPORT": "1", "MW2_REPORT_SECONDS": "1", "MW2_STUTTERS": "1",
             "MW2_RUN_SECONDS": str(self.seconds), "MW2_CONSOLE": self.console,
-            "MW2_INPUT_SCRIPT": self.input_script(),
+            "MW2_INPUT_SCRIPT": self.input_script(fresh),
         }
         if dump_folder and dump_every:
             values["MW2_DUMP_FRAMES"] = dump_folder
@@ -217,6 +265,30 @@ SUITE = [
              "20:down,22:a,26:a,30:a,34:a,64:a,68:a,72:a,76:a,80:a,84:a,88:a,92:a", 110,
              "Ghosts, Extinction, Point of Contact: the town before the first drill", combat_from=110,
              options={"MW2_LAUNCH_DATA": "".join("%02x" % {3: 10, 905: 4, 981: 1}.get(at, 0) for at in range(1000))}),
+    # Black Ops III is an app that is set up already (`--suffix` names it: its game code is built on the phone
+    # from the disc and the map packs in minutes), run as it is. The zombies title is the app's MULTIPLAYER
+    # entry and the multiplayer its CAMPAIGN. The menus are A through the lobby; a zombies map comes into play
+    # at 53 s (what the phone has compiled) to 105 s (a fresh install) and a player who only walks goes down
+    # about 40 s after the spawn, which ends the game (docs/visualqa.md), so the walk starts when the log says
+    # the level is in play and the picture is judged from there to the player going down.
+    Scenario("bo3-soe", "bo3", "MULTIPLAYER", 190, "", "20:a,28:a,36:a,46:a,56:a,66:a,76:a,86:a", 48,
+             "Black Ops III, Shadows of Evil: the street to the player going down", prepared=True, level=1,
+             combat_after=20, rain=True),
+    # The Giant is a map pack's; its opening film is skipped by A.
+    Scenario("bo3-giant", "bo3", "MULTIPLAYER", 190, "", "20:a,28:a,33:a,40:down,42:a,56:a,62:a,70:a,80:a,90:a", 48,
+             "Black Ops III, The Giant: the mainframe to the player going down", prepared=True, level=1,
+             combat_after=20, needs_pack="The Giant"),
+    # A fresh profile asks for a specialist before the lobby opens (`first_run`). The match is the log's second
+    # level and opens on Choose Class (A takes the first class); the bots are in it from its start.
+    Scenario("bo3-bots", "bo3", "CAMPAIGN", 200,
+             "60:set bot_maxAllies 3;60.5:set bot_maxAxis 3;62:ui_mapname mp_sector;63:ui_gametype tdm;"
+             "64:g_gametype tdm;66:lobbyLaunchGame 1 mp_sector tdm", "20:a,28:a,36:a,46:a,88:a,92:a,96:a", 100,
+             "Black Ops III, Combine: Team Deathmatch with three of the title's bots a side", prepared=True,
+             level=1, level_skips="1:a,4:a", level_walk_from=8.0, combat_after=0,
+             first_run="50:rb,54:lx+:0.4,58:a,62:a",
+             blocked="the match does not start: `lobbyLaunchGame` is not what starts one; A from the lobby goes "
+                     "Public Match, Playlists, Team Deathmatch and Searching for game (nobody to find), and the "
+                     "log's second level is the class editor; the menu path to a private match with bots is open"),
 ]
 
 

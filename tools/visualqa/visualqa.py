@@ -22,6 +22,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import threading
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -90,7 +91,7 @@ def measured(source, mask, cache, times=None):
 
 
 def examine(recordings, out, log=None, dumps=None, mask="hud", assume_play=True, combat_from=None, play_from=0.0,
-            expect_driver=None, thresholds=None, by_hand=False, over_at=None):
+            expect_driver=None, thresholds=None, by_hand=False, over_at=None, rain=False, levels=0):
     """Checks a run's recordings (file, seconds of the run at its start), frames and log; returns the report."""
     thresholds = thresholds or detectors.Thresholds()
     out = Path(out)
@@ -98,6 +99,8 @@ def examine(recordings, out, log=None, dumps=None, mask="hud", assume_play=True,
     # Everything before the scenario's play is a menu or a loading screen by its own account,
     # and everything after its level is over a results screen.
     exempt = ((0.0, play_from),) if play_from else ()
+    # A zombies game that ended: from the player going down the screen shows no world a flash can be judged in.
+    combat_from = detectors.combat_start(combat_from, log, thresholds)
     if over_at is not None:
         exempt += ((over_at, float("inf")),)
     findings = []
@@ -108,7 +111,7 @@ def examine(recordings, out, log=None, dumps=None, mask="hud", assume_play=True,
         times = log.dump_seconds if log is not None and Path(recording).is_dir() else None
         m = measured(recording, mask, out / f"measurements_{index}.npz", times)
         context = detectors.Context(log=log, offset=offset, assume_play=assume_play, combat_from=combat_from,
-                                    exempt=exempt)
+                                    exempt=exempt, rain=rain)
         found = detectors.from_pictures(m, context, thresholds)
         # Segments overlap by a few seconds; what the one before saw is not said twice.
         found = [finding for finding in found if finding.seconds > covered]
@@ -134,7 +137,7 @@ def examine(recordings, out, log=None, dumps=None, mask="hud", assume_play=True,
             if finding.frame in saved:
                 pictures[id(finding)] = saved[finding.frame]
     if log is not None:
-        findings += detectors.from_log(log, thresholds, expect_driver, exempt, by_hand)
+        findings += detectors.from_log(log, thresholds, expect_driver, exempt, by_hand, levels)
     findings.sort(key=lambda finding: (finding.severity != detectors.FAIL, finding.seconds))
     report = {
         "verdict": detectors.verdict(findings),
@@ -181,29 +184,56 @@ def record_on_device(scenario, name, serial, arguments):
     """One scenario on one phone, recorded; returns what checks it (a call), or its report when it was not run."""
     out = Path(arguments.out) / name / scenario.name
     out.mkdir(parents=True, exist_ok=True)
+    if scenario.blocked:
+        say(f"SKIP  {name}/{scenario.name}: {scenario.blocked}")
+        return {"verdict": "SKIP", "findings": [], "reason": scenario.blocked}
     target = phone.Device(serial, arguments.suffix)
-    image = target.disc_image(scenario.game, scenarios.DISC_IMAGES[scenario.game])
-    test_files = scenarios.TEST_FILES.get(scenario.game)
-    files = test_files or target.owner_game(scenario.game)
-    if image is None or not target.has(f"{files}/default.xex"):
-        say(f"SKIP  {name}/{scenario.name}: the game ({files}) or its disc image is not on this phone")
-        return {"verdict": "SKIP", "findings": [], "reason": "the game is not on this phone"}
+    if scenario.prepared:
+        # An app set up by hand: its game folder is where its own preferences say, and it is not installed here.
+        if not target.has(f"{target.external(scenario.game)}/game/default.xex"):
+            say(f"SKIP  {name}/{scenario.name}: {target.package(scenario.game)} is not set up on this phone")
+            return {"verdict": "SKIP", "findings": [], "reason": "the app is not set up on this phone"}
+        if scenario.needs_pack and scenario.needs_pack not in target.package_titles(scenario.game):
+            say(f"SKIP  {name}/{scenario.name}: {target.package(scenario.game)} has no content package "
+                f"“{scenario.needs_pack}”: the map is not in its menu")
+            return {"verdict": "SKIP", "findings": [], "reason": f"no “{scenario.needs_pack}” package on this phone"}
+    else:
+        image = target.disc_image(scenario.game, scenarios.DISC_IMAGES[scenario.game])
+        test_files = scenarios.TEST_FILES.get(scenario.game)
+        files = test_files or target.owner_game(scenario.game)
+        if image is None or not target.has(f"{files}/default.xex"):
+            say(f"SKIP  {name}/{scenario.name}: the game ({files}) or its disc image is not on this phone")
+            return {"verdict": "SKIP", "findings": [], "reason": "the game is not on this phone"}
     level, heat = target.battery()
     if level < arguments.battery_floor:
         raise SystemExit(f"{name}: battery at {level}%: charge it before a run")
     say(f"{name}/{scenario.name}: {scenario.what} ({scenario.seconds} s; battery {level}%, {heat:.0f} C)")
     try:
-        target.install(scenario.game, arguments.apks)
-        # Advanced Warfare's install disc's packages lie beside its executables.
-        target.provision(scenario.game, image, files, packages=test_files is not None)
-        switches = scenario.switches(f"{target.external(scenario.game)}/vqframes", arguments.dump_every)
+        if scenario.prepared:
+            target.set_prefs(scenario.game, phone.RUN_PREFS)
+        else:
+            target.install(scenario.game, arguments.apks)
+            # Advanced Warfare's install disc's packages lie beside its executables.
+            target.provision(scenario.game, image, files, packages=test_files is not None)
+        # A profile that has not been used asks for its first-run menus.
+        fresh = scenario.prepared and not target.has_profile(scenario.game)
+        switches = scenario.switches(f"{target.external(scenario.game)}/vqframes", arguments.dump_every, fresh)
         frame_log = f"{target.external(scenario.game)}/frames.csv"
         if arguments.frame_log is not None:
             switches["MW2_FRAME_LOG"] = frame_log
             if arguments.frame_log:
                 switches["MW2_FRAME_LOG_SHADERS"] = arguments.frame_log
         switches.update(switch.split("=", 1) for switch in arguments.switch)
+        if scenario.level is not None:
+            switches["MW2_INPUT_LIVE"] = f"{target.external(scenario.game)}/{phone.LIVE}"
         clock = target.start(scenario.game, scenario.title, switches)
+        if scenario.level is not None:
+            # A level loads when it loads: its walk is written once the log says it is in play.
+            def walk_the_level():
+                if clock.wait_play(scenario.level + 1, scenario.seconds) is not None:
+                    target.live(scenario.game, scenario.live_script())
+
+            threading.Thread(target=walk_the_level, daemon=True).start()
         try:
             # The menus before play are not recorded: three minutes of a segment are better spent on the level.
             record_from = max(0.0, scenario.play_from - arguments.lead)
@@ -220,7 +250,7 @@ def record_on_device(scenario, name, serial, arguments):
         if arguments.frame_log is not None:
             target.adb("pull", frame_log, str(out / "frames.csv"), check=True)
     finally:
-        if not arguments.keep:
+        if not arguments.keep and not scenario.prepared:
             target.remove(scenario.game)
     nought = clock.nought()
     if nought is None:
@@ -229,8 +259,10 @@ def record_on_device(scenario, name, serial, arguments):
     def check():
         log = gamelog.read(log_file)
         report = examine([(path, began - nought) for path, began in segments], out, log=log,
-                         dumps=dumps, mask="hud", combat_from=scenario.combat_from, play_from=scenario.play_from,
-                         expect_driver=arguments.driver, over_at=scenario.over_at(log))
+                         dumps=dumps, mask="hud", combat_from=scenario.combat_at(log),
+                         play_from=scenario.judged_from(log), expect_driver=arguments.driver,
+                         over_at=scenario.over_at(log), rain=scenario.rain,
+                         levels=0 if scenario.level is None else scenario.level + 1)
         write_report(report, out, f"{name}/{scenario.name}")
         return report
 

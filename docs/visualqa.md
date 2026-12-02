@@ -80,6 +80,18 @@ folder; `visualqa-out/` is ignored).
 A first visit is what is tested: the app is fresh, so its caches are the
 ones a new player has.
 
+An app that is set up by hand is not installed fresh: Black Ops III builds its
+game code on the phone from the disc and its map packs, which takes minutes. Its
+scenarios are `prepared` and name the app by `--suffix` (never the owner's own
+app): the run sets only the preferences that put the
+first-run help, the touch controls and the statistics line out of the picture
+(`device.RUN_PREFS`; the help dims and covers the picture, and every Black Ops III
+gate run until 1 December 2026 was judged through it), keeps everything else the
+app has learnt, and leaves it installed. A scenario that needs a map pack
+(`needs_pack`: The Giant) is skipped, not failed, on a phone without a package of
+that name (read from the package header). A profile that has not been used (no
+`mp/saves`) gets the scenario's `first_run` menus as well.
+
 ### Building the test apps
 
 From a worktree with both things `android/fetch_deps.sh` fetches (the Turnip
@@ -129,20 +141,33 @@ with what they were measured against.
 | `pacing` | after the first 30 seconds of play, more than 5% of the seconds have under half the frames the run is held to or a frame of 250 ms | |
 | `pop-in` | after the first 30 seconds of play, the renderer still stops to read new textures in more than half the seconds | a fresh install reads them in about a tenth |
 | `driver` | the run was not on the driver asked for (the Turnip the build carries, unless `--driver system`) | |
+| `no-level` | a scenario that names its level (Black Ops III's) has fewer `in play at` lines in the log than the level needs: a menu kept the script in the lobby, whose frames count as play | a fresh profile's Choose Specialist held a run for 190 s and `bo3-bots` passed it with "nothing found" |
+
+Where a scenario says it rains (`bo3-soe`) a drop close to the camera is a bright
+bar for one frame, in neither neighbour: a patch brighter than the frames either side,
+at most 6% of the width and five times higher than wide, is a `note` from
+`local-flicker` and not a failure (`Thresholds.streak_wide`, `Context.rain`). The one
+measured was 19 by 175 pixels of 480 by 270 (1.6% of the frame) with the view standing,
+and thin ones of 7 by 27 to 39 in the same second, in the pictures round it too. A broad,
+squat or darker patch on that map is judged as before.
 
 `first-visit` (slow seconds in the first 30 of play) and `pop-in` below its
 limit are said and do not fail: a fresh install compiles and reads what it
 has never seen.
 
 **Black Ops III's zombies end by design.** A scripted player who only walks
-goes down, and alone that ends the game: the Game Over screen stands over a
-still picture, then come the After Action Report and the lobby, which draw no
-world. The log says when: the first `dw: kept stats_zm` line in play (after an
-`in play at`, outside a stall) is the title keeping the player's zombies stats
-as the game ends (`GameLog.game_over_at`; in four runs on the Thor it came 0.6
-to 3.4 s after the picture turned red, before the Game Over screen). From then a
-`frozen` picture and a `stall` are notes; everything before, and every other
-check after, is judged as before.
+goes down about 40 s after the spawn, and alone that ends the game: the picture
+turns red (the last-stand view), the Game Over screen stands over it, then come
+the After Action Report and the lobby, which draw no world. The log says when:
+the first `dw: kept stats_zm` line in play (after an `in play at`, outside a
+stall) is the title keeping the player's zombies stats as the game ends
+(`GameLog.game_over_at`; in six runs on the Thor and the Flip 2 it came 0.6 to
+3.4 s after the picture turned red). From then a `frozen` picture and a `stall`
+are notes, and from `Thresholds.down_lead` (3.5 s) before it `local-flicker` and
+`missing` only remark, as in a fight (`combat_from`): the picture is the
+last-stand view, a Game Over screen drawn over it, and menus, not a world a
+flash can be judged in. `flicker` still judges the whole frame there, and everything
+before that second is judged as before.
 
 What is left out, and why:
 
@@ -195,6 +220,9 @@ burst of fire every twelve seconds).
 | `aw-campaign` | Advanced Warfare, Induction | nothing |
 | `aw-match` | Advanced Warfare, Riot in a private match, empty | the whole run |
 | `aw-shadows` | Advanced Warfare, Solar in a private match, empty, with the sun's shadows on (`MW2_SHADOWS=1`; they are off by default where a phone runs above 60 frames a second or has an Adreno 6xx) and the player standing still twelve seconds in every twenty-four | the whole run |
+| `bo3-soe` | Black Ops III, Shadows of Evil, in the app that is set up (`--suffix`): the street from the spawn to the player going down; the walk is written live when the log says the level is in play, and zombies are on screen 20 s after it | the 20 s after the level is in play |
+| `bo3-giant` | Black Ops III, The Giant (a map pack's: skipped on a phone without the package named "The Giant"), the same way | the same |
+| `bo3-bots` | Black Ops III, Combine, Team Deathmatch with three bots a side: `blocked`, skipped with its reason (below) | nothing: a fight throughout |
 
 Every other check (`flicker`, `blocks`, black and white frames, `frozen`,
 stalls, pacing, the driver) judges every scenario from its start of play to
@@ -477,6 +505,31 @@ two runs of three on the Flip 2 (67.7 s and 69.5 s, each within two frames
 of a written frame). Nothing of the renderer's is missing in such a frame;
 a player's app writes no frames. `D:\recomp\FlickerFix` has the runs,
 `episodes.py`, `short.py` and `oneframe.py`.
+
+## Black Ops III: what each failure of the release gates was
+
+Every Black Ops III gate before 2 December 2026 failed some of its three scenarios
+(`bo3-soe`, `bo3-giant`, `bo3-bots`) and was passed on "the same classes as last
+time". They were not in the repository (the gate ran a copy of a script), were
+judged through the app's first-run help on the apps set up by hand for them, and
+timed their walk by fixed seconds against a map that loads in 53 to 105 s. Each
+failure, looked at in its frames and the frames beside them:
+
+| failure | class | evidence | action |
+|---|---|---|---|
+| Thor `soe`: `frozen` 2.5 s at 106.4 s (v0.1.4 gate) | checker | the picture is the level's opening black (the log's `in play at` 104.5 s) under the app's "Before you play" dialog, so not black to the check; every second of the run's recording has the dialog | the run sets `seenGameHelp`; the opening fade is a note on the clean run (the v0.1.3 gate's black and frozen at 103.5 s are notes with the present rules) |
+| Thor `soe`: `local-flicker` at 149.2 s | checker | After Action Report and the lobby behind the dialog, 5 s after the player went down (`kept stats_zm` at 144 s) | single-frame checks only remark from 3.5 s before the game ended (`down_lead`) |
+| Flip `soe`: `local-flicker` 3.8% at 113.6 s | checker, not proven | the recording is under the dialog and the touch controls; the frame difference is the whole view turning in the rain; the clean Thor run's flicker of the same kind is a rain drop | not rerun on the Flip; the rain rule and the clean picture apply to its next run |
+| Flip `giant`: `no-play` | checker | the Flip's app has two map packages, not the four of the Thor's: no "The Giant" among them, so the log never opens `zm_factory` (the Thor's does) and the lobby never leaves the menu | `needs_pack`: skipped on a phone without the pack |
+| Thor `giant` (v0.1.3): `local-flicker` 125.8 s and `stall` 151.1 s | stall: checker; flicker: open | the stall is the game ended (`kept stats_zm` at 127.3 s); the flicker is one frame of a pale polygon at the bottom of the last-stand view (the player was down, the picture red), 1.5 s before the game ended, not at a stutter, not seen again in the Thor's runs of 0.1.4 | a note now (`down_lead`); a real one-frame draw in the last-stand view cannot be told from here, and no later run has it |
+| K56 `bots`: stuck at Choose Specialist | checker | a fresh profile's tutorial waits for RB, then the left stick, then A twice; the scripted A presses did nothing for 190 s | `first_run` menus (a fresh profile on the Thor passed the tutorial and reached the lobby with them), and the `no-level` check |
+| Thor and Flip `bots`: "PASS" (v0.1.3 and v0.1.4 gates) | checker, and they never tested a match | every one of those runs, Thor and Flip, sat on Choose Specialist for the 90 s it was recorded (v0.1.3's with no dialog over it): the log's second `in play at` is that menu. A rerun with a used profile showed that the console `lobbyLaunchGame` does not start a match either: A from the lobby reaches Public Match, Playlists, Team Deathmatch and "Searching for game", then the class editor | `bo3-bots` is `blocked` (skipped, with that reason) until a menu path to a private match with bots is found; its live walk, `first_run`, class and `no-level` pieces are in place |
+| Thor `giant`: `flicker` 10.6 to 16.3 levels at 60.1 s | checker | the Giant's opening film (the level's `in play at` 60.4 s, "Press A to skip") cuts: one picture between two black ones | a note: a whole-frame flash between two black frames in a level's opening is said, not failed |
+| Thor `giant`: `local-flicker` 1.5% at 72.2 s, 62.5% at 73.8 s | open (not proven either way) | 72.2: a puff of white particles by a wall, in the next frame too; 73.8: the whole wall in view (the player stands against it) is lit and a different texture for one frame, at 13 s after the level began, before any shot; no PC run of the same moment | not hidden by a rule: the run fails on it; it is the one picture fault left on the Thor, to be looked at against a Windows run |
+| every scenario: judged from fixed seconds | checker | `soe` on a warm app came into play at 60.5 s, the player went down at 101.9 s and the judged part (from 100 s) was the Game Over screen: a pass of nothing | the walk is live and the judging starts at the level's `in play at` |
+| Thor `soe` (new run): one `local-flicker` 1.6% at 68.6 s | checker | a rain drop close to the lamp, 4% of the width and 65% of the height, brighter than both neighbours; thin ones in the pictures round it | the rain rule (`bo3-soe` only) |
+
+No failure was a bug in the game that the pictures show.
 
 ## Calibration
 
