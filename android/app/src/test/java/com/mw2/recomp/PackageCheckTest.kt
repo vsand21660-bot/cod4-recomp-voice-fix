@@ -4,7 +4,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume
 import org.junit.Test
+import java.io.File
 import java.security.MessageDigest
 
 /**
@@ -86,7 +88,62 @@ class PackageCheckTest {
         val data = pack(3, type = update, name = "Advanced Warfare Title Update")
         assertTrue(header(data).update)
         assertNull(header(data).problem)
-        assertEquals(PackageCheck.Problem.OTHER_KIND, header(data, takesUpdate = false).problem)
+        assertEquals(PackageCheck.Problem.UNNEEDED_UPDATE, header(data, takesUpdate = false).problem)
+    }
+
+    @Test
+    fun aTitleUpdateOfAnotherNumberIsToldWithItsNumber() {
+        val blackOps3 = 0x4156091D
+        // Title update 5 is the one Black Ops III's app needs; the package says which it is in its header (version at 0x358).
+        val right = pack(3, title = blackOps3, type = update, version = 5, name = "COD: Black Ops III Title Update")
+        assertNull(header(right, title = blackOps3).problem)
+        assertTrue(header(right, title = blackOps3).update)
+        assertEquals(5, header(right, title = blackOps3).version)
+        for (number in listOf(1, 4, 6, 8)) {
+            val wrong = pack(3, title = blackOps3, type = update, version = number, name = "COD: Black Ops III Title Update")
+            val found = header(wrong, title = blackOps3)
+            assertEquals(PackageCheck.Problem.WRONG_UPDATE, found.problem)
+            assertEquals(number, found.version)
+            assertEquals("COD: Black Ops III Title Update", found.name)
+        }
+        // Advanced Warfare's two pressings have packages whose numbers were not both read: never refused by it.
+        for (number in listOf(0, 16, 17, 21)) {
+            assertNull(header(pack(3, type = update, version = number), title = game).problem)
+        }
+    }
+
+    /**
+     * The owner's own title update 5 package, read in place and never copied into the repository: set
+     * MW2_TEST_BO3_TU5 to its path to run this (skipped otherwise). Its header says title update 5; the same
+     * header with another version, made whole again with its own hash, is refused as that number.
+     */
+    @Test
+    fun aRealBlackOpsThreeTitleUpdateSaysFiveAndAnotherNumberIsRefused() {
+        val path = System.getenv("MW2_TEST_BO3_TU5")
+        Assume.assumeTrue("MW2_TEST_BO3_TU5 is not set", !path.isNullOrEmpty() && File(path).isFile)
+        val blackOps3 = 0x4156091D
+        val head = File(path!!).inputStream().use { it.readNBytes(PackageCheck.HEADER) }
+        val real = PackageCheck.header(head, File(path).length(), blackOps3, true)
+        assertNull(real.problem)
+        assertTrue(real.update)
+        assertEquals(5, real.version)
+        for (number in listOf(4, 8)) {
+            val other = head.copyOf()
+            put(other, 0x358, number)
+            seal(other)
+            val found = PackageCheck.header(other, File(path).length(), blackOps3, true)
+            assertEquals(PackageCheck.Problem.WRONG_UPDATE, found.problem)
+            assertEquals(number, found.version)
+        }
+    }
+
+    @Test
+    fun aTitleUpdateForAGameThatNeedsNoneIsToldSo() {
+        val found = header(pack(3, title = 0x415608CB.toInt(), type = update, version = 7), title = 0x415608CB.toInt(), takesUpdate = false)
+        assertEquals(PackageCheck.Problem.UNNEEDED_UPDATE, found.problem)
+        assertEquals(7, found.version)
+        // A saved game or a theme is still another kind of content.
+        assertEquals(PackageCheck.Problem.OTHER_KIND, header(pack(3, type = 1), takesUpdate = false).problem)
     }
 
     @Test

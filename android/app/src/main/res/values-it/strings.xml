@@ -113,6 +113,8 @@
     <string name="dlc_check_incomplete">%1$s è incompleto: copialo di nuovo dalla console.</string>
     <string name="dlc_check_other_game">%1$s è per un altro gioco (%2$s), non per questo.</string>
     <string name="dlc_check_other_kind">%1$s non è un map pack né un aggiornamento di questo gioco.</string>
+    <string name="dlc_check_wrong_update">%1$s è l\'aggiornamento del titolo %2$d, ma questa app richiede l\'aggiornamento del titolo %3$d (il file chiamato %4$s).</string>
+    <string name="dlc_check_unneeded_update">%1$s è un aggiornamento del titolo. Questo gioco non ne richiede nessuno: usa il disco così com\'è, quindi lascia fuori l\'aggiornamento.</string>
     <string name="dlc_check_not_a_package">%1$s non è un pacchetto proveniente dal disco rigido di una console.</string>
     <string name="dlc_check_twice">%1$s è presente due volte; viene usata la copia più recente.</string>
     <string name="aw_install_disc_needed">Il disco di gioco è pronto. Ora scegli l\'immagine del secondo disco, quello di installazione: anche i suoi file servono al gioco.</string>
@@ -561,6 +563,7 @@
     <string name="build_name_multiplayer">multigiocatore</string>
     <string name="build_name_update">multigiocatore con il tuo title update</string>
     <string name="build_update_missing">L\'aggiornamento del titolo non è più nella cartella DLC: aggiungilo di nuovo in Aggiungi DLC.</string>
+    <string name="build_update_hint">Questa app richiede l\'aggiornamento del titolo %1$d (il file chiamato %2$s). Se è quello che hai aggiunto, copialo di nuovo dalla console: un file danneggiato o interrotto fallisce allo stesso modo.</string>
     <string name="build_step_prepare">Estrazione della toolchain: %1$d di %2$d file</string>
     <string name="build_step_toolchain">Download del pacchetto toolchain: %1$d di %2$d MB</string>
     <string name="build_step_recompile">Ricompilazione: %1$s</string>
@@ -643,6 +646,8 @@
     <string name="setup_disc_incomplete">Questo è %1$s, ma manca una parte del disco (il multigiocatore). Scegli il file .iso completo del tuo disco.</string>
     <string name="setup_disc_version">Questo è %1$s, ma il suo eseguibile è la versione %2$s e questa app supporta la versione %3$s (un\'altra regione, edizione o stampa del disco). Scegli un\'immagine del disco supportato.</string>
     <string name="setup_disc_version_found">Questo è %1$s, ma il suo eseguibile è la versione %2$s, che questa app non supporta (un\'altra regione, edizione o stampa del disco).</string>
+    <string name="setup_disc_version_newer">Questo è %1$s, ma il suo eseguibile è la versione %2$s, una build più recente della versione %3$s supportata da questa app. È una stampa successiva o una ristampa del disco, oppure un\'immagine con un aggiornamento del titolo già integrato. L\'app accetta solo l\'edizione %4$s per cui è stata fatta, così com\'è stata stampata. Scegli un\'immagine di quel disco.</string>
+    <string name="setup_disc_version_older">Questo è %1$s, ma il suo eseguibile è la versione %2$s, una build più vecchia della versione %3$s supportata da questa app (una stampa iniziale). L\'app accetta solo l\'edizione %4$s per cui è stata fatta. Scegli un\'immagine di quel disco.</string>
     <string name="setup_disc_altered">Questo è %1$s, ma %2$s non è quello del disco: il file è stato modificato o danneggiato quando è stata creata l\'immagine. Crea di nuovo il file .iso dal tuo disco.</string>
     <string name="setup_disc_permission">Android non consente più a questa app di leggere %1$s: il permesso di leggerlo è stato revocato. Scegli di nuovo il file .iso.</string>
     <string name="setup_disc_unreadable">Impossibile leggere %1$s fino alla fine (%2$s). Il file potrebbe essere danneggiato, oppure la scheda o l\'unità su cui si trova ha avuto un guasto. Sceglilo di nuovo, o copialo prima nella memoria del telefono.</string>

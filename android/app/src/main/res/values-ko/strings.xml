@@ -113,6 +113,8 @@
     <string name="dlc_check_incomplete">%1$s 파일이 불완전해요. 콘솔에서 다시 복사하세요.</string>
     <string name="dlc_check_other_game">%1$s 파일은 이 게임이 아닌 다른 게임(%2$s)용이에요.</string>
     <string name="dlc_check_other_kind">%1$s은(는) 이 게임의 맵 팩이나 타이틀 업데이트가 아니에요.</string>
+    <string name="dlc_check_wrong_update">%1$s은(는) 타이틀 업데이트 %2$d인데, 이 앱에는 타이틀 업데이트 %3$d(파일 이름 %4$s)가 필요해요.</string>
+    <string name="dlc_check_unneeded_update">%1$s은(는) 타이틀 업데이트예요. 이 게임에는 필요하지 않아요. 디스크 그대로 실행하니 업데이트는 넣지 마세요.</string>
     <string name="dlc_check_not_a_package">%1$s은(는) 콘솔 하드 디스크의 패키지가 아니에요.</string>
     <string name="dlc_check_twice">%1$s 파일이 두 개 있어요. 더 최신 파일을 사용해요.</string>
     <string name="aw_install_disc_needed">게임 디스크 설정이 끝났어요. 이제 두 번째 디스크인 설치 디스크의 이미지를 선택하세요. 게임에 그 파일도 필요해요.</string>
@@ -559,6 +561,7 @@
     <string name="build_name_multiplayer">멀티플레이</string>
     <string name="build_name_update">타이틀 업데이트가 적용된 멀티플레이</string>
     <string name="build_update_missing">타이틀 업데이트가 더 이상 DLC 폴더에 없어요. DLC 추가에서 다시 추가해 주세요.</string>
+    <string name="build_update_hint">이 앱에는 타이틀 업데이트 %1$d(파일 이름 %2$s)가 필요해요. 그걸 추가했다면 콘솔에서 다시 복사해 주세요. 손상되었거나 중간에 끊긴 파일도 똑같이 실패해요.</string>
     <string name="build_step_prepare">툴체인 압축 해제 중: 파일 %2$d개 중 %1$d개</string>
     <string name="build_step_toolchain">툴체인 패키지 다운로드 중: %1$d / %2$d MB</string>
     <string name="build_step_recompile">%1$s 리컴파일 중</string>
@@ -641,6 +644,8 @@
     <string name="setup_disc_incomplete">%1$s 파일이 맞지만, 디스크 일부(멀티플레이)가 빠져 있어요. 디스크 전체가 담긴 .iso 파일을 선택하세요.</string>
     <string name="setup_disc_version">%1$s 파일이 맞지만, 실행 파일 버전이 %2$s이고 이 앱이 지원하는 버전은 %3$s이에요(다른 지역판, 에디션 또는 프레싱). 지원하는 디스크의 이미지를 선택하세요.</string>
     <string name="setup_disc_version_found">%1$s 파일이 맞지만, 실행 파일 버전이 %2$s인데 이 앱은 이 버전을 지원하지 않아요(다른 지역판, 에디션 또는 프레싱).</string>
+    <string name="setup_disc_version_newer">%1$s 파일이 맞지만, 실행 파일 버전이 %2$s로, 이 앱이 지원하는 버전 %3$s보다 나중 빌드예요. 나중에 찍은 디스크나 재발매본이거나, 타이틀 업데이트가 이미 합쳐진 이미지일 수 있어요. 이 앱은 기반이 된 %4$s 릴리스를 찍힌 그대로만 지원해요. 그 디스크의 이미지를 선택하세요.</string>
+    <string name="setup_disc_version_older">%1$s 파일이 맞지만, 실행 파일 버전이 %2$s로, 이 앱이 지원하는 버전 %3$s보다 이전 빌드예요(초기 프레스). 이 앱은 기반이 된 %4$s 릴리스만 지원해요. 그 디스크의 이미지를 선택하세요.</string>
     <string name="setup_disc_altered">%1$s 파일이 맞지만, 안에 있는 %2$s이(가) 디스크의 것과 달라요. 이미지를 만들 때 바뀌었거나 손상된 것 같아요. 디스크에서 .iso 파일을 다시 만드세요.</string>
     <string name="setup_disc_permission">Android가 더 이상 이 앱이 %1$s을(를) 읽도록 허용하지 않아요. 읽기 권한이 회수되었어요. .iso 파일을 다시 선택하세요.</string>
     <string name="setup_disc_unreadable">%1$s을(를) 끝까지 읽지 못했어요(%2$s). 파일이 손상되었거나, 파일이 있는 카드나 드라이브에 문제가 생겼을 수 있어요. 다시 선택하거나, 먼저 휴대폰 자체 저장공간에 복사하세요.</string>

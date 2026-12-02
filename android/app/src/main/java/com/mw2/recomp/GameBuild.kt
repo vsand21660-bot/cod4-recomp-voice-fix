@@ -162,7 +162,8 @@ object GameBuild {
         object Done : Outcome()
         object Paused : Outcome()
         class Waiting(val why: Wait) : Outcome()
-        class Failed(val message: String) : Outcome()
+        /** [plain]: [message] is a sentence for the player (a title update that is not the one needed), to be shown as it is. */
+        class Failed(val message: String, val plain: Boolean = false) : Outcome()
     }
 
     @Volatile
@@ -177,7 +178,7 @@ object GameBuild {
 
     private class Stopped : Exception()
     private class Waits(val why: Wait) : Exception()
-    private class Failure(message: String) : Exception(message)
+    private class Failure(message: String, val plain: Boolean = false) : Exception(message)
 
     private var cachedKit: Kit? = null
     private var kitRead = false
@@ -433,10 +434,18 @@ object GameBuild {
      * is a note of the package it came from. A folder off a console may
      * hold several updates, one a pressing of the disc, and the one that
      * fits this disc is found by trying each, as the game does at its start.
+     * [Dlc.updates] holds only packages of the update's number the app needs
+     * (one of another number is refused when it is added, UpdateNeeds), and
+     * when none of those makes the disc's executable the failure says which
+     * update the app needs and what it is called.
      */
     private fun makeFromUpdate(context: Context, kit: Kit, title: KitTitle) {
         val updates = Dlc.updates(context)
-        if (updates.isEmpty()) throw Failure(context.getString(R.string.build_update_missing))
+        if (updates.isEmpty()) {
+            // A package of another number than the app needs is not the update (Dlc.wrongUpdates): that is the thing to say, not that none is there.
+            val wrong = Dlc.wrongUpdates(context)
+            throw Failure(if (wrong.isEmpty()) context.getString(R.string.build_update_missing) else wrong.joinToString("\n"), plain = wrong.isNotEmpty())
+        }
         val target = executable(context, title)
         val note = File(target.path + ".from")
         fun stamp(update: File) = "${update.name}|${update.length()}|${update.lastModified()}"
@@ -456,7 +465,7 @@ object GameBuild {
         for (update in updates) {
             refusal = NativeBridge.nativeMakeUpdatedExecutable(update.path, disc.path, target.path) ?: return note.writeText(stamp(update))
         }
-        throw Failure(refusal)
+        throw Failure(UpdateNeeds.explain(context, Title.titleId, refusal), plain = true)
     }
 
     // ---- the build -------------------------------------------------------------
@@ -888,7 +897,7 @@ object GameBuild {
         } catch (waits: Waits) {
             Outcome.Waiting(waits.why)
         } catch (failure: Failure) {
-            Outcome.Failed(failure.message.orEmpty())
+            Outcome.Failed(failure.message.orEmpty(), failure.plain)
         } catch (error: Exception) {
             Outcome.Failed(error.message ?: error.toString())
         }

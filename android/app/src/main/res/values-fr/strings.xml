@@ -113,6 +113,8 @@
     <string name="dlc_check_incomplete">%1$s est incomplet : copiez-le à nouveau depuis votre console.</string>
     <string name="dlc_check_other_game">%1$s est destiné à un autre jeu (%2$s), pas à celui-ci.</string>
     <string name="dlc_check_other_kind">%1$s n\'est ni un pack de cartes ni une mise à jour de ce jeu.</string>
+    <string name="dlc_check_wrong_update">%1$s est la mise à jour du titre %2$d, mais cette application a besoin de la mise à jour du titre %3$d (le fichier nommé %4$s).</string>
+    <string name="dlc_check_unneeded_update">%1$s est une mise à jour du titre. Ce jeu n\'en a besoin d\'aucune : il utilise le disque tel quel, laissez donc la mise à jour de côté.</string>
     <string name="dlc_check_not_a_package">%1$s n\'est pas un paquet provenant du disque dur d\'une console.</string>
     <string name="dlc_check_twice">%1$s est présent deux fois ; la copie la plus récente est utilisée.</string>
     <string name="aw_install_disc_needed">Le disque du jeu est prêt. Choisissez maintenant l\'image du second disque, le disque d\'installation : le jeu a aussi besoin de ses fichiers.</string>
@@ -561,6 +563,7 @@
     <string name="build_name_multiplayer">multijoueur</string>
     <string name="build_name_update">multijoueur avec votre mise à jour</string>
     <string name="build_update_missing">La mise à jour du titre n\'est plus dans le dossier des DLC : ajoutez-la à nouveau dans Ajouter des DLC.</string>
+    <string name="build_update_hint">Cette application a besoin de la mise à jour du titre %1$d (le fichier nommé %2$s). Si c\'est celle que vous avez ajoutée, copiez-la de nouveau depuis la console : un fichier abîmé ou coupé échoue de la même façon.</string>
     <string name="build_step_prepare">Extraction de la chaîne de compilation : %1$d fichiers sur %2$d</string>
     <string name="build_step_toolchain">Téléchargement du paquet d\'outils de compilation : %1$d sur %2$d MB</string>
     <string name="build_step_recompile">Recompilation : %1$s</string>
@@ -643,6 +646,8 @@
     <string name="setup_disc_incomplete">Ceci est %1$s, mais une partie du disque manque (le multijoueur). Choisissez le fichier .iso complet de votre disque.</string>
     <string name="setup_disc_version">Ceci est %1$s, mais son exécutable est en version %2$s et cette appli prend en charge la version %3$s (autre région, édition ou pressage du disque). Choisissez une image du disque pris en charge.</string>
     <string name="setup_disc_version_found">Ceci est %1$s, mais son exécutable est en version %2$s, que cette appli ne prend pas en charge (autre région, édition ou pressage du disque).</string>
+    <string name="setup_disc_version_newer">Ceci est %1$s, mais son exécutable est en version %2$s, une version plus récente que la version %3$s prise en charge par cette application. C\'est un pressage plus tardif ou une réédition du disque, ou une image qui contient déjà une mise à jour du titre. L\'application ne prend en charge que l\'édition %4$s pour laquelle elle a été faite, telle que pressée. Choisissez une image de ce disque.</string>
+    <string name="setup_disc_version_older">Ceci est %1$s, mais son exécutable est en version %2$s, une version plus ancienne que la version %3$s prise en charge par cette application (un pressage précoce). L\'application ne prend en charge que l\'édition %4$s pour laquelle elle a été faite. Choisissez une image de ce disque.</string>
     <string name="setup_disc_altered">Ceci est %1$s, mais %2$s n\'est pas celui du disque : le fichier a été modifié ou endommagé lors de la création de l\'image. Refaites le fichier .iso à partir de votre disque.</string>
     <string name="setup_disc_permission">Android n\'autorise plus cette appli à lire %1$s : l\'autorisation de le lire a été retirée. Choisissez à nouveau le fichier .iso.</string>
     <string name="setup_disc_unreadable">%1$s n\'a pas pu être lu jusqu\'au bout (%2$s). Le fichier est peut-être endommagé, ou la carte ou le disque où il se trouve est défaillant. Choisissez-le à nouveau, ou copiez-le d\'abord dans le stockage propre du téléphone.</string>

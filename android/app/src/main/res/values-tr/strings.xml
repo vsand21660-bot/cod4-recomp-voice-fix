@@ -113,6 +113,8 @@
     <string name="dlc_check_incomplete">%1$s eksik: konsolundan yeniden kopyala.</string>
     <string name="dlc_check_other_game">%1$s bu oyuna değil, başka bir oyuna (%2$s) ait.</string>
     <string name="dlc_check_other_kind">%1$s bu oyunun bir harita paketi ya da oyun güncellemesi değil.</string>
+    <string name="dlc_check_wrong_update">%1$s, %2$d numaralı oyun güncellemesi, ama bu uygulama %3$d numaralı oyun güncellemesine ihtiyaç duyuyor (adı %4$s olan dosya).</string>
+    <string name="dlc_check_unneeded_update">%1$s bir oyun güncellemesi. Bu oyunun hiçbirine ihtiyacı yok: diski olduğu gibi kullanır, güncellemeyi dışarıda bırak.</string>
     <string name="dlc_check_not_a_package">%1$s bir konsol sabit diskinden alınmış bir paket değil.</string>
     <string name="dlc_check_twice">%1$s iki kez var; yeni olan kullanılıyor.</string>
     <string name="aw_install_disc_needed">Oyun diski hazır. Şimdi ikinci diskin, yani kurulum diskinin görüntüsünü seç: oyunun onun dosyalarına da ihtiyacı var.</string>
@@ -560,6 +562,7 @@
     <string name="build_name_multiplayer">çok oyunculu</string>
     <string name="build_name_update">başlık güncellemenle çok oyunculu</string>
     <string name="build_update_missing">Oyun güncellemesi artık DLC klasöründe değil: DLC ekle bölümünden yeniden ekle.</string>
+    <string name="build_update_hint">Bu uygulama %1$d numaralı oyun güncellemesine ihtiyaç duyuyor (adı %2$s olan dosya). Eklediğin buysa onu konsoldan yeniden kopyala: bozuk ya da yarım kalmış dosya da aynı şekilde başarısız olur.</string>
     <string name="build_step_prepare">Araç zinciri açılıyor: %1$d / %2$d dosya</string>
     <string name="build_step_toolchain">Araç zinciri paketi indiriliyor: %1$d / %2$d MB</string>
     <string name="build_step_recompile">%1$s yeniden derleniyor</string>
@@ -642,6 +645,8 @@
     <string name="setup_disc_incomplete">Bu %1$s, ama diskin bir kısmı eksik (çok oyunculu). Diskinin eksiksiz .iso dosyasını seç.</string>
     <string name="setup_disc_version">Bu %1$s, ama yürütülebilir dosyası %2$s sürümü ve bu uygulama %3$s sürümünü destekliyor (başka bir bölge, başka bir baskı ya da başka bir üretim). Desteklenen diskin görüntüsünü seç.</string>
     <string name="setup_disc_version_found">Bu %1$s, ama yürütülebilir dosyası %2$s sürümü ve bu uygulama bu sürümü desteklemiyor (başka bir bölge, başka bir baskı ya da başka bir üretim).</string>
+    <string name="setup_disc_version_newer">Bu %1$s, ama yürütülebilir dosyası %2$s sürümü; bu uygulamanın desteklediği %3$s sürümünden daha yeni bir derleme. Diskin daha sonraki bir basımı ya da yeniden yayımı veya içine oyun güncellemesi eklenmiş bir kalıp olabilir. Uygulama yalnızca yapıldığı %4$s yayınını, basıldığı haliyle destekler. O diskin kalıbını seç.</string>
+    <string name="setup_disc_version_older">Bu %1$s, ama yürütülebilir dosyası %2$s sürümü; bu uygulamanın desteklediği %3$s sürümünden daha eski bir derleme (erken bir basım). Uygulama yalnızca yapıldığı %4$s yayınını destekler. O diskin kalıbını seç.</string>
     <string name="setup_disc_altered">Bu %1$s, ama içindeki %2$s diskte olan dosya değil: görüntü oluşturulurken değiştirilmiş ya da bozulmuş. .iso dosyasını diskinden yeniden oluştur.</string>
     <string name="setup_disc_permission">Android artık bu uygulamanın %1$s dosyasını okumasına izin vermiyor: okuma izni geri alındı. .iso dosyasını yeniden seç.</string>
     <string name="setup_disc_unreadable">%1$s sonuna kadar okunamadı (%2$s). Dosya bozuk olabilir ya da bulunduğu kart veya sürücü arızalanmış olabilir. Yeniden seç ya da önce telefonun kendi depolamasına kopyala.</string>

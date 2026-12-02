@@ -129,6 +129,8 @@
     <string name="dlc_check_incomplete">%1$s is incomplete: copy it again from your console.</string>
     <string name="dlc_check_other_game">%1$s is for another game (%2$s), not this one.</string>
     <string name="dlc_check_other_kind">%1$s is not a map pack or title update of this game.</string>
+    <string name="dlc_check_wrong_update">%1$s is title update %2$d, but this app needs title update %3$d (the file named %4$s).</string>
+    <string name="dlc_check_unneeded_update">%1$s is a title update. This game needs none: it plays the disc as it is, so leave the update out.</string>
     <string name="dlc_check_not_a_package">%1$s is not a package from a console\'s hard disk.</string>
     <string name="dlc_check_twice">%1$s is here twice; the newer copy is used.</string>
     <string name="aw_install_disc_needed">The game disc is set up. Now choose the image of the second disc, the install disc: the game needs its files too.</string>
@@ -617,6 +619,7 @@
     <string name="build_name_multiplayer">multiplayer</string>
     <string name="build_name_update">multiplayer with your title update</string>
     <string name="build_update_missing">The title update is no longer in the DLC folder: add it again in Add DLC.</string>
+    <string name="build_update_hint">This app needs title update %1$d (the file named %2$s). If that is the one you added, copy it from the console again: a file that was damaged or cut short fails the same way.</string>
     <string name="build_step_prepare">Unpacking the toolchain: %1$d of %2$d files</string>
     <string name="build_step_toolchain">Downloading the toolchain package: %1$d of %2$d MB</string>
     <string name="build_step_recompile">Recompiling the %1$s</string>
@@ -711,6 +714,8 @@
     <string name="setup_disc_incomplete">This is %1$s, but part of the disc is missing from it (the multiplayer). Pick the complete .iso file of your disc.</string>
     <string name="setup_disc_version">This is %1$s, but its executable is version %2$s and this app supports version %3$s (another region, edition or pressing of the disc). Pick an image of the supported disc.</string>
     <string name="setup_disc_version_found">This is %1$s, but its executable is version %2$s, which this app does not support (another region, edition or pressing of the disc).</string>
+    <string name="setup_disc_version_newer">This is %1$s, but its executable is version %2$s, a later build than version %3$s, which this app supports. That is a later pressing or reissue of the disc, or an image that already has a title update merged in. The app takes only the %4$s release it was made from, as pressed. Pick an image of that disc.</string>
+    <string name="setup_disc_version_older">This is %1$s, but its executable is version %2$s, an earlier build than version %3$s, which this app supports (an early pressing). The app takes only the %4$s release it was made from. Pick an image of that disc.</string>
     <string name="setup_disc_altered">This is %1$s, but %2$s on it is not the one the disc has: the file was changed or damaged when the image was made. Make the .iso file again from your disc.</string>
     <string name="setup_disc_permission">Android no longer lets this app read %1$s: the permission to read it was taken back. Pick the .iso file again.</string>
     <string name="setup_disc_unreadable">%1$s could not be read to the end (%2$s). The file may be damaged, or the card or drive it is on failed. Pick it again, or copy it to the phone\'s own storage first.</string>

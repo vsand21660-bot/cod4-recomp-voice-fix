@@ -436,6 +436,8 @@ file and not by the game:
 | a copy that stopped part-way | the block count in the header (`0x395`) against the file's length | Add DLC, setup, the game's start | "… is incomplete: copy it again from your console." |
 | the same pack twice | two packages with one marker | Add DLC's list, the game's start | "… is here twice; the newer copy is used." |
 | no title update | no package of type `000B0000` | Add DLC, setup | the map packs are listed and the multiplayer stays the disc's; Add DLC and setup say which folder to copy |
+| a title update of another number than the app needs (Black Ops III: title update 5; the package's version at `0x358`) | the header's version against `UpdateNeeds` | Add DLC, setup, the build | "… is title update 8, but this app needs title update 5 (the file named tu00000005_00000000)." The package is not kept as the update, and the disc is not blamed. Advanced Warfare's two pressings' packages are not told apart by that number: it names title update 17 and its files after a failure |
+| a title update for a game that needs none (Modern Warfare 2 and 3, Call of Duty 4, World at War, Black Ops, Ghosts) | the content type `000B0000` | Add DLC | "… is a title update. This game needs none …" |
 | a title update that does not fit the disc | the executable it makes, by its SHA-256 | the game's start, the build on the phone | the next update is tried; with none that fits, "No title update in the dlc folder fits this disc …" |
 | a Compatibility Pack missing | the markers present | Add DLC, the launcher | "Still missing: Compatibility Pack 3" (as before) |
 

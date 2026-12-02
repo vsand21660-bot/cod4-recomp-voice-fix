@@ -31,7 +31,7 @@ class GamepadInput {
     private val slots = PadSlots()
     private val buttons = IntArray(4)
     private val axes = Array(4) { FloatArray(4) }       // lx, ly, rx, ry
-    private val triggers = Array(4) { IntArray(2) }
+    private val triggers = Array(4) { PadTriggers() }
 
     private var inputManager: InputManager? = null
 
@@ -91,8 +91,7 @@ class GamepadInput {
         for (slot in 0 until 4) {
             buttons[slot] = 0
             axes[slot].fill(0f)
-            triggers[slot][0] = 0
-            triggers[slot][1] = 0
+            triggers[slot].release()
             push(slot)
         }
     }
@@ -120,8 +119,7 @@ class GamepadInput {
         val slot = gone.slot
         buttons[slot] = 0
         axes[slot].fill(0f)
-        triggers[slot][0] = 0
-        triggers[slot][1] = 0
+        triggers[slot].release()
         push(slot)
         NativeBridge.nativePadConnected(slot, false)
     }
@@ -164,6 +162,17 @@ class GamepadInput {
         val fromPad = source and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD ||
             source and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK
         if (!fromPad) return false
+        // L2 and R2 as keys: a pad with switches for triggers sends no axis (PadTriggers).
+        PadTriggers.sideOf(event.keyCode)?.let { side ->
+            val slot = slotFor(event.deviceId) ?: return false
+            when (event.action) {
+                KeyEvent.ACTION_DOWN -> triggers[slot].key(side, true)
+                KeyEvent.ACTION_UP -> triggers[slot].key(side, false)
+                else -> return false
+            }
+            push(slot)
+            return true
+        }
         val bit = bitFor(event.keyCode)
         if (bit == 0) return false
         val slot = slotFor(event.deviceId) ?: return false
@@ -207,8 +216,8 @@ class GamepadInput {
         axes[slot][2] = LookInvert.stickX(rx, invertRightX)
         axes[slot][3] = -ry
 
-        triggers[slot][0] = (lt.coerceIn(0f, 1f) * 255f).toInt()
-        triggers[slot][1] = (rt.coerceIn(0f, 1f) * 255f).toInt()
+        triggers[slot].axis(PadTriggers.LEFT, lt)
+        triggers[slot].axis(PadTriggers.RIGHT, rt)
 
         var bits = buttons[slot] and
             (NativeBridge.UP or NativeBridge.DOWN or NativeBridge.LEFT or NativeBridge.RIGHT).inv()
@@ -242,7 +251,7 @@ class GamepadInput {
 
     private fun push(slot: Int) {
         NativeBridge.nativePadState(
-            slot, buttons[slot], triggers[slot][0], triggers[slot][1],
+            slot, buttons[slot], triggers[slot].value(PadTriggers.LEFT), triggers[slot].value(PadTriggers.RIGHT),
             axes[slot][0], axes[slot][1], axes[slot][2], axes[slot][3],
         )
     }

@@ -327,7 +327,7 @@ class DiscRefusalTest {
 
     // ---- what is said ---------------------------------------------------------
 
-    private fun said(refusal: DiscRefusal) = refusal.message("Modern Warfare 2", "mw2.iso") { "$it B" }
+    private fun said(refusal: DiscRefusal) = refusal.message("Modern Warfare 2", "mw2.iso", "USA/Europe") { "$it B" }
 
     @Test
     fun eachKindHasItsOwnSentence() {
@@ -375,6 +375,24 @@ class DiscRefusalTest {
         val unknown = said(DiscRefusal.UnsupportedVersion("default.xex", 21, emptyList()))
         assertEquals(R.string.setup_disc_version_found, unknown.id)
         assertEquals(listOf<Any>("Modern Warfare 2", 21L), unknown.args)
+    }
+
+    @Test
+    fun aDiscOfALaterBuildSaysItIsLaterAndWhichReleaseIsWanted() {
+        // C0109: Modern Warfare 2 as a disc of executable version 14, where the app takes 10.
+        val later = said(DiscRefusal.UnsupportedVersion("default.xex", 14, listOf(10)))
+        assertEquals(R.string.setup_disc_version_newer, later.id)
+        assertEquals(listOf<Any>("Modern Warfare 2", 14L, "10", "USA/Europe"), later.args)
+        // Above every version the app takes, with several.
+        assertEquals(R.string.setup_disc_version_newer, said(DiscRefusal.UnsupportedVersion("default.xex", 23, listOf(2, 22))).id)
+    }
+
+    @Test
+    fun aDiscOfAnEarlierBuildSaysItIsEarlier() {
+        val earlier = said(DiscRefusal.UnsupportedVersion("default.xex", 7, listOf(10)))
+        assertEquals(R.string.setup_disc_version_older, earlier.id)
+        assertEquals(listOf<Any>("Modern Warfare 2", 7L, "10", "USA/Europe"), earlier.args)
+        assertEquals(R.string.setup_disc_version_older, said(DiscRefusal.UnsupportedVersion("default.xex", 1, listOf(2, 22))).id)
     }
 
     @Test

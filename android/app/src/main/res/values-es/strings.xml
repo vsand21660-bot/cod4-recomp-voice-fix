@@ -113,6 +113,8 @@
     <string name="dlc_check_incomplete">%1$s está incompleto: vuelve a copiarlo desde tu consola.</string>
     <string name="dlc_check_other_game">%1$s es de otro juego (%2$s), no de este.</string>
     <string name="dlc_check_other_kind">%1$s no es un paquete de mapas ni una actualización de este juego.</string>
+    <string name="dlc_check_wrong_update">%1$s es la actualización del título %2$d, pero esta app necesita la actualización del título %3$d (el archivo llamado %4$s).</string>
+    <string name="dlc_check_unneeded_update">%1$s es una actualización del título. Este juego no necesita ninguna: usa el disco tal cual, así que deja la actualización fuera.</string>
     <string name="dlc_check_not_a_package">%1$s no es un paquete del disco duro de una consola.</string>
     <string name="dlc_check_twice">%1$s está dos veces; se usa la copia más reciente.</string>
     <string name="aw_install_disc_needed">El disco del juego está listo. Ahora elige la imagen del segundo disco, el de instalación: el juego también necesita sus archivos.</string>
@@ -561,6 +563,7 @@
     <string name="build_name_multiplayer">multijugador</string>
     <string name="build_name_update">multijugador con tu actualización del título</string>
     <string name="build_update_missing">La actualización del título ya no está en la carpeta de DLC: vuelve a añadirla en Añadir DLC.</string>
+    <string name="build_update_hint">Esta app necesita la actualización del título %1$d (el archivo llamado %2$s). Si es la que añadiste, cópiala de nuevo desde la consola: un archivo dañado o cortado falla igual.</string>
     <string name="build_step_prepare">Descomprimiendo las herramientas: %1$d de %2$d archivos</string>
     <string name="build_step_toolchain">Descargando el paquete de herramientas de compilación: %1$d de %2$d MB</string>
     <string name="build_step_recompile">Recompilando: %1$s</string>
@@ -643,6 +646,8 @@
     <string name="setup_disc_incomplete">Esto es %1$s, pero le falta una parte del disco (el multijugador). Elige el archivo .iso completo de tu disco.</string>
     <string name="setup_disc_version">Esto es %1$s, pero su ejecutable es la versión %2$s y esta app es compatible con la versión %3$s (otra región, edición o prensado del disco). Elige una imagen del disco compatible.</string>
     <string name="setup_disc_version_found">Esto es %1$s, pero su ejecutable es la versión %2$s, que esta app no admite (otra región, edición o prensado del disco).</string>
+    <string name="setup_disc_version_newer">Esto es %1$s, pero su ejecutable es la versión %2$s, una compilación posterior a la versión %3$s que admite esta app. Es una edición posterior o una reedición del disco, o una imagen que ya lleva una actualización del título integrada. La app solo admite la edición %4$s para la que se hizo, tal como se prensó. Elige una imagen de ese disco.</string>
+    <string name="setup_disc_version_older">Esto es %1$s, pero su ejecutable es la versión %2$s, una compilación anterior a la versión %3$s que admite esta app (una edición temprana). La app solo admite la edición %4$s para la que se hizo. Elige una imagen de ese disco.</string>
     <string name="setup_disc_altered">Esto es %1$s, pero %2$s no es el que tiene el disco: el archivo se cambió o se dañó al crear la imagen. Vuelve a crear el archivo .iso desde tu disco.</string>
     <string name="setup_disc_permission">Android ya no permite que esta app lea %1$s: se retiró el permiso para leerlo. Elige el archivo .iso de nuevo.</string>
     <string name="setup_disc_unreadable">No se pudo leer %1$s hasta el final (%2$s). Puede que el archivo esté dañado o que haya fallado la tarjeta o la unidad donde está. Elígelo de nuevo, o cópialo antes al almacenamiento propio del teléfono.</string>
