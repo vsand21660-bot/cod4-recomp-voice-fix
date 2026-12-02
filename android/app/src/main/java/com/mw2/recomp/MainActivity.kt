@@ -457,6 +457,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private var driverBusy = false
+    private var driverPassDone = false
     private var driverAskedFor = ""
 
     /**
@@ -484,6 +485,7 @@ class MainActivity : AppCompatActivity() {
             }
             runOnUiThread {
                 driverBusy = false
+                driverPassDone = true
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 // A start that waited for this answer (gateOnDriver) is made now.
                 val waiting = pendingStart
@@ -529,9 +531,13 @@ class MainActivity : AppCompatActivity() {
     private fun gateOnDriver(again: () -> Unit): Boolean {
         val (_, id) = DriverAuto.current(this, prefs)
         val verdict = prefs.driverVerdicts[id]
-        if (verdict == null && driverBusy) {
+        // Also before the pass has begun: "Start the game when the app opens" starts the run in onResume
+        // before considerDriver does, and a driver nothing is known of yet would then run without the form
+        // its test finds (MW2_DRIVER_FORM: a Mali r32p0 to r34p0 with no form draws black).
+        if (verdict == null && (driverBusy || !driverPassDone)) {
             pendingStart = again
             status.text = getString(R.string.driver_checking)
+            if (!driverBusy) considerDriver()
             return true
         }
         val accepted = prefs.driverAccepted.let { if (it.startsWith("$id\t")) it.substringAfter('\t') else "" }
