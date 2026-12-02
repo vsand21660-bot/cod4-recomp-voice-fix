@@ -20,6 +20,10 @@
 //
 // MW2_LOG_TIME=1 starts every line with the seconds since the first one, so a
 // line can be matched with something somebody saw on screen at that moment.
+// On Android that is the default (MW2_LOG_TIME=0 turns it off): the log there is
+// what a player attaches to a report, and without the seconds it says what
+// happened in what order but not how long a step took or when in the run a
+// screen was seen. It costs one clock read and one short format per line written.
 //
 // A line that repeats is written once and then counted rather than written
 // again (Repeat, below). The runs worth reading are the ones that log one thing
@@ -31,7 +35,14 @@ namespace mw2log
 {
     inline const char* Stamp()
     {
+#ifdef MW2_ANDROID
+        static const bool on = [] {
+            const char* value = std::getenv("MW2_LOG_TIME");
+            return !(value && value[0] == '0' && value[1] == 0);
+        }();
+#else
         static const bool on = diag::Flag("MW2_LOG_TIME");
+#endif
         if (!on) return "";
         static const auto start = std::chrono::steady_clock::now();
         thread_local char text[24];

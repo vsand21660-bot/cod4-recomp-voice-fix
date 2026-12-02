@@ -31,6 +31,7 @@
 #include "../live_options.h"
 #include "../online/service.h"
 #include "../kernel/kernel.h"
+#include "../title.h"
 #if MW2_SPLIT_GAME
 #include "game_library.h"
 #endif
@@ -282,7 +283,9 @@ MW2_NATIVE(jboolean, nativeInit)(JNIEnv* env, jobject, jstring filesDir, jstring
     // Everything the runtime prints rather than logs, the crash handler's
     // backtrace above all, now reaches that file instead of /dev/null.
     android::CaptureStandardStreams();
-    LOGI("--- MW2 on Android ---");
+    // The running title's own name (title.h), as the launcher's log and the
+    // game's both open with it.
+    LOGI("--- %s on Android ---", MW2_TITLE_NAME);
 #ifdef MW2_VERSION_TU0
     LOGI("android: disc version (TU0)");
 #else
