@@ -27,6 +27,7 @@
 #include "../gpu/vulkan/renderer.h"
 #include "../gpu/vulkan/renderer_state.h"
 #include "../console.h"
+#include "../achievements.h"
 #include "../toast.h"
 #include "../adaptive.h"
 #include "../frame_rate.h"
@@ -51,6 +52,8 @@
 #include <cstdio>
 #include <cstring>
 #include <mutex>
+#include <thread>
+#include <utility>
 #include <string>
 #include <vector>
 
@@ -174,6 +177,40 @@ namespace
     // ---- the game thread ---------------------------------------------------
     struct Launch { std::string image, gameRoot; };
 
+    // MW2_ACH_TEST=<id>@<seconds>[,<id>@<seconds>...]: a test harness for the
+    // app's side of the achievements (the popup, the chime, the files the
+    // Achievements screen reads): at that second of the run the title is
+    // taken to have written achievement <id>, as its XGI message does
+    // (kernel/xam.cpp -> achievements::Earned). Switches reach a run only
+    // through a debug build's options.txt, so a player's app never has it.
+    void StartAchievementTest()
+    {
+        const char* spec = env::Text("MW2_ACH_TEST");
+        if (!spec) return;
+        std::vector<std::pair<uint32_t, unsigned>> steps;
+        for (const char* at = spec; *at;)
+        {
+            char* end = nullptr;
+            const unsigned long id = std::strtoul(at, &end, 10);
+            if (end == at || *end != '@') break;
+            const unsigned long seconds = std::strtoul(end + 1, &end, 10);
+            if (id) steps.emplace_back(uint32_t(id), unsigned(seconds));
+            if (*end != ',') break;
+            at = end + 1;
+        }
+        if (steps.empty()) return;
+        std::thread([steps] {
+            unsigned now = 0;
+            for (const auto& [id, seconds] : steps)
+            {
+                if (seconds > now) std::this_thread::sleep_for(std::chrono::seconds(seconds - now));
+                now = std::max(now, seconds);
+                LOGI("android: MW2_ACH_TEST gives achievement %u", id);
+                achievements::Earned(0, id);
+            }
+        }).detach();
+    }
+
     void* GameThread(void* argument)
     {
         std::unique_ptr<Launch> launch(static_cast<Launch*>(argument));
@@ -188,6 +225,7 @@ namespace
         std::snprintf(root, sizeof root, "%s", launch->gameRoot.c_str());
         char* argv[] = { program, image, root, nullptr };
 
+        StartAchievementTest();
         LOGI("android: starting the game from %s", image);
         const int result = mw2::Run(3, argv);
         LOGI("android: the run ended with %d", result);
