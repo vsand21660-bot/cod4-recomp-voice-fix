@@ -27,6 +27,7 @@
 #include "../gpu/vulkan/renderer.h"
 #include "../gpu/vulkan/renderer_state.h"
 #include "../console.h"
+#include "../toast.h"
 #include "../adaptive.h"
 #include "../frame_rate.h"
 #include "../live_options.h"
@@ -77,6 +78,7 @@ namespace
     jmethodID g_onStatus = nullptr;
     jmethodID g_onNextTitle = nullptr;
     jmethodID g_onNotice = nullptr;
+    jmethodID g_onAchievement = nullptr;
 
     android::Paths g_paths;
     std::atomic<bool> g_started{ false };
@@ -260,6 +262,7 @@ MW2_NATIVE(jboolean, nativeInit)(JNIEnv* env, jobject, jstring filesDir, jstring
         g_onStatus = env->GetMethodID(type, "onStatus", "(Ljava/lang/String;)V");
         g_onNextTitle = env->GetMethodID(type, "onNextTitle", "(Ljava/lang/String;Ljava/lang/String;)V");
         g_onNotice = env->GetMethodID(type, "onNotice", "(Ljava/lang/String;)V");
+        g_onAchievement = env->GetMethodID(type, "onAchievement", "(ILjava/lang/String;I)V");
         if (env->ExceptionCheck()) env->ExceptionClear();
         env->DeleteLocalRef(type);
     }
@@ -930,6 +933,20 @@ MW2_NATIVE(void, nativeRunConsoleCommand)(JNIEnv* env, jobject, jstring command)
     }
 }
 
+// The achievement popup's picture, drawn by the app (AchievementToast.kt) as
+// android::Achievement asked: ARGB in an int each, which in this byte order
+// is the BGRA toast.h takes, straight alpha as Bitmap.getPixels gives it.
+MW2_NATIVE(void, nativeShowToast)(JNIEnv* env, jobject, jintArray pixels, jint width, jint height)
+{
+    if (!pixels || width <= 0 || height <= 0 || env->GetArrayLength(pixels) != jsize(width) * jsize(height)) return;
+    toast::Picture picture;
+    picture.width = uint32_t(width);
+    picture.height = uint32_t(height);
+    picture.pixels.resize(size_t(width) * size_t(height) * 4);
+    env->GetIntArrayRegion(pixels, 0, jsize(width) * jsize(height), reinterpret_cast<jint*>(picture.pixels.data()));
+    toast::Show(std::move(picture));
+}
+
 // ---- the layer's own state ---------------------------------------------------
 
 namespace
@@ -974,6 +991,17 @@ void android::Notice(const std::string& text)
     if (!env) return;
     jstring said = FromString(env, text);
     env->CallVoidMethod(g_listener, g_onNotice, said);
+    if (env->ExceptionCheck()) env->ExceptionClear();
+    env->DeleteLocalRef(said);
+}
+
+void android::Achievement(uint32_t id, const std::string& name, uint32_t gamerscore)
+{
+    if (!g_listener || !g_onAchievement) return;
+    JNIEnv* env = Env();
+    if (!env) return;
+    jstring said = FromString(env, name);
+    env->CallVoidMethod(g_listener, g_onAchievement, jint(id), said, jint(gamerscore));
     if (env->ExceptionCheck()) env->ExceptionClear();
     env->DeleteLocalRef(said);
 }

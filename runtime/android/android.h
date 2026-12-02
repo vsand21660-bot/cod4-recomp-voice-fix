@@ -96,6 +96,10 @@ namespace android
     // A sentence the player is to read during the run, which the app shows
     // over the game for a few seconds: a mode that cannot go online (signin.h).
     void Notice(const std::string& text);
+    // An achievement just earned (achievements.h): the app draws its popup in
+    // the player's language, hands the picture back (nativeShowToast, toast.h)
+    // and plays its chime. `name` is the title's own, the app's fallback.
+    void Achievement(uint32_t id, const std::string& name, uint32_t gamerscore);
     // The renderer cannot show the game -- no driver opened, the device
     // lacks something the renderer needs, no swapchain: the status above,
     // and the app is told at once (GameActivity.onRendererFailed), which
