@@ -246,6 +246,9 @@ namespace android::driver
     void* Open(std::string& error);
     // What was opened, for the log and the app's "driver" line.
     const std::string& Description();
+    // The graphics driver's own variables (FD_*, TU_*, IR3_*, MESA_*) the
+    // process held as Turnip was opened, "NAME=value NAME=value", or "".
+    const std::string& Variables();
     // True when the chosen driver was asked for and did not load, so the app
     // can tell the player instead of silently running on the system's.
     bool CustomDriverFailed();

@@ -434,6 +434,16 @@ add_executable(unlock-raised-test
 target_include_directories(unlock-raised-test PRIVATE "${MW2_RUNTIME}")
 add_test(NAME unlock-raised COMMAND unlock-raised-test)
 
+# ---- the graphics driver's variables from a game folder's .env ---------------
+# settings::LoadDriverVariables (runtime/settings.cpp): the Android app's only
+# way to give Turnip an FD_DEV_FEATURES or a TU_DEBUG. FD_, TU_, IR3_ and MESA_
+# names only; the environment's own value wins; no MW2_ switch, no LD_PRELOAD.
+add_executable(driver-variables-test
+    "${CMAKE_CURRENT_SOURCE_DIR}/driver_variables_test.cpp"
+    "${MW2_RUNTIME}/settings.cpp")
+target_include_directories(driver-variables-test PRIVATE "${MW2_RUNTIME}")
+add_test(NAME driver-variables COMMAND driver-variables-test)
+
 # ---- the field of view where the aim assist keeps the turn rate's scale ----
 # Black Ops' two executables (runtime/field_of_view.cpp with their entries of
 # runtime/title.h) against stand-ins for the title's three functions: the
@@ -481,4 +491,5 @@ if(WIN32)
     target_link_options(copy-lock-test PRIVATE -static)
     target_link_options(pause-gate-test PRIVATE -static)
     target_link_options(unlock-raised-test PRIVATE -static)
+    target_link_options(driver-variables-test PRIVATE -static)
 endif()

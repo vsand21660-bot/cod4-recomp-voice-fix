@@ -494,6 +494,8 @@ MW2_NATIVE(jstring, nativeRendererFailure)(JNIEnv* env, jobject)
 MW2_NATIVE(jstring, nativePerformance)(JNIEnv* env, jobject)
 {
     std::string text = "driver: " + android::driver::Description() + "\n" + adaptive::Report();
+    if (!android::driver::Variables().empty())
+        text += "driver variables: " + android::driver::Variables() + "\n";
     char line[200];
     std::snprintf(line, sizeof line, "sound: %llu underruns since the start, the sink holds %u ms when the mixer"
                   " is on time (%u ms is the device's own)\n",
