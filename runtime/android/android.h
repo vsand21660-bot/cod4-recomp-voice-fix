@@ -257,11 +257,14 @@ namespace android::driver
     // can tell the player instead of silently running on the system's.
     bool CustomDriverFailed();
     // Whether the selected driver can run the renderer (gpu/vulkan/selftest.cpp):
-    // the device made as a run makes it and one frame drawn off screen and
-    // read back. "" when every pixel checked is right, or what went wrong;
-    // each step is written to `reportPath` as it starts. For a process of its
-    // own, which a driver that crashes takes with it.
-    std::string SelfTest(const char* reportPath);
+    // the device made as a run makes it, one frame drawn off screen and
+    // read back, and then a swapchain made on `window` (a window the caller
+    // keeps, one the compositor takes frames from) as the presenter makes
+    // it: a driver that draws and cannot present shows nothing. No window,
+    // no swapchain check. "" when every pixel checked is right, or what went
+    // wrong; each step is written to `reportPath` as it starts. For a
+    // process of its own, which a driver that crashes takes with it.
+    std::string SelfTest(const char* reportPath, ANativeWindow* window);
 }
 
 // ---- performance ----------------------------------------------------------

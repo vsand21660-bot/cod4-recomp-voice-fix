@@ -204,10 +204,11 @@ object NativeBridge {
 
     /**
      * The driver self-test, on the driver selected, in the process started
-     * for it (DriverSelfTest.kt): "" when the test frame came out right, or
+     * for it (DriverSelfTest.kt): "" when the test frame came out right and a
+     * swapchain could be made on [surface] (null: that is not tried), or
      * what went wrong. Every step is written to the file at [report].
      */
-    external fun nativeDriverSelfTest(report: String): String
+    external fun nativeDriverSelfTest(report: String, surface: android.view.Surface?): String
 
     /**
      * The runtime's last look at a frame of the run (FrameWatch.kt), into
