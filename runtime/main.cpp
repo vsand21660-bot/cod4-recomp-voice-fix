@@ -191,6 +191,15 @@ int mw2::Run(int argc, char** argv)
 
     // Before any switch is read, the log's among them.
     const std::string kept = settings::Load(install::Folder(argc, argv) / ".env");
+#ifdef MW2_ANDROID
+    // The game folder's .env, for the graphics driver's variables only
+    // (FD_DEV_FEATURES, TU_DEBUG, ...): the app's process is started by the
+    // system, so a player has no other way to give Turnip one, and the
+    // runtime's own switches come from the app's settings. The folder is
+    // argv[2] (android/jni.cpp's GameThread).
+    const std::string driverKept = argc > 2
+        ? settings::LoadDriverVariables(std::filesystem::path(argv[2]) / ".env") : std::string();
+#endif
 
     // MW2_LOG_FILE=<path> sends the log there instead of the terminal. Every
     // line this runtime writes goes to stderr, so a plain `> file` redirection
@@ -222,6 +231,9 @@ int mw2::Run(int argc, char** argv)
 
     LOGI("--- MW2 recompilation runtime (%s) ---", MW2_TITLE_NAME);
     if (!kept.empty()) LOGI("settings: %s", kept.c_str());
+#ifdef MW2_ANDROID
+    if (!driverKept.empty()) LOGI("settings: the game folder's .env gave the graphics driver %s", driverKept.c_str());
+#endif
     // MW2_DRIVER_ENV="NAME=value;NAME=value": variables for the graphics
     // driver (Mesa's TU_DEBUG, IR3_SHADER_DEBUG, ...), set before Vulkan is.
     // .env holds only this runtime's own switches, and on a phone the app's

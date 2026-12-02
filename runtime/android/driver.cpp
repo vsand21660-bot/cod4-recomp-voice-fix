@@ -33,6 +33,7 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <sys/system_properties.h>
+#include <unistd.h>
 
 #include <cctype>
 #include <cstdlib>
@@ -50,6 +51,7 @@ namespace
     std::string g_directory;      // where the zip was unpacked, or empty
     std::string g_libraryName;    // "libvulkan_freedreno.so", from meta.json
     std::string g_description = "not opened yet";
+    std::string g_variables;      // the driver's variables when it was opened
     bool g_customFailed = false;
     void* g_handle = nullptr;
     void* g_getInstanceProcAddr = nullptr;
@@ -214,6 +216,31 @@ namespace
              " Adreno 6xx resets the device when a level starts", model, flags.c_str());
     }
 
+    // The variables Mesa's drivers read (Turnip takes TU_DEBUG as its first
+    // instance is made and FD_DEV_FEATURES as it reads the device's table),
+    // as the process holds them just before the driver is opened: what the
+    // driver will find, whichever way they got here (the game folder's .env,
+    // MW2_DRIVER_ENV, KeepTurnipOffUbwcOnAdreno6). Logged, and kept for the
+    // performance report, because a variable that did not arrive is
+    // otherwise silent.
+    void NoteDriverVariables()
+    {
+        std::string all;
+        for (char** at = environ; at && *at; ++at)
+        {
+            const char* entry = *at;
+            for (const char* prefix : { "FD_", "TU_", "IR3_", "MESA_" })
+            {
+                if (std::strncmp(entry, prefix, std::strlen(prefix)) != 0) continue;
+                if (!all.empty()) all += ' ';
+                all += entry;
+                break;
+            }
+        }
+        g_variables = all;
+        if (!all.empty()) LOGI("driver: the environment Turnip is opened in holds %s", all.c_str());
+    }
+
     std::string Property(const char* name)
     {
         char value[PROP_VALUE_MAX] = {};
@@ -261,6 +288,7 @@ void android::driver::Select(const char* directory, const char* libraryName)
 
 const std::string& android::driver::Description() { return g_description; }
 bool android::driver::CustomDriverFailed() { return g_customFailed; }
+const std::string& android::driver::Variables() { return g_variables; }
 
 void* android::driver::Open(std::string& error)
 {
@@ -281,6 +309,7 @@ void* android::driver::Open(std::string& error)
     {
         // An imported driver on this hardware is Turnip, however it is loaded.
         KeepTurnipOffUbwcOnAdreno6();
+        NoteDriverVariables();
 #if MW2_HAVE_ADRENOTOOLS
         // The imported driver, loaded so that Android's WSI stays above it.
         // The temporary folder is where the loader writes the patched copy of

@@ -413,6 +413,39 @@ Settings → Graphics driver lists the drivers on the phone, each with what is k
 
 Whatever way it came, a package whose SHA-256 the catalog knows is taken as that entry; any other gets the warning above. It is then unpacked, self-tested, and selected when it passes (**Use anyway** is there when it does not).
 
+### Mesa variables for Turnip: the game folder's `.env` (`settings::LoadDriverVariables`, `runtime/main.cpp`)
+
+Turnip reads Mesa's variables (`FD_DEV_FEATURES`, `TU_DEBUG`, `IR3_SHADER_DEBUG`, `MESA_*`) from the process's environment, once, as the instance and the device table are made, and an app's process is started by the system, so a player had no way to give it one (since 17 November `MW2_DRIVER_ENV` did it for a run started with `options.txt`, which only a debug build reads). The game's folder can now carry them: a file named `.env` in the game folder (`/sdcard/Android/data/<the app's package>/files/game/.env`, the folder the **Game folder** line of [Game Files](#8-game-files--installation-workflow) names), a line each of `NAME=value`:
+
+```
+FD_DEV_FEATURES=enable_tp_ubwc_flag_hint=1
+```
+
+- Only names that start `FD_`, `TU_`, `IR3_` or `MESA_` (capitals, digits, `_`) are taken from this file; every other line is ignored, the runtime's `MW2_` switches included (a `.env` copied in from a PC build must not change the app's settings), as is a blank value or a `#` line. A variable the process already has keeps its value. Quotes round a value are taken off.
+- They are set before the driver is opened and say so in the log, twice: `settings: the game folder's .env gave the graphics driver FD_DEV_FEATURES=...` as the run starts, and `driver: the environment Turnip is opened in holds FD_DEV_FEATURES=...` just before the driver is loaded (every `FD_`, `TU_`, `IR3_` and `MESA_` variable the process has, `TU_DEBUG=noubwc` on an Adreno 6xx included). The performance report a player shares has them too, as `driver variables: ...` under `this run`. A shared log without that line had none.
+- **They reach Turnip only.** The phone's own driver (the system's Qualcomm one) does not read them; nor does a self-test, which runs in a process that never reads the file.
+- **A name Turnip does not know stops the game.** Mesa logs `Invalid feature "<name>" in FD_DEV_FEATURES` and the process aborts as it picks the GPU (seen on the AYN Thor with `FD_DEV_FEATURES=bogus_feature_ubh=1:enable_tp_ubwc_flag_hint=1`); remove the line to start again. Several features are joined with `:`.
+- Changes are read at the start of a run; the game is started again after one.
+- Writing the file: on Android 11 and later the system's file manager often cannot open another app's `Android/data` folder; `adb shell "echo FD_DEV_FEATURES=enable_tp_ubwc_flag_hint=1 > /sdcard/Android/data/com.mw3.recomp/files/game/.env"` does (the folder is the one **Game folder** names, where the app's `default.xex` is; a game folder chosen elsewhere in Settings has its `.env` in that folder), as does a file manager that has been given that access.
+
+**`FD_DEV_FEATURES=enable_tp_ubwc_flag_hint=1`** (Poco F6 Pro, Snapdragon 8 Gen 2, Adreno 740, HyperOS 3 / Android 16, mw3-recomp#32: a garbled picture in play on the app's Turnip and on the phone's own driver, and the variable fixes it in emulators). The player's log names the same chip as the Thor (Turnip device 0x43050A01, system Qualcomm driver `V@0676.76.1` of November 2025; the Thor's is `V@0676.53` of December 2023). The texture unit's UBWC flag hint is one register that every driver on the GPU writes, and Mesa's table sets it off for this chip id with the comment "Most devices with a740 have blob v6xx which doesn't have this hint set. Match them for better compatibility by default." A phone whose system driver sets it (a newer blob) and Turnip then disagree about the register, which other projects saw as black or flickering frames whenever Android composites on the GPU (BananaNative#164, an Odin 2 Portal). [INFERENCE] That it is what garbles this player's picture is not shown: the Thor has no garble with it off, and the player's picture is garbled on the system's driver as well, which the variable cannot change.
+
+Measured on the Thor, the bundled Turnip 27.0.0-R2, Modern Warfare 3's Black Tuesday (`visualqa` scenario `mw3-campaign`, 170 s, the limit at the display's 120, the street fight from 95 s), a test build with the `.env` line against none:
+
+| 137 s of play, two runs each (first, second) | without | with `enable_tp_ubwc_flag_hint=1` |
+|---|---|---|
+| frames a second, mean | 118.7, 119.1 | 119.1, 119.3 |
+| the 5th percentile of the seconds | 114, 114 | 114, 115 |
+| slowest second | 92, 101 | 96, 104 |
+| `STUTTER` lines | 149, 66 | 67, 62 |
+| longest frame | 95, 150 ms | 136, 67 ms |
+
+The runs of one setting differ from each other by more than the two settings do (149 and 66 stutters without it), so there is no cost to read in these numbers, and no gain either.
+
+Screenshots every 15 s of play in all four runs, looked at as contact sheets, show the same level at the same moments with no block, streak or speckle in either setting (the dark frames are the level's own, in both), and every run's first frames were judged "a picture". That the variable reaches the driver is shown by Mesa itself: with an invented feature name beside the real one, `adb logcat` has `E/MESA: Invalid feature "bogus_feature_ubh" in FD_DEV_FEATURES` from the game's process; with the real name alone there is no such line. The game's own log shows the other end: `settings: the game folder's .env gave the graphics driver FD_DEV_FEATURES=enable_tp_ubwc_flag_hint=1` and `driver: the environment Turnip is opened in holds FD_DEV_FEATURES=enable_tp_ubwc_flag_hint=1`, in both runs with the file and in neither without it. What the register then does on the chip is not read back by anything here.
+
+Not on by default. It costs nothing measurable on the one device that can be measured, but that device cannot show what it is for, and a hint is meant to match the system driver's: [INFERENCE] on a phone whose system driver leaves it off it would be the mismatch, not the cure. It becomes a default (Adreno 740 under Turnip, gated on the system driver's build, which `libGLESv2_adreno.so` names as `V@...`, or on Android 16) when a player whose picture is garbled says it clears it.
+
 ### The self-test (`DriverSelfTest.kt`, `runtime/gpu/vulkan/selftest.cpp`)
 
 In the `:drivertest` process the driver is opened and the device made exactly as a run makes it (`vk::pipeline::CreateDevice`, so a driver refused for want of descriptor indexing is refused here, with the same words), and one 64x64 frame is drawn off screen with shaders built as the renderer's are -- the draw's record found through a draw table at the base vertex and its offset passed on to the pixel stage, a set of 65,536 sampled images, a BC1 texture, alpha test, depth test, blending, a compute pass -- and read back; each pixel checked has to be what it must be. Every step is written to a file as it begins, so a process that died or hung has said where ("the driver crashed at compiling the pipelines"). The shaders ask nothing of a driver that the renderer's do not: until 28 November the test's vertex shader passed `gl_BaseVertex` itself on to the pixel stage and also loaded by it, which no translated shader does, and K11MCH1's Turnip v26.0.0 R7 and R8 crashed compiling exactly that (`ir3_ra`, `_handle_copies`) while running the games; `tests/selftest_shaders_test.cpp` (ctest's `selftest-shaders`) holds the vertex shader to the renderer's form.
