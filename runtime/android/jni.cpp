@@ -16,6 +16,7 @@
 #include "../run.h"
 #include "../log.h"
 #include "../env.h"
+#include "../settings.h"
 #include "../crash.h"
 #include "../install/install.h"
 #include "../gpu/vulkan/presenter.h"
@@ -496,6 +497,8 @@ MW2_NATIVE(jstring, nativePerformance)(JNIEnv* env, jobject)
     std::string text = "driver: " + android::driver::Description() + "\n" + adaptive::Report();
     if (!android::driver::Variables().empty())
         text += "driver variables: " + android::driver::Variables() + "\n";
+    if (!settings::DiagnosticSwitchesLoaded().empty())
+        text += "switches from .env: " + settings::DiagnosticSwitchesLoaded() + "\n";
     char line[200];
     std::snprintf(line, sizeof line, "sound: %llu underruns since the start, the sink holds %u ms when the mixer"
                   " is on time (%u ms is the device's own)\n",

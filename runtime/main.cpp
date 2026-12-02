@@ -192,13 +192,20 @@ int mw2::Run(int argc, char** argv)
     // Before any switch is read, the log's among them.
     const std::string kept = settings::Load(install::Folder(argc, argv) / ".env");
 #ifdef MW2_ANDROID
-    // The game folder's .env, for the graphics driver's variables only
-    // (FD_DEV_FEATURES, TU_DEBUG, ...): the app's process is started by the
-    // system, so a player has no other way to give Turnip one, and the
-    // runtime's own switches come from the app's settings. The folder is
-    // argv[2] (android/jni.cpp's GameThread).
-    const std::string driverKept = argc > 2
-        ? settings::LoadDriverVariables(std::filesystem::path(argv[2]) / ".env") : std::string();
+    // The game folder's .env, for the graphics driver's variables
+    // (FD_DEV_FEATURES, TU_DEBUG, ...) and the diagnostic and experiment
+    // switches (MW2_TRACE_*, MW2_PIXEL_*, ...): the app's process is started
+    // by the system, so a player has no other way to give either, and the
+    // app's own settings (what the player chose in Settings, set before the
+    // run starts) are never taken from the file and always win. The folder
+    // is argv[2] (android/jni.cpp's GameThread).
+    std::string driverKept, switchesKept;
+    if (argc > 2)
+    {
+        const std::filesystem::path file = std::filesystem::path(argv[2]) / ".env";
+        driverKept = settings::LoadDriverVariables(file);
+        switchesKept = settings::LoadDiagnosticSwitches(file);
+    }
 #endif
 
     // MW2_LOG_FILE=<path> sends the log there instead of the terminal. Every
@@ -233,6 +240,7 @@ int mw2::Run(int argc, char** argv)
     if (!kept.empty()) LOGI("settings: %s", kept.c_str());
 #ifdef MW2_ANDROID
     if (!driverKept.empty()) LOGI("settings: the game folder's .env gave the graphics driver %s", driverKept.c_str());
+    if (!switchesKept.empty()) LOGI("settings: the game folder's .env gave the run %s", switchesKept.c_str());
 #endif
     // MW2_DRIVER_ENV="NAME=value;NAME=value": variables for the graphics
     // driver (Mesa's TU_DEBUG, IR3_SHADER_DEBUG, ...), set before Vulkan is.
