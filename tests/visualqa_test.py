@@ -535,12 +535,14 @@ class Scenarios(unittest.TestCase):
             self.assertTrue(any(parts[1] == "ly+" for parts in entries))
             fired = [float(parts[0]) for parts in entries if parts[1] == "rt"]
             self.assertTrue(all(at >= scenario.level_walk_from + scenario.combat_after for at in fired))
-            # The title's lobby is the log's first level.
-            log = gamelog.GameLog(plays_from=[6.3, 60.5])
-            self.assertEqual(scenario.judged_from(log), 60.5)
-            self.assertEqual(scenario.combat_at(log), 60.5 + scenario.combat_after)
+            # The title's lobby is the log's first level: the scenario's level is the `level`th line after it.
+            log = gamelog.GameLog(plays_from=[6.3 + 20.0 * index for index in range(scenario.level + 1)])
+            at = 6.3 + 20.0 * scenario.level
+            self.assertEqual(scenario.judged_from(log), at)
+            self.assertEqual(scenario.combat_at(log), at + scenario.combat_after)
             # Before the level is in play it is the scenario's own second.
-            self.assertEqual(scenario.judged_from(gamelog.GameLog(plays_from=[6.3])), scenario.play_from)
+            before = gamelog.GameLog(plays_from=[6.3 + 20.0 * index for index in range(scenario.level)])
+            self.assertEqual(scenario.judged_from(before), scenario.play_from)
 
     def test_black_ops_iii_runs_in_the_app_that_is_set_up(self):
         bo3 = [scenario for scenario in scenarios.SUITE if scenario.game == "bo3"]
