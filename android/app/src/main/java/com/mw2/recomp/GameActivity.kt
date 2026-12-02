@@ -373,8 +373,8 @@ class GameActivity : AppCompatActivity(), NativeListener {
                 val frameTimeMs = if (statsValues[4] > 0.01f) statsValues[4] else if (fps > 0) 1000f / fps else 0f
                 val framesPresented = statsValues[5].toLong()
 
-                val warmupQueued = if (statsValues.size >= 7) statsValues[6].toInt() else 0
-                val warmupCompleted = if (statsValues.size >= 8) statsValues[7].toInt() else 0
+                // Done is never above the total, and 100% only where it is done (ShaderProgress).
+                val shaders = if (statsValues.size >= 8) ShaderProgress.read(statsValues[6].toInt(), statsValues[7].toInt()) else null
                 val warmupLastMs = if (statsValues.size >= 9) statsValues[8].toInt() else 0
 
                 // Other copies heard on the network (multiplayer only). Zero
@@ -397,8 +397,8 @@ class GameActivity : AppCompatActivity(), NativeListener {
                     if (frameTimeMs > 0f) append(String.format(Locale.US, " · %.1f ms", frameTimeMs))
                     val limit = limitText()
                     if (limit.isNotEmpty()) append(" · ").append(limit)
-                    if (warmupQueued > 0 && warmupCompleted < warmupQueued) {
-                        append(" · ").append(getString(R.string.counter_shaders, (warmupCompleted * 100) / warmupQueued))
+                    if (shaders != null && !shaders.complete) {
+                        append(" · ").append(getString(R.string.counter_shaders, shaders.percent))
                     }
                     if (isMultiplayer) append(" · LAN: ").append(lanPeers)
                     append(" ▾")
@@ -442,9 +442,8 @@ class GameActivity : AppCompatActivity(), NativeListener {
                         line(getString(R.string.hud_device, devName))
                         line(getString(R.string.hud_backend, renderMode))
                         line(getString(R.string.hud_textures, texMb, tcMode))
-                        if (warmupQueued > 0) {
-                            val pct = (warmupCompleted * 100) / warmupQueued
-                            line(getString(R.string.hud_prewarm, warmupCompleted, warmupQueued, pct, warmupLastMs))
+                        if (shaders != null) {
+                            line(getString(R.string.hud_prewarm, shaders.done, shaders.total, shaders.percent, warmupLastMs))
                         }
                         append('\n')
 
