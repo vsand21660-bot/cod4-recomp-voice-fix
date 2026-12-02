@@ -131,6 +131,11 @@ namespace vk::bindings
     // test is off: the name of the program with the test, changed in bits
     // no count of slots reaches, so neither is taken for the other.
     constexpr uint64_t UntestedProgram(uint64_t name) { return name ^ 0x554E'5445'0000'0000ull; }
+    // A vertex program built with its depth clamped into the clip volume
+    // (shader::Translate's `unclipped`), which a rectangle list in window
+    // coordinates is drawn with where the title has clipping off: the name
+    // of the program as the title loads it, changed likewise.
+    constexpr uint64_t UnclippedProgram(uint64_t name) { return name ^ 0x554E'434C'0000'0000ull; }
 
     // Set 2: the frame arena as an array of dwords, where the constant blocks
     // are, and what the draw's vertex fetches read: a vertex fetch constant

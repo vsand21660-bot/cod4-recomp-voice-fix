@@ -140,7 +140,7 @@ namespace
 }
 
 vk::shaders::Built vk::shaders::Build(shader::Type type, const uint32_t* code, size_t words, bool scaled,
-                                      VkFormat depthFormat, uint32_t readBack, bool untested)
+                                      VkFormat depthFormat, uint32_t readBack, bool untested, bool unclipped)
 {
     Built built;
     built.translation = shader::Translate(type, code, words, scaled,
@@ -155,7 +155,7 @@ vk::shaders::Built vk::shaders::Build(shader::Type type, const uint32_t* code, s
                                           vk::pipeline::PixelTexels()
                                               ? shader::PixelArena::Texels : shader::PixelArena::Storage,
                                           readBack, vk::pipeline::FinitePosition(), untested,
-                                          vk::pipeline::RelaxedPixels(), vk::pipeline::ImageCount());
+                                          vk::pipeline::RelaxedPixels(), vk::pipeline::ImageCount(), unclipped);
     if (!built.translation.ok) return built;
     VkShaderModuleCreateInfo info{ VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO };
     info.codeSize = built.translation.spirv.size() * 4;

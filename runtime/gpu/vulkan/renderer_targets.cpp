@@ -197,23 +197,27 @@ namespace vk::renderer::detail
 
     namespace
     {
-        // Tight passes: a target cleared over the rows anything but a clear
-        // has drawn into or a resolve has read, in a rendering instance of
-        // its own with nothing drawn in it, outside any other. A clear of
-        // the whole image writes every row it has, 2,048 of them where a
-        // clearing rectangle was the first thing drawn there, for the 600
-        // the scene is; the rows left out hold what the last clear of all
-        // of it left and are cleared again once anything reaches them.
-        // False where it is not done so, and the image is cleared whole.
-        bool ClearRows(const Target& target, const VkClearValue& value)
+        // A target cleared over `area`, in the image's own pixels, by a rendering
+        // instance of its own with nothing drawn in it, outside any other: a
+        // clear of an image (vkCmdClearColorImage) has no rectangle to give.
+        // With dynamic rendering the area is the instance's and is cleared as
+        // it is loaded; without, a render pass over the image loads the area
+        // and it is cleared in it. False where neither can be had.
+        bool ClearArea(const Target& target, const VkClearValue& value, VkRect2D area)
         {
-            if (!g.tightPasses || vk::pipeline::LegacyMode() || !dispatch.beginRendering || !dispatch.endRendering)
-                return false;
-            const uint32_t rows = std::max(target.liveHeight, target.rowsRead * target.scale);
-            if (!target.liveHeight || rows >= target.height * target.scale) return false;
             const VkImageView view = target.view;
             const bool depth = target.depth;
-            const VkRect2D area{ { 0, 0 }, { target.width * target.scale, rows } };
+            VkRenderPass pass = VK_NULL_HANDLE;
+            VkFramebuffer framebuffer = VK_NULL_HANDLE;
+            if (vk::pipeline::LegacyMode())
+            {
+                pass = GetRenderPass(depth ? VK_FORMAT_UNDEFINED : target.format,
+                                     depth ? target.format : VK_FORMAT_UNDEFINED, target.samples);
+                framebuffer = GetFramebuffer(pass, depth ? VK_NULL_HANDLE : view, depth ? view : VK_NULL_HANDLE,
+                                             target.width * target.scale, target.height * target.scale);
+                if (!framebuffer) return false;
+            }
+            else if (!dispatch.beginRendering || !dispatch.endRendering) return false;
             Record([=](VkCommandBuffer command) {
                 // As a pass of the frame's: after the writes before it
                 // (PassBegin), and seen by what follows (EndRecordedPass).
@@ -223,28 +227,46 @@ namespace vk::renderer::detail
                 before.dstAccessMask = kColourAccess | kDepthAccess;
                 vkCmdPipelineBarrier(command, kColourStages | kDepthStages | VK_PIPELINE_STAGE_TRANSFER_BIT,
                                      kColourStages | kDepthStages, 0, 1, &before, 0, nullptr, 0, nullptr);
-                VkRenderingAttachmentInfoKHR attachment{ VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO_KHR };
-                attachment.imageView = view;
-                attachment.imageLayout = depth ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL
-                                               : VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-                attachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-                attachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-                attachment.clearValue = value;
-                VkRenderingInfoKHR info{ VK_STRUCTURE_TYPE_RENDERING_INFO_KHR };
-                info.renderArea = area;
-                info.layerCount = 1;
-                if (depth)
+                if (pass)
                 {
-                    info.pDepthAttachment = &attachment;
-                    info.pStencilAttachment = &attachment;
+                    VkRenderPassBeginInfo begin{ VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO };
+                    begin.renderPass = pass;
+                    begin.framebuffer = framebuffer;
+                    begin.renderArea = area;
+                    vkCmdBeginRenderPass(command, &begin, VK_SUBPASS_CONTENTS_INLINE);
+                    VkClearAttachment clear{};
+                    clear.aspectMask = depth ? VkImageAspectFlags(VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT)
+                                             : VkImageAspectFlags(VK_IMAGE_ASPECT_COLOR_BIT);
+                    clear.clearValue = value;
+                    const VkClearRect rect{ area, 0, 1 };
+                    vkCmdClearAttachments(command, 1, &clear, 1, &rect);
+                    vkCmdEndRenderPass(command);
                 }
                 else
                 {
-                    info.colorAttachmentCount = 1;
-                    info.pColorAttachments = &attachment;
+                    VkRenderingAttachmentInfoKHR attachment{ VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO_KHR };
+                    attachment.imageView = view;
+                    attachment.imageLayout = depth ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL
+                                                   : VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+                    attachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+                    attachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+                    attachment.clearValue = value;
+                    VkRenderingInfoKHR info{ VK_STRUCTURE_TYPE_RENDERING_INFO_KHR };
+                    info.renderArea = area;
+                    info.layerCount = 1;
+                    if (depth)
+                    {
+                        info.pDepthAttachment = &attachment;
+                        info.pStencilAttachment = &attachment;
+                    }
+                    else
+                    {
+                        info.colorAttachmentCount = 1;
+                        info.pColorAttachments = &attachment;
+                    }
+                    dispatch.beginRendering(command, &info);
+                    dispatch.endRendering(command);
                 }
-                dispatch.beginRendering(command, &info);
-                dispatch.endRendering(command);
                 VkMemoryBarrier after{ VK_STRUCTURE_TYPE_MEMORY_BARRIER };
                 after.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT |
                                       VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
@@ -257,18 +279,39 @@ namespace vk::renderer::detail
             });
             return true;
         }
+
+        // Tight passes: a target cleared over the rows anything but a clear
+        // has drawn into or a resolve has read. A clear of the whole image
+        // writes every row it has, 2,048 of them where a clearing rectangle
+        // was the first thing drawn there, for the 600 the scene is; the rows
+        // left out hold what the last clear of all of it left and are cleared
+        // again once anything reaches them. False where it is not done so,
+        // and the image is cleared whole.
+        bool ClearRows(const Target& target, const VkClearValue& value)
+        {
+            if (!g.tightPasses || vk::pipeline::LegacyMode()) return false;
+            const uint32_t rows = std::max(target.liveHeight, target.rowsRead * target.scale);
+            if (!target.liveHeight || rows >= target.height * target.scale) return false;
+            return ClearArea(target, value, { { 0, 0 }, { target.width * target.scale, rows } });
+        }
+
+        // A colour as the 8_8_8_8 family stores it: ARGB, most significant byte first.
+        VkClearColorValue ColourOf(uint32_t packed)
+        {
+            VkClearColorValue value{};
+            value.float32[0] = ((packed >> 16) & 0xFF) / 255.0f;
+            value.float32[1] = ((packed >>  8) & 0xFF) / 255.0f;
+            value.float32[2] = ((packed >>  0) & 0xFF) / 255.0f;
+            value.float32[3] = ((packed >> 24) & 0xFF) / 255.0f;
+            return value;
+        }
     }
 
     // A colour target filled with one value, outside any pass. `packed` is
-    // the colour as the 8_8_8_8 family stores it: ARGB, most significant byte
-    // first.
+    // the colour as the 8_8_8_8 family stores it (ColourOf).
     void ClearColour(Target& target, uint32_t packed)
     {
-        VkClearColorValue value{};
-        value.float32[0] = ((packed >> 16) & 0xFF) / 255.0f;
-        value.float32[1] = ((packed >>  8) & 0xFF) / 255.0f;
-        value.float32[2] = ((packed >>  0) & 0xFF) / 255.0f;
-        value.float32[3] = ((packed >> 24) & 0xFF) / 255.0f;
+        const VkClearColorValue value = ColourOf(packed);
         {
             VkClearValue clear{};
             clear.color = value;
@@ -301,11 +344,25 @@ namespace vk::renderer::detail
     // cleared this way and no other, once a frame; without it a menu is drawn
     // over whatever the menus before it left.
     //
-    // A colour image here is cleared when the rectangle's rows of tiles are
-    // its own: the same base tile, as many tiles a row, and all its rows.
-    // `packed` is what each sample is left holding.
-    void ClearAliasedColour(uint32_t baseTile, uint32_t tilesPerRow, uint32_t rows, uint32_t packed)
+    // A colour image here is cleared where the rectangle's tiles are its own:
+    // the same base tile and as many tiles a row. The rectangle is from the
+    // surface's first sample, `across` samples by `down`: all of the image
+    // where it reaches that far, and otherwise the part of it those samples
+    // are -- D3D clears a surface that is not a whole number of tiles so, the
+    // tiles it covers whole by this rectangle and the columns and rows round
+    // them by strips drawn in colour. World at War clears the 256x150 surface
+    // its sea's reflection is drawn into that way and no other, 240 by 144 of
+    // it here: left uncleared (the rule was all of the image's rows across
+    // the whole row, and the image is as tall as a scissor left at its reset
+    // value made it), each frame's reflection was drawn over the bloom of the
+    // frame before, which is drawn into the same surface, and the sea went
+    // white in daylight. `wholeRow`: the rectangle reaches the surface's pitch, for the
+    // count of what the rule before this one left. `packed` is what each sample is left
+    // holding.
+    AliasedClears ClearAliasedColour(uint32_t baseTile, uint32_t tilesPerRow, uint32_t across, uint32_t down,
+                                     bool wholeRow, uint32_t packed)
     {
+        AliasedClears cleared;
         bool ended = false;
         for (auto& [key, target] : g.targets)
         {
@@ -313,14 +370,30 @@ namespace vk::renderer::detail
             // The formats whose 32 bits ClearColour reads.
             if (target.format != VK_FORMAT_R8G8B8A8_UNORM) continue;
             // A tile is 80 samples by 16; 2x doubles the rows, 4x the columns too.
-            const uint32_t across = key.pitch << (key.samples == 2 ? 1 : 0);
-            const uint32_t down = target.height << (key.samples ? 1 : 0);
-            if ((across + 79) / 80 != tilesPerRow || (down + 15) / 16 > rows) continue;
+            const uint32_t wide = key.samples == 2 ? 1 : 0, tall = key.samples ? 1 : 0;
+            if (((key.pitch << wide) + 79) / 80 != tilesPerRow) continue;
+            const uint32_t width = std::min(target.width, across >> wide);
+            const uint32_t height = std::min(target.height, down >> tall);
+            if (!width || !height) continue;
             if (!ended) { EndPass(); ended = true; }
-            ClearColour(target, packed);
-            PassTimesMark("colour cleared by the title's idiom %ux%u %ux", target.width * target.scale,
-                          target.height * target.scale, unsigned(target.samples));
+            if (width == target.width && height == target.height)
+            {
+                ClearColour(target, packed);
+                cleared.whole++;
+                if (!wholeRow || ((target.height << tall) + 15) / 16 > down / 16) cleared.anew++;
+            }
+            else
+            {
+                VkClearValue value{};
+                value.color = ColourOf(packed);
+                if (!ClearArea(target, value, { { 0, 0 }, { width * target.scale, height * target.scale } })) continue;
+                cleared.part++;
+            }
+            PassTimesMark("colour cleared by the title's idiom %ux%u of %ux%u %ux", width * target.scale,
+                          height * target.scale, target.width * target.scale, target.height * target.scale,
+                          unsigned(target.samples));
         }
+        return cleared;
     }
 
     Target* FindTarget(const TargetKey& key)

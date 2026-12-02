@@ -526,31 +526,15 @@ namespace vk::renderer::detail
     // The alpha function a draw is made with, 7 (always) for none: the title's when its alpha
     // test is on, and none in depth-only mode, where the console runs no pixel shader.
     //
-    // Also the title's function, though it left the test off, for a draw that is a depth
-    // prepass of cut-out geometry by its own shape: colour+depth mode, every colour channel
-    // masked, and a pixel program that writes an alpha and nothing else, so that nothing it
-    // computes is kept but what the alpha test could make of it. World at War draws the
-    // depth of its palms and banana plants so, with the test left off in the state and the
-    // function and reference of the alpha-tested draws before it still in the registers
-    // (GREATEREQUAL against 128/255; the cards are blended in the lit pass after it with
-    // GREATER 0). Drawn as the state says, the prepass writes the depth of the whole card:
-    // the sky, drawn afterwards at depth 0 under GEQUAL, cannot draw where the card has no
-    // leaf, and those pixels keep what the surface held -- black from the title's clear
-    // where it reaches the surface, white where it does not (the wide half of the clearing
-    // pair is drawn into the 1x surface of the same row when there is one, and the frames of
-    // bloom pile up on the pixels nothing draws). Xenia's pictures of the same scenes have
-    // the sky between the fronds, so the console tests. A function that keeps what the alpha
-    // is below (LESS) is not a prepass's and is not taken.
-    uint32_t AlphaFunction(const gpu::RegisterFile& r, gpu::EdramMode mode, const shader::Translation& pixel)
+    // Nothing is added to what the title set. World at War's palms have a depth prepass with
+    // every colour channel masked, the test off and the function of the draws before it left
+    // in the register; it cuts the leaves out by its program's own kill (waw-recomp#1), and
+    // was once tested here under that left-over function, before that kill was built.
+    uint32_t AlphaFunction(const gpu::RegisterFile& r, gpu::EdramMode mode)
     {
         if (mode == gpu::EdramMode::DepthOnly) return 7;
         const gpu::ColorControl control{ r[gpu::RB_COLORCONTROL] };
-        if (control.AlphaTest()) return control.AlphaFunc();
-        const uint32_t function = control.AlphaFunc();
-        if (mode == gpu::EdramMode::ColorDepth && !(r[gpu::RB_COLOR_MASK] & 0xF) &&
-            pixel.colourMask == 1 && pixel.colourComponents[0] == 8 && (function == 4 || function == 6))
-            return function;
-        return 7;
+        return control.AlphaTest() ? control.AlphaFunc() : 7;
     }
 
     // Whether a draw leaves no colour behind, whatever its pixel shader
@@ -565,7 +549,7 @@ namespace vk::renderer::detail
         if (r[gpu::RB_COLOR_MASK] & 0xF) return false;
         const gpu::ColorControl control{ r[gpu::RB_COLORCONTROL] };
         return !pixel.kills && !pixel.writesDepth && !pixel.writesMemory && !control.AlphaToMask() &&
-               AlphaFunction(r, mode, pixel) == 7;
+               AlphaFunction(r, mode) == 7;
     }
 
     // Why the shaders an object was drawn with, `beforeVertex` and
@@ -665,8 +649,7 @@ void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall
     // where the device is given those (State::untestedPrograms).
     if (g.untestedPrograms)
     {
-        const bool tested =
-            AlphaFunction(r, gpu::EdramMode(r[gpu::RB_MODECONTROL] & 7), pixel->translation) != 7;
+        const bool tested = AlphaFunction(r, gpu::EdramMode(r[gpu::RB_MODECONTROL] & 7)) != 7;
         if (pixel->translation.kills) PassTimesCount("draws of a pixel program with a kill of its own");
         else if (tested) PassTimesCount("draws with the alpha test on");
         else
@@ -794,7 +777,8 @@ void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall
     if (clearRectangles && edramMode == gpu::EdramMode::DepthOnly)
     {
         if (!BeginFrame()) { Skip("no command buffer"); return; }
-        if (TracingClears(1)) TraceRectangles(r, call, vertex->translation, "depth-only clear");
+        const bool traced = TracingClears(1);
+        if (traced) TraceRectangles(r, call, vertex->translation, "depth-only clear");
         ClearAliasedDepth(depthInfo.BaseTile());
         // What the rectangle leaves in the tiles, for a colour surface that
         // lives in them (ClearAliasedColour). The depth is the rectangle's
@@ -823,16 +807,26 @@ void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall
             }
             if (viewportControl.ZScale()) z *= std::bit_cast<float>(r[gpu::PA_CL_VPORT_XSCALE + 4]);
             if (viewportControl.ZOffset()) z += std::bit_cast<float>(r[gpu::PA_CL_VPORT_XSCALE + 5]);
-            // A tile is 80 samples by 16; 2x doubles the rows, 4x the columns too.
-            const uint32_t across = surface.Pitch() << (surface.MsaaSamples() == 2 ? 1 : 0);
-            const uint32_t tilesPerRow = (across + 79) / 80;
-            if (left <= 0.0f && top <= 0.0f && right >= float(surface.Pitch()) &&
-                bottom > 0.0f && bottom <= 8192.0f)
+            // A tile is 80 samples by 16; 2x doubles the rows, 4x the columns too. The
+            // rectangle is from the surface's first sample; how far it reaches is the
+            // part of a colour image there it clears (D3D's Clear of a surface that is
+            // not a whole number of tiles covers the whole ones so).
+            const uint32_t wide = surface.MsaaSamples() == 2 ? 1 : 0, tall = surface.MsaaSamples() ? 1 : 0;
+            const uint32_t tilesPerRow = ((surface.Pitch() << wide) + 79) / 80;
+            if (left <= 0.0f && top <= 0.0f && right > 0.0f && bottom > 0.0f && bottom <= 8192.0f)
             {
-                const uint32_t down = uint32_t(bottom) << (surface.MsaaSamples() ? 1 : 0);
+                const uint32_t across = uint32_t(std::min(right, float(surface.Pitch()))) << wide;
+                const uint32_t down = uint32_t(bottom) << tall;
                 const uint32_t depth = uint32_t(std::lround(double(std::clamp(z, 0.0f, 1.0f)) * 0xFFFFFF));
-                ClearAliasedColour(depthInfo.BaseTile(), tilesPerRow, down / 16,
-                                   depth << 8 | stencil.Reference());
+                const AliasedClears cleared =
+                    ClearAliasedColour(depthInfo.BaseTile(), tilesPerRow, across, down,
+                                       right >= float(surface.Pitch()), depth << 8 | stencil.Reference());
+                g.coloursClearedWhole += cleared.whole;
+                g.coloursClearedAnew += cleared.anew;
+                g.coloursClearedInPart += cleared.part;
+                if (traced)
+                    LOGK("clear:   %08X over %ux%u samples: %u colour image(s) there cleared whole, %u in part",
+                         depth << 8 | stencil.Reference(), across, down, cleared.whole, cleared.part);
             }
         }
         Skip("EDRAM depth clear");
@@ -854,9 +848,26 @@ void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall
     // over exactly the columns it names on the hardware. That surface is the
     // one with the *lowest* sample count: the idiom doubles the count to halve
     // the pitch.
+    //
+    // Unless the half before it says otherwise. The pair is two consecutive
+    // draws, the columns left over first, and those name the surface the
+    // title is clearing: World at War's scene is 2x at tile 0 with pitch 1040,
+    // where its shadow maps' 1x surface of the same pitch also is, and the
+    // wide half of the scene's clear went into the shadow maps' (a rendering
+    // instance a frame over a surface nothing reads, with a depth image made
+    // for it alone) while the scene's own was cleared over its last
+    // sixty-four columns. The wide half goes where the half before it went.
     uint32_t usePitch = surface.Pitch();
     uint32_t useSamples = surface.MsaaSamples();
-    if (clearRectangles)
+    uint32_t lowestPitch = usePitch, lowestSamples = useSamples;
+    bool paired = false;
+    if (clearRectangles && g.clearHalf.draw == g.draws)
+    {
+        // Made again in the next slot (Draw): where it was going.
+        usePitch = g.clearHalf.usedPitch;
+        useSamples = g.clearHalf.usedSamples;
+    }
+    else if (clearRectangles)
     {
         const uint32_t row = surface.Pitch() << surface.MsaaSamples();
         const uint32_t format = uint32_t(ColourFormatFor(colour.Format()));
@@ -866,28 +877,41 @@ void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall
         // into so (pitch 560 at 1x, 280 at 4x); left to an image of its
         // own, the clear never reached the surface, and each view was what
         // the effects of every frame so far had added up to: white.
-        const auto sameRow = [&](const TargetKey& key) {
-            return (key.pitch << key.samples) == row ||
-                   (key.samples == 0 && surface.MsaaSamples() == 2 && key.pitch == surface.Pitch() * 2);
+        const auto sameRow = [&](uint32_t pitch, uint32_t samples) {
+            return (pitch << samples) == row ||
+                   (samples == 0 && surface.MsaaSamples() == 2 && pitch == surface.Pitch() * 2);
         };
         for (const auto& [key, target] : g.targets)
             if (!key.depth && key.baseTile == colour.BaseTile() && key.format == format &&
-                key.samples < useSamples && sameRow(key) &&
+                key.samples < lowestSamples && sameRow(key.pitch, key.samples) &&
                 key.scale == PassScale(r[gpu::RB_DEPTH_INFO], key.samples))
             {
-                if (key.samples == 0 && (key.pitch << key.samples) != row)
-                {
-                    static bool said = false;
-                    if (!said)
-                    {
-                        said = true;
-                        LOGI("renderer: a 4x clear of pitch %u at tile %u is drawn into the 1x surface of"
-                             " pitch %u there", surface.Pitch(), colour.BaseTile(), key.pitch);
-                    }
-                }
-                usePitch = key.pitch;
-                useSamples = key.samples;
+                lowestPitch = key.pitch;
+                lowestSamples = key.samples;
             }
+        const State::ClearHalf& before = g.clearHalf;
+        paired = before.draw + 1 == g.draws && before.colourTile == colour.BaseTile() &&
+                 before.depthTile == depthInfo.BaseTile() && before.format == format &&
+                 before.samples < surface.MsaaSamples() && sameRow(before.pitch, before.samples);
+        usePitch = paired ? before.usedPitch : lowestPitch;
+        useSamples = paired ? before.usedSamples : lowestSamples;
+        if (paired)
+        {
+            g.clearsPaired++;
+            if (usePitch != lowestPitch || useSamples != lowestSamples) g.clearsPairedElsewhere++;
+        }
+        if (useSamples == 0 && (usePitch << useSamples) != row)
+        {
+            static bool said = false;
+            if (!said)
+            {
+                said = true;
+                LOGI("renderer: a 4x clear of pitch %u at tile %u is drawn into the 1x surface of"
+                     " pitch %u there", surface.Pitch(), colour.BaseTile(), usePitch);
+            }
+        }
+        g.clearHalf = { g.draws, colour.BaseTile(), depthInfo.BaseTile(), format, surface.Pitch(),
+                        surface.MsaaSamples(), usePitch, useSamples };
     }
 
     // MW2_TRACE_CLEARS=1: what each clearing rectangle names and where it goes; =2: every
@@ -898,7 +922,12 @@ void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall
                           TracingClears(2))
     {
         TraceRectangles(r, call, vertex->translation, clearRectangles ? "colour+depth clear" : "rectangles");
-        if (clearRectangles) LOGK("clear:   drawn into pitch %u %ux", usePitch, 1u << useSamples);
+        if (clearRectangles && paired && (usePitch != lowestPitch || useSamples != lowestSamples))
+            LOGK("clear:   drawn into pitch %u %ux, where the half before it went (the lowest sample count's"
+                 " surface of the row: pitch %u %ux)", usePitch, 1u << useSamples, lowestPitch, 1u << lowestSamples);
+        else if (clearRectangles)
+            LOGK("clear:   drawn into pitch %u %ux%s", usePitch, 1u << useSamples,
+                 paired ? ", where the half before it went" : "");
     }
 
     // A surface has a pitch but no height: how tall it is only shows in the region
@@ -1068,10 +1097,14 @@ void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall
     // fetch constants after rewriting, the vertices they name, and the first
     // float constants. A sprite the title projects on the CPU carries its clip
     // positions in the vertex data itself, so "why is this quad a fifth of the
-    // screen" is answered here, without a capture.
+    // screen" is answered here, without a capture. MW2_TRACE_SHADER_CONSTANTS=1
+    // adds every other float constant either program reads (`c` the vertex
+    // window's, `p` the pixel window's); MW2_TRACE_SHADER_VERTS_MAX=<n> is how
+    // many draws are told (24).
     const bool named = diag::kOn && TracedShaders().Names(call.vertexHash, call.pixelHash);
     if (named) g.vertsMatched++;
-    if (named && DiagnoseHere() && g.vertsTraced < 24)
+    static const uint64_t tracedMost = diag::kOn ? diag::Number("MW2_TRACE_SHADER_VERTS_MAX", 24) : 0;
+    if (named && DiagnoseHere() && g.vertsTraced < tracedMost)
     {
         g.vertsTraced++;
         const auto viewportTerm = [&](uint32_t i) {
@@ -1098,6 +1131,18 @@ void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall
         for (uint32_t row = 0; row < 8; row++)
             LOGK("verts:   c%-2u %9.4f %9.4f %9.4f %9.4f", row,
                  c[row * 4], c[row * 4 + 1], c[row * 4 + 2], c[row * 4 + 3]);
+        if (diag::Flag("MW2_TRACE_SHADER_CONSTANTS"))
+        {
+            const auto rows = [&](const char* letter, const float* values, uint32_t from, uint32_t to) {
+                for (uint32_t row = from; row < to; row++)
+                    LOGK("verts:   %s%-3u %.9g %.9g %.9g %.9g", letter, row, double(values[row * 4]),
+                         double(values[row * 4 + 1]), double(values[row * 4 + 2]), double(values[row * 4 + 3]));
+            };
+            rows("c", c, 8, std::min(vertex->translation.constantsRead, 256u - window));
+            const uint32_t pixelWindow = std::min(gpu::ConstantWindow{ r[gpu::SQ_PS_CONST] }.Base(), 256u);
+            rows("p", reinterpret_cast<const float*>(&r.values[gpu::kConstantBaseAlu + pixelWindow * 4]), 0,
+                 std::min(pixel->translation.constantsRead, 512u - pixelWindow));
+        }
         const uint32_t* fetch = reinterpret_cast<const uint32_t*>(ArenaAt(constants.fetch));
         for (uint32_t slot = 0; slot < 96; slot++)
         {
@@ -1145,8 +1190,47 @@ void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall
         { Skip("the shader asked to be skipped"); return; }
     }
 
+    // A rectangle list in window coordinates drawn with the title's clipping off
+    // (PA_CL_CLIP_CNTL) is drawn with its vertex program's depth clamped into the clip
+    // volume (bindings::UnclippedProgram): the console clips nothing then and clamps the
+    // depth to the viewport's range, and here a depth outside it takes the rectangle
+    // with it. D3D's Clear is such: the strips it draws in colour round the tiles it
+    // clears whole are at a depth a rounding below nought.
+    uint64_t vertexName = call.vertexHash;
+    if (call.primitive == 8 && !viewportControl.XScale() && !viewportControl.YScale() &&
+        (r[gpu::PA_CL_CLIP_CNTL] & 0x10000))
+    {
+        const uint64_t name = bindings::UnclippedProgram(call.vertexHash);
+        if (const Shader* unclipped = ShaderFor(shader::Type::Vertex, name, call.vertexCode, call.vertexWords))
+        {
+            vertex = unclipped;
+            vertexName = name;
+        }
+        g.unclippedRectangles++;
+        if constexpr (diag::kOn)
+        {
+            // Those the clamp changes: a corner's depth outside 0..1, read as D3D's
+            // Clear lays a vertex out (the position first).
+            const uint32_t slot = uint32_t(std::countr_zero(vertex->translation.vertexFetchPairs[0]));
+            const uint32_t stride = slot < 32 ? vertex->translation.vertexFetchStride[slot] : 0;
+            const uint32_t* fetch = &r.values[gpu::kConstantBaseFetch + (slot & 31) * 2];
+            const uint32_t va = stride >= 3 && (fetch[0] & 3) == 3 ? kernel::FromPhysical(fetch[0] & ~3u) : 0;
+            bool outside = false;
+            for (uint32_t corner = 0; va && !call.indexed && corner < call.indexCount &&
+                                      ((fetch[1] >> 2) & 0xFFFFFF) >= (corner + 1) * stride; corner++)
+            {
+                uint32_t word;
+                std::memcpy(&word, guest::Base() + va + (corner * stride + 2) * 4, sizeof word);
+                const float z = std::bit_cast<float>(__builtin_bswap32(word));
+                outside |= !(z >= 0.0f && z <= 1.0f);
+            }
+            if (outside) g.unclippedOutside++;
+        }
+    }
+    if (vertex->translation.unwrittenActs || pixel->translation.unwrittenActs) g.unwrittenActDraws++;
+
     PipelineKey key;
-    key.vertexShader = call.vertexHash;
+    key.vertexShader = vertexName;
     key.pixelShader = depthOnly ? NoPixelHash() : pixelName;
     key.colourFormat = uint32_t(colourTarget->format);
     key.depthFormat = uint32_t(depthTarget->format);
@@ -1461,15 +1545,7 @@ void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall
     // for which D3D9 loads nothing, and the draws run under whatever shader the
     // command stream loaded last.
     {
-        const gpu::ColorControl control{ r[gpu::RB_COLORCONTROL] };
-        const uint32_t alphaFunction = AlphaFunction(r, edramMode, pixel->translation);
-        if (diag::kOn && alphaFunction != 7 && !control.AlphaTest())
-        {
-            g.alphaOnlyPrepasses++;
-            if (depthState.ZWrite()) g.alphaOnlyDepthWrites++;
-            if (depthState.StencilEnable()) g.alphaOnlyStencil++;
-            if (r[gpu::RB_BLENDCONTROL0] != 0x00010001) g.alphaOnlyBlended++;
-        }
+        const uint32_t alphaFunction = AlphaFunction(r, edramMode);
         // Two to the power of the target's exponent bias, built by moving the
         // exponent of 1.0f rather than by calling powf on the draw path.
         const int32_t bias = std::clamp(colour.ExpBias(), -31, 31);

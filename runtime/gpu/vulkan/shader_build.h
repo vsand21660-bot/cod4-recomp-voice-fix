@@ -73,8 +73,10 @@ namespace vk::shaders
     // slots a pixel program undoes the console's gamma curve in
     // (bindings::ReadBackProgram); none for a program as the title loads it.
     // `untested`: without the alpha test (bindings::UntestedProgram).
+    // `unclipped`: a vertex program with its depth clamped into the clip
+    // volume (bindings::UnclippedProgram).
     Built Build(shader::Type type, const uint32_t* code, size_t words, bool scaled, VkFormat depthFormat,
-                uint32_t readBack = 0, bool untested = false);
+                uint32_t readBack = 0, bool untested = false, bool unclipped = false);
     void Destroy(Built& built);
 }
 #endif

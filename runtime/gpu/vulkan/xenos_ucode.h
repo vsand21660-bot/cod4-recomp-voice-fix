@@ -233,6 +233,16 @@ namespace xenos
         }
 
         VectorOpcode Vector() const     { return VectorOpcode(Bits(w2, 24, 5)); }
+        // A vector operation that does more than compute its result: a kill discards the
+        // pixel and a push sets the predicate, and each does so whether or not the
+        // instruction names a register for the number it also produces (Xenia's
+        // changed_state: an instruction with empty write masks is a no-op only when
+        // its vector operation changes no state). maxa sets the address register the
+        // same way and is not among them: the translator has no vector maxa at all.
+        bool VectorActs() const
+        {
+            return Vector() >= VectorOpcode::SetpEqPush && Vector() <= VectorOpcode::KillNe;
+        }
 
         // The mulsc/addsc/subsc family read a constant alongside a *temporary*, and
         // it is the temporary whose index is assembled from bits scattered across

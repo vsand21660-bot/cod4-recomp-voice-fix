@@ -230,7 +230,7 @@ walking to it.
 | `MW2_TRACE_FRAME=<n>` | | narrates n frames' render targets and resolves |
 | `MW2_TRACE_RENDER_AFTER=<frames>` | | where the traces below start, unless the walk arrives first |
 | `MW2_TRACE_PASSES=<n>` | | a frame's passes in order: target, colour mask, depth state, scissor |
-| `MW2_TRACE_SHADER_VERTS=<hex>[,...]` | | for draws with those shaders: the first float constants, the fetch constants and the vertices they name |
+| `MW2_TRACE_SHADER_VERTS=<hex>[,...]` | | for draws with those shaders: the first float constants, the fetch constants and the vertices they name (the first 24 such draws; `MW2_TRACE_SHADER_VERTS_MAX=<n>` for more). `MW2_TRACE_SHADER_CONSTANTS=1` adds every other float constant either program reads (`c` the vertex window's, `p` the pixel window's) |
 | `MW2_RENDER=0` | | executes and counts the stream but draws nothing |
 | `MW2_ONLY_SHADER=<hex>[,...]`, `MW2_SKIP_SHADER=<hex>[,...]` | | draws only, or all but, the draws using those shaders |
 | `MW2_NO_CULL=1`, `MW2_NO_DEPTH_TEST=1`, `MW2_NO_STENCIL_TEST=1` | | take culling, the depth test or the stencil test out of every pipeline: for telling whether what is missing was drawn and failed it |

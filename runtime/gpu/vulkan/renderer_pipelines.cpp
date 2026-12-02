@@ -103,7 +103,9 @@ namespace vk::renderer::detail
     // microcode's, or for a pixel program built to undo the console's gamma
     // curve in some slots the name that says which (bindings::ReadBackProgram):
     // from a draw of a program known to read such a copy (Shader::readBack),
-    // or from the shader cache, which then tells the program as loaded.
+    // or from the shader cache, which then tells the program as loaded. A
+    // vertex program's is the microcode's, or that of the one built with its
+    // depth clamped (bindings::UnclippedProgram).
     const Shader* ShaderFor(shader::Type type, uint64_t hash, const uint32_t* code, size_t words)
     {
         if (!code || !words) return nullptr;
@@ -126,6 +128,7 @@ namespace vk::renderer::detail
         uint32_t readBack = 0;
         bool untested = false;
         const uint64_t program = vk::renderer::ShaderHash(code, words);
+        const bool unclipped = type == shader::Type::Vertex && hash == bindings::UnclippedProgram(program);
         if (type != shader::Type::Pixel) readBack = 0;
         else if (!bindings::ReadBackSlots(hash, program, readBack))
         {
@@ -135,11 +138,11 @@ namespace vk::renderer::detail
             if (!untested) readBack = 0;
         }
         Shader entry;
-        if (readBack || untested || !TakePrepared(hash, entry))
+        if (readBack || untested || unclipped || !TakePrepared(hash, entry))
         {
             stutters::Timed timed(stutters::kShaders);
             const auto translateStart = std::chrono::steady_clock::now();
-            entry = BuildShader(type, code, words, readBack, untested);
+            entry = BuildShader(type, code, words, readBack, untested, unclipped);
             const uint64_t took = uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(
                 std::chrono::steady_clock::now() - translateStart).count());
             g.translateMicroseconds += took;
@@ -153,6 +156,11 @@ namespace vk::renderer::detail
                  (unsigned long long)hash,
                  entry.translation.ok ? "driver refused the module"
                                       : entry.translation.error.c_str());
+        if constexpr (diag::kOn)
+            if (ok && entry.translation.unwrittenActs)
+                LOGI("renderer: %s program %016llX has %u vector kill(s) or predicate push(es) that name no register",
+                     type == shader::Type::Vertex ? "vertex" : "pixel", (unsigned long long)hash,
+                     entry.translation.unwrittenActs);
         std::lock_guard lock(g_shadersMutex);
         auto& stored = g.shaders.emplace(hash, std::move(entry)).first->second;
         if (readBack) AddReadBack(program, readBack);

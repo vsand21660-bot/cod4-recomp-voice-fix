@@ -1128,12 +1128,19 @@ void vk::renderer::Report()
         LOGI("renderer: %llu draws ran the shader MW2_TRACE_SHADER_VERTS named,"
              " %llu of them where the dump was asked for",
              (unsigned long long)g.vertsMatched, (unsigned long long)g.vertsTraced);
-    if (g.alphaOnlyPrepasses)
-        LOGI("renderer: %llu draws of a pixel program that writes an alpha and no colour, every colour"
-             " channel masked, were made with the alpha test the title left off: %llu wrote depth, %llu had"
-             " the stencil on, %llu had a blend set",
-             (unsigned long long)g.alphaOnlyPrepasses, (unsigned long long)g.alphaOnlyDepthWrites,
-             (unsigned long long)g.alphaOnlyStencil, (unsigned long long)g.alphaOnlyBlended);
+    // Always said, so that a run with none of them says so too.
+    LOGI("renderer: clears: %llu wide halves of a clearing pair were drawn where the half before them went,"
+         " %llu of them elsewhere than the lowest sample count's surface of the row; a depth-only rectangle"
+         " cleared a colour image over its tiles whole %llu times (%llu of them where the rule before this"
+         " one left it) and in part %llu times",
+         (unsigned long long)g.clearsPaired, (unsigned long long)g.clearsPairedElsewhere,
+         (unsigned long long)g.coloursClearedWhole, (unsigned long long)g.coloursClearedAnew,
+         (unsigned long long)g.coloursClearedInPart);
+    LOGI("renderer: %llu rectangle lists in window coordinates were drawn with the title's clipping off,"
+         " their depth clamped into the clip volume: %llu of them had a corner's depth outside 0..1;"
+         " %llu draws were of a pixel program with a vector kill or predicate push that names no register",
+         (unsigned long long)g.unclippedRectangles, (unsigned long long)g.unclippedOutside,
+         (unsigned long long)g.unwrittenActDraws);
     if (g.keptPeak)
         LOGI("renderer: vertex data kept from frame to frame took %u KB of a slot's %u KB at most; a slot let"
              " what it had not drawn from lately go %llu times, all of it %llu times", g.keptPeak >> 10,

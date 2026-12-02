@@ -82,11 +82,27 @@ dependencies.
     depth << 8 | stencil reference, which read as `8_8_8_8` is the clear
     colour (z 0xFF0000 / 0xFFFFFF and reference 0 are opaque black). MW3
     clears its interface this way once a frame and in no other. An
-    `8_8_8_8` image at that base tile, with as many tiles a row and no more
-    rows than the rectangle, is cleared to those bits (`ClearAliasedColour`).
+    `8_8_8_8` image at that base tile with as many tiles a row is cleared to
+    those bits (`ClearAliasedColour`) over what the rectangle covers of it:
+    all of it where the rectangle reaches that far, and otherwise that many
+    columns and rows from its first sample. World at War clears the 256x150
+    surface its sea's reflection is blended into so, 240x144 of it (the
+    tiles the surface covers whole); the rest is the strips below.
+  - **The strips round the whole tiles.** D3D's `Clear` of a surface that is
+    not a whole number of tiles draws the columns and rows the rectangle
+    above leaves as a rectangle list in colour, in window coordinates, with
+    clipping off (`PA_CL_CLIP_CNTL` bit 16) and at a depth a rounding below
+    nought (-3.7e-9). The console clips nothing then and clamps the depth to
+    the viewport's range; Vulkan clips the list away. A rectangle list in
+    window coordinates drawn with clipping off is drawn with its vertex
+    program built to clamp the depth into 0..w (`bindings::UnclippedProgram`,
+    `shader::Translate`'s `unclipped`).
   - In colour+depth mode, each half is drawn into the colour surface with the
     lowest sample count at that tile and format whose `pitch << samples` spans
-    the same row.
+    the same row -- but the wide half of a pair goes where the half drawn
+    just before it went (`State::clearHalf`): World at War's scene is 2x at
+    tile 0 with pitch 1040, where the 1x surface of its shadow maps also is,
+    and the half before names the scene's.
 - **Ordinary draws.** Nothing clears through a load op.
 
 ## A draw
@@ -149,16 +165,16 @@ float except where all three corners agree (packed colours).
   (`D24FS8`) or 2^24 - 1 (`D24S8`), and the slope is divided by 16.
 - **Alpha test** runs in the pixel shader, and is forced to `ALWAYS` in
   depth-only mode, where the console runs no pixel shader. Shadow casters have
-  none and would otherwise run whatever the stream loaded last. One draw is
-  tested though the title left the test off (`AlphaFunction`): in colour+depth
-  mode, every colour channel masked, with a pixel program whose only export is
-  an alpha (`Translation::colourComponents`), under a GREATER or GEQUAL
-  function. World at War's palms and banana plants have their depth prepass so,
-  under the function and reference of the alpha-tested draws before it
-  (GEQUAL 128/255); untested it writes the depth of the whole card, the sky
-  (depth 0, GEQUAL) cannot draw where the card has no leaf, and the card's
-  gaps keep what the surface held (waw-recomp#1). The count is in the end-of-run
-  report.
+  none and would otherwise run whatever the stream loaded last. No test is
+  added where the title has it off (`AlphaFunction`): World at War's palms
+  and banana plants have a depth prepass in colour+depth mode with every
+  colour channel masked, the test off and the function of the draws before
+  it left in the register (GEQUAL 128/255), and its pixel program cuts the
+  leaves out by a kill of its own, in an instruction that names no register
+  ([shaders.md](shaders.md), waw-recomp#1). While that kill was not built
+  the prepass wrote the depth of the whole card, the sky (depth 0, GEQUAL)
+  could not draw where a card has no leaf, and the gaps kept what the
+  surface held.
 - **A draw that writes no colour** is not drawn with the pixel shader the
   stream loaded last. In depth-only mode, and with every channel masked when
   the shader neither kills, nor writes depth or memory, nor has its alpha

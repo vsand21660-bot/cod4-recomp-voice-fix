@@ -636,6 +636,20 @@ the sampler comes from the fetch constant alone.
   vertex shader applies `xy = xy * scale + offset * w` from the draw's record —
   the identity when the viewport transform is on, `2 * window / size - 1`
   otherwise. MW2's EDRAM clears depend on this.
+- **Clipping off.** A rectangle list in window coordinates that the title
+  draws with clipping off (`PA_CL_CLIP_CNTL` bit 16) uses a second build of
+  its vertex program (`unclipped`, named `bindings::UnclippedProgram`) that
+  clamps the depth into 0..w: the console clips nothing there and clamps the
+  depth to the viewport's range, and D3D's `Clear` draws strips at a depth
+  of -3.7e-9.
+- **A kill or a predicate push with no destination.** The vector unit's
+  result is not built when the instruction writes none of it, except for
+  `kill_*` and `setp_*_push`, which discard the pixel and set the predicate
+  whatever the write mask says (`xenos::Alu::VectorActs`; Xenia's
+  `changed_state`). The title's compiler writes `clip()` and the test of an
+  `if` with both masks empty: World at War's sea and the depth prepass of its
+  palms end in such a kill. `Translation::unwrittenActs` counts them, and
+  `tools/xenos_isa.py` prints them (it printed `nop`).
 
 ## Validating a translation
 

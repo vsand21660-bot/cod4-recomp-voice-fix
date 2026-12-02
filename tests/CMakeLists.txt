@@ -271,6 +271,19 @@ add_executable(predicated-setp-test
 target_include_directories(predicated-setp-test PRIVATE "${MW2_RUNTIME}/gpu/vulkan")
 add_test(NAME predicated-setp COMMAND predicated-setp-test)
 
+# ---- a kill or push with no destination; a depth clamped where asked --------
+# A vector kill discards and a predicate push sets the predicate though the
+# instruction names no register (World at War's sea ends in such a kill:
+# unbuilt, the pixels it discards were written black). A vertex program built
+# `unclipped` clamps its depth into the clip volume, for the rectangles a
+# title draws in window coordinates with clipping off (D3D's Clear).
+add_executable(unwritten-acts-test
+    "${CMAKE_CURRENT_SOURCE_DIR}/unwritten_acts_test.cpp"
+    "${MW2_RUNTIME}/gpu/vulkan/shader_translator.cpp"
+    "${MW2_RUNTIME}/gpu/vulkan/spirv.cpp")
+target_include_directories(unwritten-acts-test PRIVATE "${MW2_RUNTIME}/gpu/vulkan")
+add_test(NAME unwritten-acts COMMAND unwritten-acts-test)
+
 # ---- what a device sustains ------------------------------------------------
 # The rule that holds a run to the frame rate its device keeps and gives it
 # the sun's shadows when its frames have room for them (runtime/adaptive.h):
