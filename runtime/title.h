@@ -1235,6 +1235,18 @@
 #define T_USERCMD_WEAPON_SHIFT    24u
 #define T_USERCMD_MOVE            0x16u
 
+// The view turned by an angle (mouse_look.cpp), as the campaign's block
+// below has it: AimAssist_UpdateGamePadInput is sub_821252A8, called by
+// CL_GamepadMove (sub_821ADF78), the first client's aim assist state is at
+// 8249E190 and its turn rates (sub_821245A0) read the Sensitivity option out
+// of the settings of the controller the local client is on.
+#define T_AimAssist_UpdateInput 821252A8   // (input, output)
+#define T_AIM_INPUT_LOCAL_CLIENT  40u
+#define T_DATA_AimAssistState     0x8249E190u
+#define T_AIMASSIST_FOV_SCALE     96u
+#define T_CL_ControllerOf       821B2848   // (local client) -> its controller, -1 for none
+#define T_Gamepad_Settings      822D4EC0   // (controller) -> its settings, the Sensitivity option at +4
+
 // Unlocks (iw3_unlock_all.cpp, MW2_UNLOCK_ALL), as Call of Duty 4's
 // multiplayer has them: the one caller of the three operators, the stat read
 // of `stat` (inlined in that caller here) and `statRangeAnyBitsSet`
@@ -1362,6 +1374,26 @@
 #define T_CLIENT_VALID            0u
 #define T_CLIENT_ORIGIN           0u
 #define T_CLIENT_ANGLES           0u
+
+// ---- the view turned by an angle (mouse_look.cpp) ----
+// As Call of Duty 4's block has it, in the next branch of the same engine:
+// AimAssist_UpdateGamePadInput (sub_820D24D0, called by CL_GamepadMove,
+// sub_822C8CF0) has the same input (the pitch at +4, the yaw at +16 and the
+// local client at +40) and output (the pitch at +0, the yaw at +4). Found by
+// its shape, as no run of Call of Duty 4's instructions matches it: the two
+// floats copied from the input to the output, the local client times 3644
+// (Call of Duty 4: 3636) into the aim assist states at 824BDA10, and five
+// functions called after it with (input, output). The first of them
+// (sub_820D17A8) is the turn rates: it blends the hip's and the sight's by
+// how far the sight is up (+104), multiplies the result by the zoom factor
+// at +96 and by the Sensitivity option, which it reads out of the settings
+// of the controller the local client is on (the two functions below).
+#define T_AimAssist_UpdateInput 820D24D0   // (input, output)
+#define T_AIM_INPUT_LOCAL_CLIENT  40u
+#define T_DATA_AimAssistState     0x824BDA10u
+#define T_AIMASSIST_FOV_SCALE     96u
+#define T_CL_ControllerOf       822CB610   // (local client) -> its controller, -1 for none
+#define T_Gamepad_Settings      82294C68   // (controller) -> its settings, the Sensitivity option at +4
 
 // Unlocks (iw3_unlock_all.cpp, MW2_UNLOCK_ALL): the menus' operators as the
 // multiplayer's block has them, found the same way; the co-op lobbies read

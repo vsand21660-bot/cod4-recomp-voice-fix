@@ -191,6 +191,57 @@ executables beside it, `options.txt`), `MW2_REPORT=1`:
 The app's unit tests run for this flavour as for the others
 (`gradlew :app:testWawTu0DebugUnitTest`).
 
+### Looking by touch and by mouse (waw#2, 2 December 2026)
+
+`runtime/mouse_look.cpp`'s hook on `AimAssist_UpdateGamePadInput` (the function
+`CL_GamepadMove` gives the view's two angles to once a frame) is defined for both
+executables in `runtime/title.h`, so a finger, the gyroscope and the Windows mouse
+turn the view by an angle, as in the other ports. Until then World at War's touch
+look drove the right stick (waw-recomp#2).
+
+| | State | Evidence |
+|---|---|---|
+| The function, found by its shape in the two recompiled trees (the 5 `mr r4,rX; mr r3,rY` calls after two float copies input +4, +16 to output +0, +4 and a local client x 3644): campaign `sub_820D24D0`, multiplayer `sub_821252A8`, one caller each (`CL_GamepadMove`, `sub_822C8CF0` and `sub_821ADF78`, which also call `CL_ControllerOf` and `Gamepad_Settings`) | **derived**, then **verified** by the rows below | `D:\recomp\WawTouchLook\scratch\find_pattern2.py` |
+| The turn rates (`sub_820D17A8`, MP `sub_821245A0`): zoom factor at +96 of the state, sight blend at +104, the Sensitivity option at +4 of the controller's settings (campaign `sub_822CB610` and `sub_82294C68`, multiplayer `sub_821B2848` and `sub_822D4EC0`) | **derived**; the zoom is **verified** (0.9063 in Zombies and Semper Fi, 0.732 in Dome, as the `look:` lines say) | `ev\flip-look-*\game.log` |
+| Retroid Pocket Flip 2 (Adreno 650, 60 Hz), `tools/touch_look.py` waw-zombies, waw-campaign (Semper Fi) and waw-bots (Dome): 2 cm turned 25.96 of 25.96 asked at 2 s, 0.3 s and 0.06 s, right and left; 1 cm 13.02; 1 mm over 1 s 1.28; ten there and back 0.000 left over, ten seconds untouched 0.000; aiming 11.76 of 12.98 (zoom 0.9063), Dome 9.50 (0.732); Fire held and dragged -24.4 right, 12.2 down; the movement waited 17 to 27 ms | **verified** | `D:\recomp\WawTouchLook\ev\flip-look-waw-zombies`, `flip-look-waw-campaign`, `flip-look-waw-bots` (`run.log`, `report.json`, `game.log`) |
+| Windows (`waw.exe`, `wawmp.exe`; `MW2_TRACE_LOOK=1`, `MW2_INPUT_SCRIPT` `turn<dx>/<dy>`): Dome, 1000 counts right 110.0000 degrees, 300 down 33.0000, with the sights up (zoom 0.732) 80.52; Nazi Zombies 109.2 and 32.7 (its first 1000 counts turned 63: pending counts older than a quarter second are dropped, and the level was still hitching at the start of play: inferred, not rerun); the Sensitivity option read as 1.0. Dome's dumped frames turn with the angles (right, back, down, the sights up) | **verified** | `ev\pc\mpdome3\run.log`, `sheet.png`; `ev\pc\zombies\run.log` (`MW2_NETWORK=lan`, `MW2_NAME` for the multiplayer: without them the match ends in `XBOXLIVE_SIGNEDOUTOFLIVE` or stays at the team menu) |
+| `T_AimAssist_TurnByStick` | **not needed, derived**: no script builtin reads the right stick (`getnormalizedmovement` is in the table, `getnormalizedcameramovement` is not; the helicopter dvars are Call of Duty 4's too), and a turret's or a vehicle's view comes from the view's angles, which the hook feeds. Not played: the tank, the PBY and the turret scenes | |
+
+The APK that was run on the phone (`com.waw.recomp.wtl`) was built before
+`T_CL_ControllerOf` and `T_Gamepad_Settings` were added; they are reached only
+by the mouse (Windows), so a phone cannot tell.
+
+### Trees and the ocean (waw#1, 2 December 2026): not Adreno 8xx alone
+
+The reports (POCO F7, a Snapdragon 8 Gen 3 handheld, App 0.1.2: "the trees and the
+ocean are not rendering correctly", several drivers tried) were looked at with
+the same camera on the Flip 2 (Adreno 650, Turnip 27.0.0-R2) and the PC (RTX 5080):
+Semper Fi at night (`setviewpos -10089 -19110 108 <yaw> 0`, yaw 0 to 315 by 45) and
+Little Resistance's landing run (a scripted view, daylight).
+
+- **PC**: the palms and banana plants are blown out white with a glow along the
+  fronds, at night and by day; the night sea (yaw 135 and 180) looks as the Flip's.
+- **Flip 2, night**: the same palms are dark and plausible.
+- **Flip 2, daylight (Little Resistance)**: the beach palms are pale with black
+  outlines, like ink, and the surf is white; the PC has the same scene with white
+  glowing palms. Neither is the game's picture (the palms should be green).
+- So the foliage picture is wrong on the PC and, in daylight, on the Flip: it is
+  not specific to Adreno 8xx or to a Turnip build, and it can be worked on from the
+  PC. One of the two reporters has an Adreno 750, a 7xx like the Thor's 740.
+- Leads, **inferred, none tried**: the renderer reads the alpha-to-mask bit
+  (`RB_COLORCONTROL` bit 4) only to decide whether a draw has colour
+  (`WritesNoColour`) and sets no `alphaToCoverageEnable` in any pipeline, and
+  Android runs with `MW2_NO_MSAA=1`; the alpha test is a pixel-shader specialization
+  (`renderer_draw.cpp`); guest colour format 3 (2_10_10_10 float, range to 31.9) is
+  listed in [rendering.md](rendering.md) as `A2B10G10R10_UNORM`, so values over 1
+  clip where the title expects them; pale fronds with black edges are what the
+  alpha-tested leaf textures look like when their transparent white texels show;
+  `MW2_SKIP_SHADER` / `MW2_ONLY_SHADER` on the pixel shaders that `kill`, with the
+  frames below, is the way to find the draws.
+- Pictures: `D:\recomp\WawTouchLook\ev\flip-scan` and `ev\pc\scan` (`sheet.png`,
+  `pc_scan###.png`), `ev\trees_pc_vs_flip_scan225.png`, `ev\pel1_pc_vs_flip.png`,
+  `ev\flip-pel1`, `ev\pc\pel1\frames` (landing run, frames 6720 to 7140).
+
 ## Open, in order
 
 1. Co-op: split-screen Zombies with a second controller in a player's
