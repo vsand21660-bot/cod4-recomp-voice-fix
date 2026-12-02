@@ -777,4 +777,5 @@
     <string name="driver_rescue_keep">Meinen behalten</string>
     <string name="status_disc_not_set">%1$s läuft von seiner .iso-Datei, und keine ist eingestellt: Der Spielordner enthält nur die ausführbaren Dateien, und die .iso-Datei wurde weder am alten Ort noch in Download gefunden. Wähle sie erneut aus; deine Spielstände bleiben erhalten.</string>
     <string name="choose_disc_image">.iso-Datei wählen</string>
+    <string name="notice_preparing_graphics">Grafik für dieses Level wird vorbereitet (nur beim ersten Besuch) …</string>
 </resources>

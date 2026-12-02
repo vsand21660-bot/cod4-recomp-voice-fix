@@ -2479,7 +2479,7 @@ class GameActivity : AppCompatActivity(), NativeListener {
                 return@post
             }
             val view = TextView(this).apply {
-                this.text = text
+                this.text = NoticeKeys.text(this@GameActivity, text)
                 setTextColor(Color.argb(245, 255, 236, 214))
                 textSize = 14f
                 setPadding(pad(14), pad(8), pad(14), pad(8))

@@ -33,7 +33,11 @@ namespace vk::miss_budget
     // What the player is told while a run of waits goes on (a held picture is
     // read as a hang, this as a load): once the waits of a run have taken
     // kNoticeAfterMicroseconds, until kNoticeGapMicroseconds pass without one.
-    constexpr const char* kNotice = "Preparing graphics for this level (first visit only)...";
+    // A key, not a text: the app says it in the player's language
+    // (NoticeKeys.kt, string notice_preparing_graphics: "Preparing graphics
+    // for this level (first visit only)..."), and NoticeKeysTest holds the
+    // two to this one.
+    constexpr const char* kNotice = "notice:preparing_graphics";
     constexpr uint64_t kNoticeAfterMicroseconds = 200'000;
     constexpr int64_t kNoticeGapMicroseconds = 1'500'000;
 

@@ -778,4 +778,5 @@
     <string name="driver_rescue_keep">Manter o meu</string>
     <string name="status_disc_not_set">%1$s roda a partir do arquivo .iso, e nenhum está definido: a pasta do jogo tem só os executáveis, e o arquivo .iso não foi encontrado onde estava nem em Download. Escolha-o de novo; seus saves ficam.</string>
     <string name="choose_disc_image">Escolher o arquivo .iso</string>
+    <string name="notice_preparing_graphics">Preparando os gráficos desta fase (somente na primeira vez)…</string>
 </resources>
