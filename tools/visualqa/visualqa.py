@@ -91,7 +91,8 @@ def measured(source, mask, cache, times=None):
 
 
 def examine(recordings, out, log=None, dumps=None, mask="hud", assume_play=True, combat_from=None, play_from=0.0,
-            expect_driver=None, thresholds=None, by_hand=False, over_at=None, rain=False, levels=0):
+            expect_driver=None, thresholds=None, by_hand=False, over_at=None, rain=False, levels=0,
+            view_jumps=False):
     """Checks a run's recordings (file, seconds of the run at its start), frames and log; returns the report."""
     thresholds = thresholds or detectors.Thresholds()
     out = Path(out)
@@ -111,7 +112,7 @@ def examine(recordings, out, log=None, dumps=None, mask="hud", assume_play=True,
         times = log.dump_seconds if log is not None and Path(recording).is_dir() else None
         m = measured(recording, mask, out / f"measurements_{index}.npz", times)
         context = detectors.Context(log=log, offset=offset, assume_play=assume_play, combat_from=combat_from,
-                                    exempt=exempt, rain=rain)
+                                    exempt=exempt, rain=rain, view_jumps=view_jumps)
         found = detectors.from_pictures(m, context, thresholds)
         # Segments overlap by a few seconds; what the one before saw is not said twice.
         found = [finding for finding in found if finding.seconds > covered]
@@ -264,7 +265,7 @@ def record_on_device(scenario, name, serial, arguments):
         report = examine([(path, began - nought) for path, began in segments], out, log=log,
                          dumps=dumps, mask="hud", combat_from=scenario.combat_at(log),
                          play_from=scenario.judged_from(log), expect_driver=arguments.driver,
-                         over_at=scenario.over_at(log), rain=scenario.rain,
+                         over_at=scenario.over_at(log), rain=scenario.rain, view_jumps=scenario.view_jumps,
                          levels=0 if scenario.level is None else scenario.level + 1)
         write_report(report, out, f"{name}/{scenario.name}")
         return report

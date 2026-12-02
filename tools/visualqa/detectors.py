@@ -63,6 +63,11 @@ class Thresholds:
     # most `streak_wide` of the width and `streak_aspect` times higher than wide in pixels, is said and not judged
     # where it rains; a patch that is broad, squat or darker than the frames either side is judged as before.
     streak_wide: float = 0.06
+    # The whole view for one frame (Context.view_jumps): The Giant shows one frame of another view, the camera a
+    # few degrees off, about once in a thousand frames, and so does the PC build with the same inputs (3 in 2029
+    # frames, 5 to 40% of the picture's brightness changing in a patch of the whole frame; the Thor's was 62.5%
+    # with the neighbouring frames alike). A patch of this share is said, not judged, where the scenario says so.
+    view_jump_share: float = 0.3
     streak_aspect: float = 5.0
     # Blocks: rectangles of one size on one lattice in a frame. The recorded
     # lattices have 9 to 59 with a regularity of 0.94 to 1.00 across and
@@ -176,6 +181,8 @@ class Context:
     # Whether it rains where the scenario is: a drop close to the camera is a bar of one frame, not a fault
     # (Thresholds.streak_wide).
     rain: bool = False
+    # Whether the map shows a frame of another view now and then, as the PC build does (Thresholds.view_jump_share).
+    view_jumps: bool = False
 
     def run_seconds(self, seconds):
         return seconds + self.offset
@@ -288,6 +295,10 @@ def local_flicker(m, context, t, whole_rows=()):
         return (f"{len(group)} single-frame patch{'es' if len(group) > 1 else ''}, the largest "
                 f"{m.flash[worst] * 100:.1f}% of the frame at {m.flash_x[worst]:.2f},{m.flash_y[worst]:.2f}")
 
+    jumps = []
+    if context.view_jumps:
+        jumps = [row for row in rows if m.flash[row] >= t.view_jump_share]
+        rows = [row for row in rows if row not in jumps]
     findings = _calm_and_combat("local-flicker", rows, m, context, t.local_flash_events,
                                 lambda row: m.flash[row], describe)
     if bars:
@@ -299,6 +310,13 @@ def local_flicker(m, context, t, whole_rows=()):
                                 f"{m.flash_high[worst] * 100:.0f}% of its height, at "
                                 f"{m.flash_x[worst]:.2f},{m.flash_y[worst]:.2f}", frame=worst,
                                 until=context.run_seconds(m.seconds[bars[-1]]), count=len(bars)))
+    if jumps:
+        worst = max(jumps, key=lambda row: m.flash[row])
+        findings.append(Finding("local-flicker", NOTE, context.run_seconds(m.seconds[worst]),
+                                f"{len(jumps)} frame{'s' if len(jumps) > 1 else ''} of another view (the whole picture, "
+                                f"the largest {m.flash[worst] * 100:.0f}%), which the PC build shows too: said and not "
+                                "judged", frame=worst, until=context.run_seconds(m.seconds[jumps[-1]]),
+                                count=len(jumps)))
     return findings
 
 
