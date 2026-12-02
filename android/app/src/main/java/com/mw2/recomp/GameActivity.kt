@@ -721,7 +721,7 @@ class GameActivity : AppCompatActivity(), NativeListener {
         NativeBridge.nativeLog(false, "driver: $line")
         HandOffActivity.start(this, RunRequest(title, launchData, contentLevel))
         finish()
-        handler.postDelayed({ Process.killProcess(Process.myPid()) }, 80)
+        handler.postDelayed({ SelfEnds.end(this, "the run was restarted") }, 80)
     }
 
     /**
@@ -835,7 +835,7 @@ class GameActivity : AppCompatActivity(), NativeListener {
         if (NativeBridge.title().let { it != null && it != request.title }) {
             HandOffActivity.start(this, request)
             finish()
-            Process.killProcess(Process.myPid())
+            SelfEnds.end(this, "the start was handed to the other title")
             return
         }
         if (!NativeBridge.load(request.title)) {
@@ -2105,7 +2105,7 @@ class GameActivity : AppCompatActivity(), NativeListener {
         finishAndRemoveTask()
         // The only way to end a guest that is inside recompiled code. The
         // launcher is another process and carries on.
-        handler.postDelayed({ Process.killProcess(Process.myPid()) }, 120)
+        handler.postDelayed({ SelfEnds.end(this, "the player quit the game") }, 120)
     }
 
     /**
@@ -2132,7 +2132,7 @@ class GameActivity : AppCompatActivity(), NativeListener {
             .setCancelable(false)
         val leave = {
             finish()
-            handler.postDelayed({ Process.killProcess(Process.myPid()) }, 80)
+            handler.postDelayed({ SelfEnds.end(this, "the game could not start and the player left") }, 80)
         }
         if (offerBuild || chooseDisc) {
             dialog.setPositiveButton(if (offerBuild) R.string.setup_build_here else R.string.choose_disc_image) { _, _ ->
@@ -2435,7 +2435,7 @@ class GameActivity : AppCompatActivity(), NativeListener {
             // The activity is going for good: the run goes with it.
             GameService.stop(this)
             NativeBridge.nativeRequestStop()
-            Process.killProcess(Process.myPid())
+            SelfEnds.end(this, "the game's screen was closed: the player left it or removed the task")
         }
     }
 

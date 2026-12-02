@@ -171,8 +171,9 @@ object DeviceInfo {
             val records = context.getSystemService(ActivityManager::class.java)
                 .getHistoricalProcessExitReasons(context.packageName, 0, kExits)
             var tombstones = 0
+            val ends = SelfEnds.read(context)
             for (record in records) {
-                text.append(describe(record)).append('\n')
+                text.append(describe(record, ends)).append('\n')
                 if (record.reason != ApplicationExitInfo.REASON_CRASH_NATIVE) continue
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || tombstones >= kTombstones) continue
                 tombstones++
@@ -199,7 +200,7 @@ object DeviceInfo {
         return try {
             context.getSystemService(ActivityManager::class.java)
                 .getHistoricalProcessExitReasons(context.packageName, 0, kExits)
-                .firstOrNull { it.processName.endsWith(":game") }?.let(::describe) ?: ""
+                .firstOrNull { it.processName.endsWith(":game") }?.let { describe(it, SelfEnds.read(context)) } ?: ""
         } catch (_: Throwable) {
             ""
         }
@@ -234,16 +235,22 @@ object DeviceInfo {
     }
 
     @RequiresApi(Build.VERSION_CODES.R)
-    private fun describe(record: ApplicationExitInfo): String {
+    private fun describe(record: ApplicationExitInfo, ends: List<SelfEnds.End>): String {
         val status = when (record.reason) {
             ApplicationExitInfo.REASON_SIGNALED, ApplicationExitInfo.REASON_CRASH_NATIVE ->
                 "signal ${record.status}"
             ApplicationExitInfo.REASON_EXIT_SELF -> "exit code ${record.status}"
             else -> "status ${record.status}"
         }
+        // A process the app ended itself (SelfEnds) says so: the bare "killed by a
+        // signal, signal 9" was read as the system killing the game for memory.
+        val own = if (record.reason == ApplicationExitInfo.REASON_SIGNALED && record.status == 9)
+            SelfEnds.find(ends, record.pid, record.timestamp)
+        else null
+        val ended = if (own != null) "ended by the app itself (${own.why})" else reason(record.reason)
         val mb = 1024L
         return SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(record.timestamp)) +
-            " ${record.processName} (pid ${record.pid}): ${reason(record.reason)}, $status," +
+            " ${record.processName} (pid ${record.pid}): $ended, $status," +
             " rss ${record.rss / mb} MB, pss ${record.pss / mb} MB, importance ${record.importance}" +
             (record.description?.let { ", \"$it\"" } ?: "")
     }

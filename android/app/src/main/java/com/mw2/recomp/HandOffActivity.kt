@@ -40,7 +40,7 @@ class HandOffActivity : AppCompatActivity() {
                     // _exit). One that has not is stuck in its shutdown, and
                     // nothing of it is worth waiting for.
                     if (!killed && SystemClock.uptimeMillis() > patience) {
-                        Process.killProcess(process)
+                        SelfEnds.note(this@HandOffActivity, process, "the old run did not end in time and was killed"); Process.killProcess(process)
                         killed = true
                     }
                     handler.postDelayed(this, POLL_MS)

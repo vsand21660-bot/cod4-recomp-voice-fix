@@ -35,10 +35,14 @@ object DriverSelfTest {
         val driverInfo: String = "",
         val api: String = "",
         val opened: String = "",
+        /** The same frame drawn other ways after a textured draw failed (selftest.cpp, Variant), each "name ok" or "name FAILED (what)". */
+        val variants: String = "",
     ) {
         /** One line for the log and a shared report. */
         fun line(): String = buildString {
             append(if (passed) "passed" else "FAILED: $reason")
+            // Which of the other ways came out right names what the driver gets wrong.
+            if (variants.isNotEmpty()) append("; the frame drawn other ways: $variants")
             if (device.isNotEmpty()) append("; $device (vendor $vendorId device $deviceId), $driverName $driverInfo, Vulkan $api")
         }
     }
@@ -50,18 +54,21 @@ object DriverSelfTest {
      */
     fun parse(report: String, ended: Boolean): Result {
         val values = HashMap<String, String>()
+        val variants = ArrayList<String>()
         var stage = ""
         for (line in report.lineSequence()) {
             val at = line.indexOf('=')
             if (at <= 0) continue
             val key = line.substring(0, at)
             val value = line.substring(at + 1)
-            if (key == "stage") stage = value else values[key] = value
+            if (key == "stage") stage = value else if (key == "variant") variants.add(value) else values[key] = value
         }
         val result = values["result"]
         val reason = when {
             result == "pass" -> ""
             result != null -> result.removePrefix("fail:").ifEmpty { "unknown" }
+            // The frame itself failed and one of its variants died or hung: the frame's reason stays the reason.
+            values["base"] != null -> "${values["base"]!!.removePrefix("fail:")}; then the driver ${if (ended) "crashed" else "hung"} at ${stageName(stage)}"
             stage.isEmpty() -> if (ended) "the test's process ended before it began" else "the test did not start"
             else -> "the driver ${if (ended) "crashed" else "hung"} at ${stageName(stage)}"
         }
@@ -75,6 +82,7 @@ object DriverSelfTest {
             driverInfo = values["driverInfo"].orEmpty(),
             api = values["api"].orEmpty(),
             opened = values["driver"].orEmpty(),
+            variants = variants.joinToString(", "),
         )
     }
 
@@ -85,6 +93,7 @@ object DriverSelfTest {
         "shaders" -> "the shaders"
         "pipelines" -> "compiling the pipelines"
         "draw" -> "drawing the test frame"
+        "variants" -> "the frame drawn other ways"
         "compare" -> "reading the frame back"
         else -> stage
     }
@@ -157,7 +166,7 @@ object DriverSelfTest {
             context.stopService(Intent(context, DriverTestService::class.java))
         } catch (_: Exception) {
         }
-        processId(context)?.let { Process.killProcess(it) }
+        processId(context)?.let { SelfEnds.note(context, it, "the app ended its driver test"); Process.killProcess(it) }
     }
 }
 
@@ -191,7 +200,7 @@ class DriverTestService : Service() {
                 } catch (_: Throwable) {
                 }
             }
-            Process.killProcess(Process.myPid())
+            SelfEnds.end(this, "the driver test was over")
         }
         return START_NOT_STICKY
     }
