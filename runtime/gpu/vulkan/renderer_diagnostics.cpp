@@ -1130,8 +1130,10 @@ void vk::renderer::Report()
              (unsigned long long)g.vertsMatched, (unsigned long long)g.vertsTraced);
     if (g.alphaOnlyPrepasses)
         LOGI("renderer: %llu draws of a pixel program that writes an alpha and no colour, every colour"
-             " channel masked, were made with the alpha test the title left off",
-             (unsigned long long)g.alphaOnlyPrepasses);
+             " channel masked, were made with the alpha test the title left off: %llu wrote depth, %llu had"
+             " the stencil on, %llu had a blend set",
+             (unsigned long long)g.alphaOnlyPrepasses, (unsigned long long)g.alphaOnlyDepthWrites,
+             (unsigned long long)g.alphaOnlyStencil, (unsigned long long)g.alphaOnlyBlended);
     if (g.keptPeak)
         LOGI("renderer: vertex data kept from frame to frame took %u KB of a slot's %u KB at most; a slot let"
              " what it had not drawn from lately go %llu times, all of it %llu times", g.keptPeak >> 10,

@@ -1428,7 +1428,13 @@ void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall
     {
         const gpu::ColorControl control{ r[gpu::RB_COLORCONTROL] };
         const uint32_t alphaFunction = AlphaFunction(r, edramMode, pixel->translation);
-        if (diag::kOn && alphaFunction != 7 && !control.AlphaTest()) g.alphaOnlyPrepasses++;
+        if (diag::kOn && alphaFunction != 7 && !control.AlphaTest())
+        {
+            g.alphaOnlyPrepasses++;
+            if (depthState.ZWrite()) g.alphaOnlyDepthWrites++;
+            if (depthState.StencilEnable()) g.alphaOnlyStencil++;
+            if (r[gpu::RB_BLENDCONTROL0] != 0x00010001) g.alphaOnlyBlended++;
+        }
         // Two to the power of the target's exponent bias, built by moving the
         // exponent of 1.0f rather than by calling powf on the draw path.
         const int32_t bias = std::clamp(colour.ExpBias(), -31, 31);

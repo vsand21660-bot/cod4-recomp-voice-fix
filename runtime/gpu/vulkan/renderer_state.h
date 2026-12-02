@@ -911,7 +911,7 @@ namespace vk::renderer::detail
         uint32_t arenaPeak = 0;
         uint64_t vertsTraced = 0, vertsMatched = 0;
         // Draws made with the title's alpha function though its alpha test was off (AlphaFunction).
-        uint64_t alphaOnlyPrepasses = 0;
+        uint64_t alphaOnlyPrepasses = 0, alphaOnlyDepthWrites = 0, alphaOnlyStencil = 0, alphaOnlyBlended = 0;
         uint64_t passFrames = 0;
         std::vector<std::string> targetSummary;   // the report outlives the images
         uint64_t depthResolves = 0, resolveImagesMade = 0;
