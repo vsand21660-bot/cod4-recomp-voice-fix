@@ -472,6 +472,57 @@ namespace vk::renderer::detail
     // had copied is left where it lies (vk::renderer::Draw).
     void DrawInSlot(const gpu::RegisterFile& r, const DrawCall& call, bool& full);
 
+    // MW2_TRACE_CLEARS: a rectangle list in window coordinates as the title drew it: the
+    // surfaces it names, the state that says what a sample is left holding, and its corners
+    // (three a rectangle; x, y, z, then the colour the title clears to).
+    void TraceRectangles(const gpu::RegisterFile& r, const DrawCall& call, const shader::Translation& vertex,
+                         const char* what)
+    {
+        const gpu::SurfaceInfo surface{ r[gpu::RB_SURFACE_INFO] };
+        const gpu::ColorInfo colour{ r[gpu::RB_COLOR_INFO] };
+        const gpu::DepthInfo depthInfo{ r[gpu::RB_DEPTH_INFO] };
+        const uint32_t slot = uint32_t(std::countr_zero(vertex.vertexFetchPairs[0]));
+        const uint32_t stride = slot < 32 ? vertex.vertexFetchStride[slot] : 0;
+        const uint32_t* fetch = &r.values[gpu::kConstantBaseFetch + (slot & 31) * 2];
+        const uint32_t va = (fetch[0] & 3) == 3 ? kernel::FromPhysical(fetch[0] & ~3u) : 0;
+        VkRect2D scissor{};
+        ScissorOf(r, scissor);
+        LOGK("clear: frame %llu draw %llu, %s: mode %u, colour tile %u format %u, pitch %u %ux, mask %X, depth tile %u"
+             " %s, depthcontrol %08X, stencil %08X, blend %08X, viewport terms %08X z %g/%g, clip control %08X,"
+             " scissor %d,%d %ux%u, %u corners of %u dwords at %08X",
+             (unsigned long long)g.frames, (unsigned long long)g.draws, what, r[gpu::RB_MODECONTROL] & 7,
+             colour.BaseTile(), colour.Format(), surface.Pitch(), 1u << surface.MsaaSamples(), r[gpu::RB_COLOR_MASK],
+             depthInfo.BaseTile(), gpu::DepthTargetFormatName(depthInfo.Format()), r[gpu::RB_DEPTHCONTROL],
+             r[gpu::RB_STENCILREFMASK], r[gpu::RB_BLENDCONTROL0], r[gpu::PA_CL_VTE_CNTL],
+             double(std::bit_cast<float>(r[gpu::PA_CL_VPORT_XSCALE + 4])),
+             double(std::bit_cast<float>(r[gpu::PA_CL_VPORT_XSCALE + 5])), r[gpu::PA_CL_CLIP_CNTL],
+             scissor.offset.x, scissor.offset.y, scissor.extent.width, scissor.extent.height, call.indexCount, stride,
+             va);
+        for (uint32_t corner = 0; va && !call.indexed && stride && stride <= 16 && corner < std::min(call.indexCount, 12u);
+             corner++)
+        {
+            uint32_t words[16]{};
+            std::memcpy(words, guest::Base() + va + corner * stride * 4, stride * 4);
+            char line[400];
+            int n = std::snprintf(line, sizeof line, "clear:   v%u", corner);
+            for (uint32_t w = 0; w < stride; w++)
+                n += std::snprintf(line + n, sizeof line - n, " %.9g",
+                                   double(std::bit_cast<float>(__builtin_bswap32(words[w]))));
+            LOGK("%s", line);
+        }
+    }
+
+    // 1: the clearing rectangles; 2: every rectangle list in window coordinates. Up to 48 a run.
+    bool TracingClears(uint32_t level)
+    {
+        if constexpr (!diag::kOn) return false;
+        static const uint64_t asked = diag::Number("MW2_TRACE_CLEARS");
+        static uint32_t told = 0;
+        if (asked < level || !DiagnoseHere() || told >= 48) return false;
+        told++;
+        return true;
+    }
+
     // The alpha function a draw is made with, 7 (always) for none: the title's when its alpha
     // test is on, and none in depth-only mode, where the console runs no pixel shader.
     //
@@ -743,6 +794,7 @@ void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall
     if (clearRectangles && edramMode == gpu::EdramMode::DepthOnly)
     {
         if (!BeginFrame()) { Skip("no command buffer"); return; }
+        if (TracingClears(1)) TraceRectangles(r, call, vertex->translation, "depth-only clear");
         ClearAliasedDepth(depthInfo.BaseTile());
         // What the rectangle leaves in the tiles, for a colour surface that
         // lives in them (ClearAliasedColour). The depth is the rectangle's
@@ -838,32 +890,15 @@ void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall
             }
     }
 
-    // MW2_TRACE_CLEARS=1: what each clearing rectangle names and where it goes.
-    if (diag::kOn && clearRectangles && diag::Flag("MW2_TRACE_CLEARS") && DiagnoseHere())
+    // MW2_TRACE_CLEARS=1: what each clearing rectangle names and where it goes; =2: every
+    // rectangle list in window coordinates (the strips D3D's Clear draws round the tiles it
+    // clears whole are such, in colour).
+    if (clearRectangles ? TracingClears(1)
+                        : call.primitive == 8 && !viewportControl.XScale() && !viewportControl.YScale() &&
+                          TracingClears(2))
     {
-        static uint32_t told = 0;
-        if (told < 24)
-        {
-            told++;
-            const uint32_t slot = uint32_t(std::countr_zero(vertex->translation.vertexFetchPairs[0]));
-            const uint32_t stride = slot < 32 ? vertex->translation.vertexFetchStride[slot] : 0;
-            const uint32_t* fetch = &r.values[gpu::kConstantBaseFetch + (slot & 31) * 2];
-            const uint32_t va = (fetch[0] & 3) == 3 ? kernel::FromPhysical(fetch[0] & ~3u) : 0;
-            LOGK("clear: mode %u tile %u pitch %u %ux mask %X depth tile %u -> drawn into pitch %u %ux, stride %u, va %08X",
-                 unsigned(edramMode), colour.BaseTile(), surface.Pitch(), 1u << surface.MsaaSamples(),
-                 r[gpu::RB_COLOR_MASK], depthInfo.BaseTile(), usePitch, 1u << useSamples, stride, va);
-            for (uint32_t corner = 0; va && stride && stride <= 16 && corner < 3; corner++)
-            {
-                float f[16]{};
-                std::memcpy(f, guest::Base() + va + corner * stride * 4, stride * 4);
-                char line[400];
-                int n = std::snprintf(line, sizeof line, "clear:   v%u", corner);
-                for (uint32_t w = 0; w < stride; w++)
-                    n += std::snprintf(line + n, sizeof line - n, " %.3f",
-                                       std::bit_cast<float>(__builtin_bswap32(std::bit_cast<uint32_t>(f[w]))));
-                LOGK("%s", line);
-            }
-        }
+        TraceRectangles(r, call, vertex->translation, clearRectangles ? "colour+depth clear" : "rectangles");
+        if (clearRectangles) LOGK("clear:   drawn into pitch %u %ux", usePitch, 1u << useSamples);
     }
 
     // A surface has a pitch but no height: how tall it is only shows in the region
