@@ -731,6 +731,10 @@
     <string name="disc_check_hashing">Comparing your .iso file with the supported disc: %1$d%%</string>
     <string name="disc_check_same">Your .iso file is identical to the supported disc (SHA-256 checked).</string>
     <string name="disc_check_differs">Your .iso file is the size of the supported disc, but its contents differ (SHA-256): it may be damaged, or an image of another pressing. If the game stops with a disc read error, make the .iso file again from your own disc.</string>
+    <!-- What a failed setup says first when the SHA-256 of the disc is not the supported disc's, or is not known yet (WrongDisc); %1$s names the supported release. -->
+    <string name="disc_release" translatable="false">USA/Europe</string>
+    <string name="wrong_disc_lead">This isn\'t the supported disc (%1$s). Use your copy of that release.</string>
+    <string name="wrong_disc_checking">The setup is still comparing your .iso file with the supported disc (%1$s), so it can\'t say yet whether that is the cause.</string>
     <!-- step 2 of Black Ops III alone (TitleUpdate.required): its title
          update and Compatibility Packs, off the player's own console. -->
     <string name="setup_update_heading">Add your title update</string>

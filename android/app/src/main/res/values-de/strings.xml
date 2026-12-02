@@ -660,6 +660,8 @@
     <string name="disc_check_hashing">Deine .iso-Datei wird mit der unterstützten Disc verglichen: %1$d %%</string>
     <string name="disc_check_same">Deine .iso-Datei ist identisch mit der unterstützten Disc (SHA-256 geprüft).</string>
     <string name="disc_check_differs">Deine .iso-Datei hat die Größe der unterstützten Disc, aber ihr Inhalt weicht ab (SHA-256): Sie ist vielleicht beschädigt oder ein Image einer anderen Pressung. Bricht das Spiel mit einem Disc-Lesefehler ab, erstelle die .iso-Datei noch einmal von deiner eigenen Disc.</string>
+    <string name="wrong_disc_lead">Das ist nicht die unterstützte Disc (%1$s). Verwende deine Kopie dieser Version.</string>
+    <string name="wrong_disc_checking">Die Einrichtung vergleicht deine .iso-Datei noch mit der unterstützten Disc (%1$s) und kann deshalb noch nicht sagen, ob das die Ursache ist.</string>
     <string name="setup_build_heading">Spiel erstellen</string>
     <string name="setup_build_heading_update">Spiel erneut erstellen</string>
     <string name="setup_build_sentence">Die App erstellt jetzt %1$s aus deiner Disc, direkt hier auf diesem Gerät. Kampagne und Mehrspieler sind beide enthalten. Das dauert meist 3 bis 15 Minuten. Wenn Android nach Benachrichtigungen fragt, erlaube sie: Sie zeigen den Fortschritt an.</string>

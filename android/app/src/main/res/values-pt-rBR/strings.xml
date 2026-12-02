@@ -661,6 +661,8 @@
     <string name="disc_check_hashing">Comparando seu arquivo .iso com o disco compatível: %1$d%%</string>
     <string name="disc_check_same">Seu arquivo .iso é idêntico ao disco compatível (SHA-256 verificado).</string>
     <string name="disc_check_differs">Seu arquivo .iso tem o tamanho do disco compatível, mas o conteúdo é diferente (SHA-256): pode estar danificado ou ser a imagem de outra prensagem do disco. Se o jogo parar com um erro de leitura do disco, crie o arquivo .iso de novo a partir do seu próprio disco.</string>
+    <string name="wrong_disc_lead">Este não é o disco compatível (%1$s). Use a sua cópia dessa edição.</string>
+    <string name="wrong_disc_checking">A configuração ainda está comparando seu arquivo .iso com o disco compatível (%1$s); por isso, ainda não dá para dizer se essa é a causa.</string>
     <string name="setup_build_heading">Compilar o jogo</string>
     <string name="setup_build_heading_update">Compilar o jogo de novo</string>
     <string name="setup_build_sentence">Agora o app compila %1$s a partir do seu disco, aqui neste dispositivo. A campanha e o multijogador estão incluídos. Normalmente leva de 3 a 15 minutos. Se o Android perguntar sobre notificações, permita: elas mostram o andamento da compilação.</string>

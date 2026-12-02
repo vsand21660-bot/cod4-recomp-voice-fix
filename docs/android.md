@@ -977,6 +977,26 @@ verdict is kept per image and size (`Prefs.discHashes`). A mismatch is not a
 refusal: another pressing of the disc can differ. An image of the game
 partition alone cannot be compared this way, and its line is not shown.
 
+The same line (progress, then the verdict) is on **Repair / rebuild**, under
+"Repair the game files" and "Build the game code on this device" as in the
+setup (`DiscHash.line`), and those screens start the comparison for an image
+that has none yet: a player who set the game up before the comparison
+existed, or whose comparison was stopped by a run, sees it there.
+
+When a setup then fails -- an executable that is not the disc's own, a
+version the app does not support, a title update that does not apply to the
+disc's `default.xex`, the install screen's error -- the message leads with
+what the comparison found (`WrongDisc`): when the image's SHA-256 is known
+and is not the supported disc's, "This isn't the supported disc (USA/Europe).
+Use your copy of that release.", with the failure's own technical reason
+below it; when the comparison is still running, a sentence that says so
+rather than a guess. An image the setup refuses for what is in it is
+compared too (`DiscHash.start(context, rejected)`), so that the refusal
+can say it once the comparison ends; the setup's screen says it again
+every half second. An image found identical to the supported disc, or of
+a layout that is never compared, is not blamed: the failure is told as it
+is. The release is `disc_release` (USA/Europe, every game's).
+
 ### A run that shows nothing
 
 A player on a device nobody here has reported "only a black screen", and the

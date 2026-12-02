@@ -659,6 +659,8 @@
     <string name="disc_check_hashing">.iso 파일을 지원되는 디스크와 비교하는 중: %1$d%%</string>
     <string name="disc_check_same">.iso 파일이 지원되는 디스크와 똑같아요(SHA-256 확인됨).</string>
     <string name="disc_check_differs">.iso 파일의 크기는 지원되는 디스크와 같지만 내용이 달라요(SHA-256): 손상됐거나 다른 생산분 디스크의 이미지일 수 있어요. 게임이 디스크 읽기 오류로 멈추면 내 디스크로 .iso 파일을 다시 만드세요.</string>
+    <string name="wrong_disc_lead">지원되는 디스크(%1$s)가 아니에요. 해당 릴리스의 내 디스크 사본을 사용하세요.</string>
+    <string name="wrong_disc_checking">설정에서 아직 .iso 파일을 지원되는 디스크(%1$s)와 비교하는 중이라, 이것이 원인인지는 아직 알 수 없어요.</string>
     <string name="setup_build_heading">게임 빌드하기</string>
     <string name="setup_build_heading_update">게임 다시 빌드하기</string>
     <string name="setup_build_sentence">이제 앱이 이 기기에서 디스크로 %1$s을(를) 빌드해요. 캠페인과 멀티플레이가 모두 포함돼요. 보통 3~15분 걸려요. Android에서 알림 권한을 물으면 허용하세요. 빌드 진행 상황을 알림으로 보여 드려요.</string>
