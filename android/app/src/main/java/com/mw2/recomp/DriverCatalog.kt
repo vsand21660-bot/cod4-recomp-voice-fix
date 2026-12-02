@@ -149,6 +149,16 @@ class DriverCatalog(val version: Int, val drivers: List<Entry>, val system: List
     fun entry(id: String): Entry? = drivers.firstOrNull { it.id == id }
 
     /**
+     * The drivers the Graphics driver screen lists for this chip: those that fit it and the Android
+     * version, less any a report calls broken for this chip and game ([brokenHere]), best rank first.
+     * [ranked] leaves a broken one out of the app's own choice; this is the same rule for the player's
+     * list, where PanVK 27.0.0 r10 stayed on a Mali-G57 for as long as only [ranked] knew of it.
+     */
+    fun listed(gpu: Gpu, sdk: Int, game: String, glText: String): List<Entry> =
+        drivers.filter { it.fits(gpu, sdk) && brokenHere(it.id, gpu, game, glText) == null }
+            .sortedByDescending { it.rankOn(gpu) }
+
+    /**
      * The report that calls the driver [id] (an entry's, or [SYSTEM] for the
      * phone's own, whose version [glText] names) broken on this chip in this
      * game, or null: DriverRescue asks a player who chose it.

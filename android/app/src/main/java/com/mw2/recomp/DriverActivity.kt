@@ -306,9 +306,8 @@ class DriverActivity : AppCompatActivity() {
         // What the catalog has for this chip that is not on the phone yet, as it ranks them.
         val text = DriverAuto.gpuText(this)
         val gpu = Gpu.parse(text)
-        offered = catalog.drivers
-            .filter { it.fits(gpu, Build.VERSION.SDK_INT) && it.url.isNotEmpty() && store.ofCatalog(it, prefs) == null }
-            .sortedByDescending { it.rankOn(gpu) }
+        offered = catalog.listed(gpu, Build.VERSION.SDK_INT, DriverCatalog.game, text)
+            .filter { it.url.isNotEmpty() && store.ofCatalog(it, prefs) == null }
         current.text = getString(R.string.driver_in_use, chosenName())
         list.adapter = Adapter()
     }
