@@ -411,6 +411,11 @@
     <string name="menu">Menu</string>
     <string name="resume">Lanjutkan</string>
     <string name="edit_controls">Ubah kontrol</string>
+    <string name="menu_button">Tombol Menu</string>
+    <string name="menu_button_shown">Tampil</string>
+    <string name="menu_button_hidden">Tersembunyi</string>
+    <string name="menu_button_hint">Nonaktif menyembunyikan tombol Menu di kanan atas game. Untuk membuka menu saat itu, tekan ◀◀ dan ▶ bersamaan di layar, Select dan Start bersamaan di controller, atau gunakan Kembali.</string>
+    <string name="menu_hidden_notice">Menu disembunyikan. Untuk membukanya, tekan ◀◀ dan ▶ bersamaan (Select + Start di controller) atau gunakan Kembali.</string>
     <string name="edit_controls_short">Ubah</string>
     <string name="menu_graphics">Grafis</string>
     <string name="menu_gamepad">Kontroler fisik</string>

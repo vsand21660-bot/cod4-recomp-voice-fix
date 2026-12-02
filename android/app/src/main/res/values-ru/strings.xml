@@ -414,6 +414,11 @@
     <string name="menu">Меню</string>
     <string name="resume">Продолжить</string>
     <string name="edit_controls">Настроить управление</string>
+    <string name="menu_button">Кнопка меню</string>
+    <string name="menu_button_shown">Показана</string>
+    <string name="menu_button_hidden">Скрыта</string>
+    <string name="menu_button_hint">Выключение скрывает кнопку меню в правом верхнем углу игры. Тогда меню открывается одновременным нажатием ◀◀ и ▶ на экране, Select и Start на геймпаде или кнопкой «Назад».</string>
+    <string name="menu_hidden_notice">Меню скрыто. Чтобы открыть его, нажмите ◀◀ и ▶ одновременно (на геймпаде Select + Start) или используйте «Назад».</string>
     <string name="edit_controls_short">Изменить</string>
     <string name="menu_graphics">Графика</string>
     <string name="menu_gamepad">Физические контроллеры</string>

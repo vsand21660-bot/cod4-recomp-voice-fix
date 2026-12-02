@@ -414,6 +414,11 @@
     <string name="menu">Menu</string>
     <string name="resume">Graj dalej</string>
     <string name="edit_controls">Edytuj sterowanie</string>
+    <string name="menu_button">Przycisk Menu</string>
+    <string name="menu_button_shown">Widoczny</string>
+    <string name="menu_button_hidden">Ukryty</string>
+    <string name="menu_button_hint">Wyłączenie ukrywa przycisk Menu w prawym górnym rogu gry. Menu otworzysz wtedy, naciskając razem ◀◀ i ▶ na ekranie, razem Select i Start na kontrolerze albo używając Wstecz.</string>
+    <string name="menu_hidden_notice">Menu ukryte. Aby je otworzyć, naciśnij razem ◀◀ i ▶ (na kontrolerze Select + Start) lub użyj Wstecz.</string>
     <string name="edit_controls_short">Edytuj</string>
     <string name="menu_graphics">Grafika</string>
     <string name="menu_gamepad">Fizyczne kontrolery</string>

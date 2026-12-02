@@ -413,6 +413,11 @@
     <string name="menu">Menu</string>
     <string name="resume">Reprendre</string>
     <string name="edit_controls">Modifier les commandes</string>
+    <string name="menu_button">Bouton Menu</string>
+    <string name="menu_button_shown">Affiché</string>
+    <string name="menu_button_hidden">Masqué</string>
+    <string name="menu_button_hint">Désactivé masque le bouton Menu en haut à droite du jeu. Pour ouvrir alors le menu, appuyez sur ◀◀ et ▶ ensemble à l\'écran, sur Select et Start ensemble à la manette, ou utilisez Retour.</string>
+    <string name="menu_hidden_notice">Menu masqué. Pour l\'ouvrir, appuyez sur ◀◀ et ▶ ensemble (Select + Start à la manette) ou utilisez Retour.</string>
     <string name="edit_controls_short">Modifier</string>
     <string name="menu_graphics">Graphismes</string>
     <string name="menu_gamepad">Manettes physiques</string>

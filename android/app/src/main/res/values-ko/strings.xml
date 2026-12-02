@@ -411,6 +411,11 @@
     <string name="menu">메뉴</string>
     <string name="resume">계속하기</string>
     <string name="edit_controls">컨트롤 편집</string>
+    <string name="menu_button">메뉴 버튼</string>
+    <string name="menu_button_shown">표시</string>
+    <string name="menu_button_hidden">숨김</string>
+    <string name="menu_button_hint">끄면 게임 오른쪽 위의 메뉴 버튼을 숨겨요. 숨긴 뒤에는 화면에서 ◀◀와 ▶를 함께 누르거나, 컨트롤러에서 Select와 Start를 함께 누르거나, 뒤로 가기를 사용해 메뉴를 열 수 있어요.</string>
+    <string name="menu_hidden_notice">메뉴를 숨겼어요. 열려면 ◀◀와 ▶를 함께 누르거나(컨트롤러는 Select + Start) 뒤로 가기를 사용하세요.</string>
     <string name="edit_controls_short">편집</string>
     <string name="menu_graphics">그래픽</string>
     <string name="menu_gamepad">물리 컨트롤러</string>

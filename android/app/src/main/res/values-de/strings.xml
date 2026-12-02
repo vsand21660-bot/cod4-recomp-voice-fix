@@ -412,6 +412,11 @@
     <string name="menu">Menü</string>
     <string name="resume">Weiterspielen</string>
     <string name="edit_controls">Steuerung bearbeiten</string>
+    <string name="menu_button">Menü-Taste</string>
+    <string name="menu_button_shown">Angezeigt</string>
+    <string name="menu_button_hidden">Ausgeblendet</string>
+    <string name="menu_button_hint">Aus blendet die Menü-Taste oben rechts im Spiel aus. Das Menü öffnet sich dann mit ◀◀ und ▶ zusammen auf dem Bildschirm, mit Select und Start zusammen am Controller oder mit Zurück.</string>
+    <string name="menu_hidden_notice">Menü ausgeblendet. Zum Öffnen ◀◀ und ▶ zusammen drücken (am Controller Select + Start) oder Zurück verwenden.</string>
     <string name="edit_controls_short">Bearbeiten</string>
     <string name="menu_graphics">Grafik</string>
     <string name="menu_gamepad">Physische Controller</string>

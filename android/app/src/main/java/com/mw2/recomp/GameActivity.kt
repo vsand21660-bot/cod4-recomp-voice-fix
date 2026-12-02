@@ -1012,6 +1012,7 @@ class GameActivity : AppCompatActivity(), NativeListener {
         overlay.visibility = if (prefs.touchControls) View.VISIBLE else View.GONE
         overlay.onLayoutEdited = { overlay.layout.save(this) }
         overlay.onSelectionChanged = { editPanel?.show(it) }
+        overlay.onMenuChord = { if (started && !overlay.editing && !menu.isOpen) showMenu() }
         root.addView(
             overlay,
             FrameLayout.LayoutParams(
@@ -1128,6 +1129,7 @@ class GameActivity : AppCompatActivity(), NativeListener {
                 Gravity.TOP or Gravity.END,
             ).apply { topMargin = pad(6); marginEnd = pad(6) }
         )
+        applyMenuButton()
 
         bootCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1578,6 +1580,11 @@ class GameActivity : AppCompatActivity(), NativeListener {
             GameMenu.Entry(getString(R.string.resume)) { menu.close() },
             GameMenu.Entry(getString(R.string.menu_graphics)) { menu.push(graphicsPage()) },
             GameMenu.Choice(getString(R.string.touch_controls), onOff(), if (prefs.touchControls) 1 else 0) { setTouchControls(it == 1) },
+            GameMenu.Choice(
+                getString(R.string.menu_button),
+                listOf(getString(R.string.menu_button_shown), getString(R.string.menu_button_hidden)),
+                if (prefs.menuButton.shown) 0 else 1,
+            ) { setMenuButtonShown(it == 0) },
             GameMenu.Entry(getString(R.string.edit_controls)) { menu.close(); beginEditing() },
             GameMenu.Entry(getString(R.string.menu_look)) { menu.push(lookPage()) },
             GameMenu.Choice(getString(R.string.menu_gamepad), onOff(), if (prefs.gamepadEnabled) 1 else 0) { setGamepad(it == 1) },
@@ -2045,6 +2052,30 @@ class GameActivity : AppCompatActivity(), NativeListener {
         overlay.visibility = if (on) View.VISIBLE else View.GONE
     }
 
+    /**
+     * The Menu button as the setting has it, and the touch chord that stands in for it while it is
+     * hidden. Not on screen while the pad is being edited, whatever the setting says.
+     */
+    private fun applyMenuButton() {
+        val shown = prefs.menuButton.shown
+        menuButton.visibility = if (shown && !overlay.editing) View.VISIBLE else View.GONE
+        overlay.menuChordEnabled = !shown
+    }
+
+    /** The first time it is hidden the player is told, once, how to open the menu (MenuButtonSetting.hide). */
+    private fun setMenuButtonShown(shown: Boolean) {
+        if (shown) prefs.menuButton.show()
+        else if (prefs.menuButton.hide()) {
+            // A dialog, not a toast: a toast cuts a text this long to two lines.
+            AlertDialog.Builder(this)
+                .setMessage(R.string.menu_hidden_notice)
+                .setPositiveButton(R.string.close, null)
+                .setOnDismissListener { goFullscreen() }
+                .show()
+        }
+        applyMenuButton()
+    }
+
     private fun setGamepad(on: Boolean) {
         prefs.gamepadEnabled = on
         pads.setEnabled(on)
@@ -2124,7 +2155,7 @@ class GameActivity : AppCompatActivity(), NativeListener {
         if (!prefs.touchControls) setTouchControls(true)
         overlay.editing = true
         overlay.select(null)
-        menuButton.visibility = View.GONE
+        applyMenuButton()
         if (editPanel == null) editPanel = EditPanel()
         editPanel?.attach()
         NativeBridge.nativeSetPaused(true)
@@ -2134,7 +2165,7 @@ class GameActivity : AppCompatActivity(), NativeListener {
         overlay.editing = false
         overlay.select(null)
         editPanel?.detach()
-        menuButton.visibility = View.VISIBLE
+        applyMenuButton()
         if (save) overlay.layout.save(this)
         NativeBridge.nativeSetPaused(false)
         goFullscreen()

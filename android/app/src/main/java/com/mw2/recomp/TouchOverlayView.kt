@@ -53,6 +53,21 @@ class TouchOverlayView @JvmOverloads constructor(
     @Volatile
     var lookInvert: LookInvert = LookInvert.NONE
 
+    /**
+     * The game's Menu button is hidden (MenuButtonSetting), so ◀◀ and ▶ together open the menu
+     * ([MenuChord]): each is held back for the chord's window before the game sees it.
+     */
+    var menuChordEnabled: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            releaseEverything()
+        }
+
+    /** Told when ◀◀ and ▶ came down together; the game opens its menu. */
+    var onMenuChord: (() -> Unit)? = null
+    private val menuChord = MenuChord()
+
     var editing: Boolean = false
         set(value) {
             if (field == value) return
@@ -264,7 +279,11 @@ class TouchOverlayView @JvmOverloads constructor(
             if (!element.visible) continue
             val on = held.contains(element.id) || toggled.contains(element.id)
             when (element.kind) {
-                ControlKind.BUTTON -> if (on) buttons = buttons or element.value
+                ControlKind.BUTTON -> {
+                    // ◀◀ and ▶ are held back while they may turn out to be the menu chord.
+                    val chordKey = if (menuChordEnabled && !element.toggle) MenuChord.buttonOf(element.id) else -1
+                    if (if (chordKey >= 0) menuChord.holds(chordKey, now) else on) buttons = buttons or element.value
+                }
                 ControlKind.TRIGGER -> if (on && !(aimFiring && isFire(element))) {
                     if (element.value == 0) leftTrigger = 255 else rightTrigger = 255
                 }
@@ -301,7 +320,7 @@ class TouchOverlayView @JvmOverloads constructor(
             rightX.coerceIn(-1f, 1f), rightY.coerceIn(-1f, 1f),
         )
         removeCallbacks(recheckLater)
-        val next = minOf(aimFire.nextChangeAt(now), autoSprint.nextChangeAt(now))
+        val next = minOf(aimFire.nextChangeAt(now), autoSprint.nextChangeAt(now), menuChord.nextChangeAt(now))
         if (next != AimWhenFiring.NOT_YET) postDelayed(recheckLater, max(0L, next - now))
     }
 
@@ -320,6 +339,7 @@ class TouchOverlayView @JvmOverloads constructor(
         removeCallbacks(endTapFire)
         removeCallbacks(recheckLater)
         aimFire.cancel()
+        menuChord.cancel()
         autoSprint.cancel()
         tapFiring = false
         if (NativeBridge.isLoaded()) {
@@ -420,6 +440,13 @@ class TouchOverlayView @JvmOverloads constructor(
                     }
                 } else {
                     held.add(element.id)
+                    if (menuChordEnabled) {
+                        val chordKey = MenuChord.buttonOf(element.id)
+                        if (chordKey >= 0 && menuChord.press(chordKey, millis)) {
+                            // Not from inside the touch: the menu opens over a finger still down.
+                            post { onMenuChord?.invoke() }
+                        }
+                    }
                     if (isFire(element) && prefs.aimWhenFiring) {
                         aimFire.delayMillis = prefs.aimWhenFiringDelay.toLong()
                         aimFire.press(millis, playerAiming())
@@ -458,6 +485,10 @@ class TouchOverlayView @JvmOverloads constructor(
                 ControlKind.DPAD -> dpadBits.remove(element.id)
                 else -> {
                     held.remove(element.id)
+                    if (menuChordEnabled) {
+                        val chordKey = MenuChord.buttonOf(element.id)
+                        if (chordKey >= 0) menuChord.release(chordKey, millis)
+                    }
                     if (isFire(element) && !element.toggle) aimFire.release(millis)
                 }
             }

@@ -472,6 +472,15 @@ class Prefs(context: Context) {
         set(value) = store.edit().putBoolean(KEY_VIBRATION, value).apply()
 
     /**
+     * The Menu button at the top right of the game, shown or hidden, and whether the player has been
+     * told once how to open the menu without it (MenuButtonSetting).
+     */
+    val menuButton = MenuButtonSetting(object : MenuButtonSetting.Flags {
+        override fun get(key: String, default: Boolean) = store.getBoolean(key, default)
+        override fun set(key: String, value: Boolean) = store.edit().putBoolean(key, value).apply()
+    })
+
+    /**
      * How far a finger on the look area turns the view: degrees for a
      * centimetre of glass, sideways (TouchLook.kt). The old settings (a
      * multiple of a stick's speed, sideways and up and down, and a

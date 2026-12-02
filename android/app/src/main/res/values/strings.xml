@@ -456,6 +456,11 @@
     <string name="menu">Menu</string>
     <string name="resume">Carry on</string>
     <string name="edit_controls">Edit controls</string>
+    <string name="menu_button">Menu button</string>
+    <string name="menu_button_shown">Shown</string>
+    <string name="menu_button_hidden">Hidden</string>
+    <string name="menu_button_hint">Off hides the Menu button at the top right of the game. To open the menu then, press ◀◀ and ▶ together on the screen, Select and Start together on a controller, or use Back.</string>
+    <string name="menu_hidden_notice">Menu hidden. To open it, press ◀◀ and ▶ together (Select + Start on a controller) or use Back.</string>
     <string name="edit_controls_short">Edit</string>
     <!-- the menu over the game (GameMenu.kt): a label, and its value beside it -->
     <string name="menu_graphics">Graphics</string>
