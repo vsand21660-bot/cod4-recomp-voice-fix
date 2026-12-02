@@ -10,6 +10,7 @@
 #include "runtime/online/service.h"
 #include "runtime/presence.h"
 #include "runtime/signin.h"
+#include "runtime/achievements.h"
 #include "runtime/kernel/dirty_disc.h"
 #include "runtime/kernel/objects.h"
 
@@ -87,6 +88,8 @@ namespace signin
 }
 namespace friends { void Ask() { g_friendsAsked++; } }
 namespace presence { void SetContext(uint32_t, uint32_t, uint32_t) {} }
+// The achievement unlock XamUserWriteAchievements reports to; the store and popup are not under test here.
+namespace achievements { void Earned(uint32_t, uint32_t) {} }
 
 namespace kernel
 {
