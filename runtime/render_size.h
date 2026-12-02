@@ -94,6 +94,23 @@ namespace render
     // on a console set to a 4:3 TV.
     constexpr bool Widescreen(Size frame) { return frame.width * 3 > frame.height * 4; }
 
+    // Whether the player chose the 4:3 picture (MW2_PICTURE_43=1, the app's
+    // Picture shape): the video mode then tells the title the TV is not
+    // widescreen, as on a console set to a 4:3 TV, and the title lays its
+    // menus and HUD out for 4:3 and uses its 4:3 field of view. Its frame is
+    // the size it always draws at, the layout squeezed into it, and the
+    // presenter shows the frame at 4:3 between black bars (Shown). The
+    // runtime's.
+    bool Picture43();
+
+    // What the video mode says of the TV (video.cpp): widescreen for a frame
+    // wider than 4:3, unless the 4:3 picture is chosen.
+    bool VideoWidescreen();
+
+    // The proportions a presented image of `image`'s size is shown at: its
+    // own, or 4:3 for an image wider than that under the 4:3 picture.
+    Size Shown(Size image);
+
     // "960x600"; nullopt for anything else.
     inline std::optional<Size> Parse(const char* text)
     {

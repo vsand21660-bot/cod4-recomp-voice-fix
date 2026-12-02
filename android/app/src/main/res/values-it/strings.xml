@@ -221,6 +221,8 @@
     <string name="sun_shadows_hint">Le ombre proiettate dal sole costano un quinto o più di un fotogramma. Auto le mostra dove mezzo minuto di gioco ha mantenuto il frame rate con margine; Attivato le mantiene con un frame rate più basso; Disattivato non le disegna mai.</string>
     <string name="small_gpu">Modalità chip grafico piccolo: %1$s</string>
     <string name="small_gpu_hint">Per telefoni e console portatili con un chip grafico piccolo. Il gioco disegna un\'immagine più piccola, menu e HUD compresi, e lo schermo la ingrandisce: più morbida e più veloce. Auto la attiva con un chip Mali a uno o due core. Ha effetto al prossimo avvio del gioco.</string>
+    <string name="picture_shape">Formato dell\'immagine: %1$s</string>
+    <string name="picture_shape_hint">16:9 è l\'immagine della console. 4:3 è la modalità 4:3 propria del gioco: menu, HUD e campo visivo sono disposti per uno schermo 4:3 e l\'immagine è mostrata tra barre nere ai lati (estesa fino ai bordi se Riempi lo schermo è attivo). Ha effetto al prossimo avvio del gioco.</string>
     <string name="depth_of_field">Profondità di campo: %1$s</string>
     <string name="depth_of_field_hint">La sfocatura del gioco per ciò che è fuori fuoco, come quello che hai vicino quando miri dal mirino. Disattivato la toglie: uno o due millisecondi del chip grafico per fotogramma dove una scena la usa, e un\'immagine più nitida.</string>
     <string name="menu_depth_of_field">Profondità di campo</string>

@@ -38,7 +38,7 @@ namespace
         m->displayWidth   = kDisplayWidth;
         m->displayHeight  = kDisplayHeight;
         m->isInterlaced   = 0;
-        m->isWidescreen   = render::Widescreen(render::Frame());
+        m->isWidescreen   = render::VideoWidescreen();
         m->isHiDef        = 1;
         m->refreshRate    = FloatBits(60.0f);
         m->videoStandard  = 1;          // NTSC
@@ -97,7 +97,7 @@ PPC_FUNC(__imp__XGetDisplaySize)       { ctx.r3.u64 = 0; }
 PPC_FUNC(__imp__VdQueryVideoFlags)
 {
     // Widescreen | HiDef; the title only tests individual bits.
-    ctx.r3.u64 = render::Widescreen(render::Frame()) ? 0x00000003 : 0x00000002;
+    ctx.r3.u64 = render::VideoWidescreen() ? 0x00000003 : 0x00000002;
 }
 
 PPC_FUNC(__imp__VdGetCurrentDisplayInformation)

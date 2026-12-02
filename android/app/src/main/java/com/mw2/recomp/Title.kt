@@ -186,6 +186,13 @@ enum class Title(val library: String, val executable: String) {
          */
         val hasLowestPreset: Boolean = isBo1
 
+        /**
+         * Picture shape, 4:3 (PictureShape, MW2_PICTURE_43): the titles whose
+         * 4:3 mode was seen to lay its menus and HUD out and draw its view
+         * unbroken (docs/gameplay.md#picture-shape).
+         */
+        val hasPictureShape: Boolean = true
+
         /** The title an executable's name on the disc belongs to, if this app carries it. */
         fun forExecutable(name: String): Title? = carried.firstOrNull { it.executable == name }
     }

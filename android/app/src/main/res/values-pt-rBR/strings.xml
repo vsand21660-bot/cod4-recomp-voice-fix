@@ -221,6 +221,8 @@
     <string name="sun_shadows_hint">As sombras do sol custam um quinto ou mais de cada quadro. O Automático as mantém onde meio minuto de jogo sustentou o FPS com folga; Ligado as mantém com FPS menor; Desligado nunca as desenha.</string>
     <string name="small_gpu">Modo de chip gráfico pequeno: %1$s</string>
     <string name="small_gpu_hint">Para celulares e portáteis com um chip gráfico pequeno. O jogo desenha uma imagem menor, com os menus e o HUD, e a tela a amplia: mais suave e mais rápida. Auto ativa com um chip Mali de um ou dois núcleos. Vale a partir da próxima vez que o jogo iniciar.</string>
+    <string name="picture_shape">Formato da imagem: %1$s</string>
+    <string name="picture_shape_hint">16:9 é a imagem do console. 4:3 é o modo 4:3 próprio do jogo: os menus, o HUD e o campo de visão são organizados para uma tela 4:3, e a imagem aparece entre barras pretas nas laterais (esticada até as bordas quando Preencher a tela está ligado). Vale a partir da próxima vez que o jogo iniciar.</string>
     <string name="depth_of_field">Profundidade de campo: %1$s</string>
     <string name="depth_of_field_hint">O desfoque do jogo para o que está fora de foco, como o que fica perto de você ao mirar por uma mira. Desligado o remove: um ou dois milissegundos do chip gráfico por quadro onde uma cena o usa, e uma imagem mais nítida.</string>
     <string name="menu_depth_of_field">Profundidade de campo</string>
