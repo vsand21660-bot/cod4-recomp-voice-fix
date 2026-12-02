@@ -1509,6 +1509,17 @@
 #define T_AIM_STATE_ACTIVE        76u
 #define T_AIM_TURN_RATE_SCALE     172u
 
+// The view turned by an angle (mouse_look.cpp), as the campaign's block below
+// has it. AimAssist_UpdateGamePadInput is sub_82167BD8, called by
+// CL_GamepadMove (sub_8224A648), the one path to the view's angles here; the
+// aim assist's states and the turn rate scale are the field of view's above.
+// The Sensitivity option is a dvar in this engine, not the +4 of the
+// controller's settings, so T_Gamepad_Settings is not defined and the Windows
+// mouse is an angle only under MW2_TOUCH_LOOK=1.
+#define T_AimAssist_UpdateInput 82167BD8   // (input, output)
+#define T_DATA_AimAssistState     T_DATA_AimStates
+#define T_AIMASSIST_FOV_SCALE     T_AIM_TURN_RATE_SCALE
+
 // Not derived for this title: the code that reads each of these checks for zero.
 #define T_DATA_DeviceTable        0u
 #define T_DATA_ClientStates       0u
@@ -1668,6 +1679,26 @@
 #define T_AIM_STATE_STRIDE        3760u
 #define T_AIM_STATE_ACTIVE        76u
 #define T_AIM_TURN_RATE_SCALE     172u
+
+// ---- the view turned by an angle (mouse_look.cpp) ----
+// AimAssist_UpdateGamePadInput is sub_82139268, called by CL_GamepadMove
+// (sub_823EBC58): the input has the angles at +4 and +16, the stick's two
+// axes at +8 (pitch) and +20 (yaw), each with its limit after it (+12, +24),
+// and the local client at +44 (mouse_look.cpp's default); the output is the
+// pitch at +0 and the yaw at +4. When a dvar is set and the word at +40 of the
+// client is not 2, CL_GamepadMove calls sub_82138A00 instead, with the same
+// input and output, which turns the view by the stick alone (sub_82138770).
+// Dead Ops Arcade's script reads the right stick (getnormalizedcameramovement,
+// sub_8226FF20) as the usercmd's two signed bytes, so a finger's turn is on
+// the stick as well (T_AimAssist_TurnByStick): the first call of the aim
+// assist, sub_82137E68, is the turn rates, which turn the output by the stick.
+#define T_AimAssist_UpdateInput 82139268   // (input, output)
+#define T_AimAssist_UpdateInputAlt 82138A00   // (input, output)
+#define T_DATA_AimAssistState     T_DATA_AimStates
+#define T_AIMASSIST_FOV_SCALE     T_AIM_TURN_RATE_SCALE
+#define T_AimAssist_TurnByStick 82137E68   // (input, output)
+#define T_AIM_INPUT_PITCH_AXIS    8u
+#define T_AIM_INPUT_YAW_AXIS      20u
 
 // Not derived for this title: the code that reads each of these checks for zero.
 #define T_DATA_DeviceTable        0u
