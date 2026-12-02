@@ -386,7 +386,7 @@ class Prefs(context: Context) {
         for (title in Title.entries) edit.remove(KEY_CHIP_MS + title.name).remove(KEY_TWICE_FAILED + title.name)
         edit.putBoolean(KEY_DRIVER_CHOICE_MADE, false).putString(KEY_DRIVER_DIR, "").putString(KEY_DRIVER_LIB, "")
         // And the app chooses again, with what failed before forgotten (DriverAuto.run).
-        edit.remove(KEY_DRIVER_AUTO_KEY).remove(KEY_DRIVER_PICKED).remove(KEY_DRIVER_VERDICTS)
+        edit.remove(KEY_DRIVER_AUTO_KEY).remove(KEY_DRIVER_PICKED).remove(KEY_DRIVER_VERDICTS).remove(KEY_DRIVER_ACCEPTED)
         edit.commit()
         // The driver the build carries is the default on the chips it is
         // for, and the phone's own elsewhere.
@@ -645,6 +645,15 @@ class Prefs(context: Context) {
     fun noteDriverVerdict(id: String, verdict: String) {
         driverVerdicts = driverVerdicts + (id to verdict)
     }
+
+    /**
+     * The failure of a driver (DriverGate.failure) that the player has said
+     * to start on anyway: "<id>\t<why>", or "". The launcher asks again when
+     * the driver, or what failed on it, is another.
+     */
+    var driverAccepted: String
+        get() = store.getString(KEY_DRIVER_ACCEPTED, "") ?: ""
+        set(value) = store.edit().putString(KEY_DRIVER_ACCEPTED, value).commit().let { }
 
     /** What the launcher has to tell the player about the driver, once: a switch the app made, a driver that failed. */
     var driverNotice: String
@@ -1118,6 +1127,7 @@ class Prefs(context: Context) {
         private const val KEY_DRIVER_AUTO_KEY = "driverAutoKey"
         private const val KEY_DRIVER_PICKED = "driverPicked"
         private const val KEY_DRIVER_VERDICTS = "driverVerdicts"
+        private const val KEY_DRIVER_ACCEPTED = "driverAccepted"
         private const val KEY_DRIVER_VERDICTS_KEY = "driverVerdictsKey"
         private const val KEY_DRIVER_NOTICE = "driverNotice"
         private const val KEY_DRIVER_RUNS = "driverRuns"

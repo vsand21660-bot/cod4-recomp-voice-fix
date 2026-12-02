@@ -545,6 +545,10 @@
     <string name="driver_choice_failed">The graphics driver you chose, %1$s, failed the app\'s test on this phone: %2$s\n\nSettings \u203a Graphics driver lists the others.</string>
     <string name="driver_auto_switched">%1$s could not show the game on this phone (%2$s). The app now uses %3$s.</string>
     <string name="driver_auto_none">No graphics driver passed the app\'s test on this phone (%1$s). The game may show nothing; the Log screen has what a bug report needs.</string>
+    <string name="driver_gate_title">This phone\'s graphics driver can\'t run the game yet</string>
+    <string name="driver_gate_message">The app drew a small test picture with this phone\'s graphics driver and it came out wrong (%1$s).\n\nThe game would most likely show a black screen, or only part of its picture. It is the driver of the phone\'s graphics chip, not something you did (%2$s).\n\nTap Share log and send it to us, so that the game can be made to work on this chip. You can still try the game as it is.</string>
+    <string name="driver_gate_try">Try anyway</string>
+    <string name="driver_checking">Checking this phone\'s graphics driver\u2026</string>
     <string name="driver_download_title">A better graphics driver</string>
     <string name="driver_download_ask">%1$s (%2$s MB) is the best driver known for this phone\'s chip. Download it now? The phone is on mobile data.</string>
     <string name="driver_download_later">Not now</string>

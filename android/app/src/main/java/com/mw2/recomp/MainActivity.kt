@@ -485,10 +485,14 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 driverBusy = false
                 if (isFinishing || isDestroyed) return@runOnUiThread
+                // A start that waited for this answer (gateOnDriver) is made now.
+                val waiting = pendingStart
+                pendingStart = null
+                waiting?.invoke()
                 val notice = prefs.driverNotice
                 if (notice.isNotEmpty()) prefs.driverNotice = ""
                 val message = listOfNotNull(notice.ifEmpty { null }, after, outcome?.message).distinct().joinToString("\n\n")
-                if (message.isNotEmpty()) {
+                if (message.isNotEmpty() && gateDialog?.isShowing != true) {
                     refresh()
                     AlertDialog.Builder(this)
                         .setTitle(R.string.graphics_driver)
@@ -509,6 +513,48 @@ class MainActivity : AppCompatActivity() {
                 rescue?.let(::askRescue)
             }
         }
+    }
+
+    private var pendingStart: (() -> Unit)? = null
+    private var gateDialog: AlertDialog? = null
+
+    /**
+     * True when the run is not started now. Either the driver in use has not
+     * been tested yet and its pass is still running (the start waits for the
+     * answer: considerDriver), or it failed the app's test and the player is
+     * told before the run rather than shown a black screen after it
+     * (DriverGate: cases C0127, C0132). [again] starts the run once more,
+     * after the wait or the player's word.
+     */
+    private fun gateOnDriver(again: () -> Unit): Boolean {
+        val (_, id) = DriverAuto.current(this, prefs)
+        val verdict = prefs.driverVerdicts[id]
+        if (verdict == null && driverBusy) {
+            pendingStart = again
+            status.text = getString(R.string.driver_checking)
+            return true
+        }
+        val accepted = prefs.driverAccepted.let { if (it.startsWith("$id\t")) it.substringAfter('\t') else "" }
+        val ask = DriverGate.decide(verdict, accepted) as? DriverGate.Decision.Ask ?: return false
+        if (gateDialog?.isShowing == true) return true
+        DriverAuto.log(this, "the game is not started on $id: its test failed: ${ask.why}")
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.driver_gate_title)
+            .setMessage(getString(R.string.driver_gate_message, DriverGate.plain(ask.why), DeviceInfo.gpu(this)))
+            .setPositiveButton(R.string.close, null)
+            .setNeutralButton(R.string.share_log, null)
+            .setNegativeButton(R.string.driver_gate_try) { _, _ ->
+                prefs.driverAccepted = "$id\t${ask.why}"
+                DriverAuto.log(this, "the player starts on $id although its test failed: ${ask.why}")
+                again()
+            }
+            .show()
+        gateDialog = dialog
+        // Sharing leaves the message up, as the run's own messages do.
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+            LogShare.share(this, LogSummary.whole(this, safely("") { NativeBridge.nativeLogTail() }))
+        }
+        return true
     }
 
     private var dirtyDiscDialog: AlertDialog? = null
@@ -1024,6 +1070,9 @@ class MainActivity : AppCompatActivity() {
             showDetail(getString(R.string.cannot_start), getString(R.string.cannot_start_build))
             return
         }
+        // The app's own test of the driver in use failed: said before the run,
+        // not after a black screen (DriverGate).
+        if (gateOnDriver { startGame(title, launchData, level) }) return
         // A second controller means a second player can join (split-screen
         // Spec Ops / multiplayer); the touch controls and the first controller
         // are both player one. Warn once: two viewports cost frames and heat.
