@@ -23,6 +23,7 @@
 #include <cstdio>
 #include <cstring>
 #include <ctime>
+#include <deque>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -129,6 +130,8 @@ namespace
         gpu::kConstantBaseLoop, gpu::kConstantBaseRegisters,
     };
 
+    struct Source;
+
     // Everything here is the GPU thread's; the statistics are read by the report.
     struct State
     {
@@ -140,9 +143,12 @@ namespace
 
         // The shaders the last IM_LOADs set: a draw uses whichever is loaded,
         // as it uses whatever registers are set. The microcode is an entry of
-        // `loads`, or for IM_LOAD_IMMEDIATE, `immediate`.
+        // `loads` (`loadedNow`, null otherwise), or for IM_LOAD_IMMEDIATE,
+        // `immediate`.
+        struct Loaded;
         const std::vector<uint32_t>* shader[2]{};
         uint64_t shaderHash[2]{};
+        const Loaded* loadedNow[2]{};
         std::vector<uint32_t> immediate[2];
         // An IM_LOAD's microcode and its hash, by stage, address and length,
         // for as long as the memory watch says nothing has written its pages:
@@ -170,6 +176,16 @@ namespace
         // the title they are done (vk::renderer::BeforeCompletion).
         bool idleSinceDraw = false;
         uint64_t batchWork = 0;
+        // Where the consumer is in the stream, for the look-ahead (LookAhead):
+        // the buffers it is executing, the ring's batch first, with what is
+        // left of each after the packet it is in; the ring and the batch;
+        // and how many dwords the batches before this one were, which with
+        // the batch's own makes a place in the ring that does not wrap.
+        struct Level { const Source* source = nullptr; uint32_t packetEnd = 0; };
+        Level levels[6];
+        uint32_t levelCount = 0;
+        uint32_t ringBase = 0, ringMask = 0, batchFirst = 0, batchDwords = 0;
+        uint64_t ringBefore = 0;
 
         uint32_t unknownOpcodes = 0;
         diag::Stat packets, typeCount[4], opcodeCount[128], padding;
@@ -432,13 +448,16 @@ namespace
     }
 
     // An IM_LOAD or IM_LOAD_IMMEDIATE: `type` 0 is the vertex shader, 1 the
-    // pixel. `code` stays where it is until the next load of that kind.
-    void LoadShader(uint32_t type, const std::vector<uint32_t>& code, uint64_t hash)
+    // pixel. `code` stays where it is until the next load of that kind;
+    // `loaded` is the entry of `loads` it is the microcode of, for an IM_LOAD.
+    void LoadShader(uint32_t type, const std::vector<uint32_t>& code, uint64_t hash,
+                    const State::Loaded* loaded = nullptr)
     {
         if (code.empty()) return;
         type &= 1;
         g.shaderHash[type] = hash;
         g.shader[type] = &code;
+        g.loadedNow[type] = loaded;
         if constexpr (!diag::kOn) return;
         if (g.shadersSeen.insert(hash).second && ShaderDumpDirectory())
         {
@@ -706,6 +725,10 @@ namespace
         // What a handler consumed is measured rather than declared: one that read
         // past its own packet would shift everything after it.
         const uint32_t before = s.remaining;
+        // Where this packet ends in its buffer, for a look-ahead begun from
+        // inside it (a draw's, LookAhead).
+        g.levels[depth].packetEnd = before - count;
+        g.levelCount = uint32_t(depth) + 1;
         const uint32_t colourControlBefore = g.registers[gpu::RB_COLORCONTROL];
         switch (opcode)
         {
@@ -859,7 +882,7 @@ namespace
                 loaded.hash = vk::renderer::ShaderHash(loaded.code.data(), sizeDwords);
                 TraceShaderLoad(addressType & 3u, loaded.code, va);
             }
-            LoadShader(addressType & 3u, loaded.code, loaded.hash);
+            LoadShader(addressType & 3u, loaded.code, loaded.hash, &loaded);
             break;
         }
 
@@ -989,6 +1012,7 @@ namespace
 
     void Execute(Source& s, int depth)
     {
+        g.levels[depth].source = &s;
         while (s.remaining)
         {
             if (++g.batchWork > kBatchWorkLimit)
@@ -1055,6 +1079,329 @@ namespace
             }
         }
     }
+
+    // ---- the look-ahead (gpu::detail::LookAhead) ------------------------------
+    // The stream further on than the consumer is, read and not run: what the
+    // title has written up to the ring's write pointer -- the rest of the
+    // buffers the consumer is in, then the ring after its batch. Only what
+    // names a draw's pipeline is kept of it: the registers below the constant
+    // windows, the shaders loaded, the bin mask and select. Each draw it holds
+    // is told to the renderer (vk::renderer::Foresee), which has the pipeline
+    // of one it has never built compiled now, on every thread it has for
+    // that, instead of when the consumer reaches the draw and stands still
+    // for it (renderer_pipelines.cpp): a frame that needs forty new pipelines
+    // then waits for them side by side, not one after the other.
+    //
+    // Nothing the stream does is done: no memory is written, no event raised,
+    // no wait made. What is read is a guess at what the consumer will ask
+    // for; a wrong one costs a pipeline nobody draws with, or leaves a draw
+    // to wait as it did before. What is drawn is the consumer's alone.
+    struct Ahead
+    {
+        // Below the constant windows only: the constants are passed over.
+        gpu::RegisterFile registers;
+        uint64_t binSelect = 0, binMask = 0;
+        // A shader as a load further on leaves it: the consumer's entry of
+        // `loads` where that holds the microcode (and while it holds the same:
+        // the consumer reads an entry again when its pages are written), or
+        // microcode read here.
+        struct Program
+        {
+            uint64_t hash = 0;
+            const State::Loaded* loaded = nullptr;
+            const std::vector<uint32_t>* own = nullptr;
+        };
+        Program shader[2];
+        // The microcode read here, until the consumer's place is read from
+        // again: of the loads the consumer has not made (or whose pages have
+        // been written since), by their key with their hash, and of the
+        // immediate ones.
+        std::unordered_map<uint64_t, std::pair<uint64_t, std::vector<uint32_t>>> loads;
+        std::deque<std::vector<uint32_t>> immediates;
+        // How far along the ring it has read: the index, and the place that
+        // does not wrap (State::ringBefore). `valid` once something was read.
+        uint32_t ringIndex = 0;
+        uint64_t ringAt = 0;
+        bool valid = false;
+        // The packets read in one call, bounded as a batch's are.
+        uint64_t work = 0;
+        gpu::detail::LookAheadCounts counts;
+    };
+    Ahead a;
+    constexpr uint64_t kAheadWorkLimit = 1ull << 20;
+
+    void WriteAhead(uint32_t index, uint32_t value)
+    {
+        if (index < gpu::kConstantBaseAlu) a.registers.Write(index, value);
+    }
+
+    void WriteRunAhead(uint32_t first, uint32_t count, Source& s)
+    {
+        if (first >= gpu::kConstantBaseAlu) { s.Skip(count); return; }
+        for (uint32_t i = 0; i < count; i++) WriteAhead(first + i, s.Next());
+    }
+
+    // The program an IM_LOAD further on leaves loaded: the consumer's own
+    // reading of that microcode where nothing has written its pages since, and
+    // otherwise read here, once for each load named.
+    Ahead::Program ProgramAhead(uint64_t key, uint32_t va, uint32_t physical, uint32_t sizeDwords)
+    {
+        if (const auto known = g.loads.find(key); known != g.loads.end())
+        {
+            const State::Loaded& loaded = known->second;
+            if (loaded.stamp && gpu::watch::Unwritten(physical, sizeDwords * 4, loaded.stamp))
+                return { loaded.hash, &loaded, nullptr };
+        }
+        const auto [read, first] = a.loads.try_emplace(key);
+        std::vector<uint32_t>& code = read->second.second;
+        if (first)
+        {
+            code.resize(sizeDwords);
+            for (uint32_t i = 0; i < sizeDwords; i++) code[i] = *GuestPtr<be32>(va + i * 4);
+            read->second.first = vk::renderer::ShaderHash(code.data(), sizeDwords);
+        }
+        return { read->second.first, nullptr, &code };
+    }
+
+    // A draw further on: told to the renderer with the registers as the stream
+    // has left them by then, as ExecuteDraw tells it one it makes.
+    void DrawAhead(Source& s, uint32_t count)
+    {
+        if (count < 1) return;
+        const gpu::DrawInitiator draw{ s.Next() };
+        WriteAhead(gpu::VGT_DRAW_INITIATOR, draw.value);
+        const bool indexed = draw.SourceSelect() == 0;
+        if (indexed && count >= 3) s.Skip(2);
+        a.counts.draws++;
+        // A resolve asks for no pipeline of the title's.
+        if (gpu::EdramMode(a.registers[gpu::RB_MODECONTROL] & 0x7) == gpu::EdramMode::Copy) return;
+        const auto code = [](const Ahead::Program& program) -> const std::vector<uint32_t>* {
+            if (program.own) return program.own;
+            return program.loaded && program.loaded->hash == program.hash ? &program.loaded->code : nullptr;
+        };
+        const std::vector<uint32_t>* const vertex = code(a.shader[0]);
+        const std::vector<uint32_t>* const pixel = code(a.shader[1]);
+        if (!vertex || !pixel || vertex->empty() || pixel->empty()) return;
+        vk::renderer::DrawCall call;
+        call.primitive = draw.PrimitiveType();
+        call.indexCount = draw.IndexCount();
+        call.indexed = indexed;
+        call.index32 = draw.Index32();
+        call.vertexCode = vertex->data();
+        call.vertexWords = vertex->size();
+        call.vertexHash = a.shader[0].hash;
+        call.pixelCode = pixel->data();
+        call.pixelWords = pixel->size();
+        call.pixelHash = a.shader[1].hash;
+        vk::renderer::Foresee(a.registers, call);
+    }
+
+    void ReadAhead(Source& s, int depth);
+
+    // A type-3 packet further on, as ExecuteType3 takes one, for what it
+    // leaves in the registers, the shaders and the bins.
+    void ReadType3Ahead(Source& s, uint32_t header, uint32_t count, int depth)
+    {
+        const uint32_t opcode = (header >> 8) & 0x7F;
+        if (!kKnownOpcodes[opcode] ||
+            ((header & 1) && (!(a.binSelect & a.binMask) || opcode == PM4_XE_SWAP)))
+        {
+            s.Skip(count);
+            return;
+        }
+        const uint32_t before = s.remaining;
+        switch (opcode)
+        {
+        case PM4_INDIRECT_BUFFER:
+        case PM4_INDIRECT_BUFFER_PFD:
+        {
+            if (count < 2) break;
+            const uint32_t address = s.Next();
+            const uint32_t size    = s.Next() & 0xFFFFF;
+            // The buffers ExecuteIndirect runs.
+            if (depth > 4 || !size || (address & 0x1F) || size > (16u << 10)) break;
+            const uint32_t va = kernel::FromPhysical(address);
+            if (!va) break;
+            Source buffer{ va, 0, 0, size };
+            ReadAhead(buffer, depth + 1);
+            break;
+        }
+
+        case PM4_XE_SWAP:
+            a.counts.swaps++;
+            break;
+
+        case PM4_SET_BIN_MASK_LO:
+        case PM4_SET_BIN_MASK_HI:
+        case PM4_SET_BIN_SELECT_LO:
+        case PM4_SET_BIN_SELECT_HI:
+        {
+            if (count < 1) break;
+            const uint64_t value = s.Next();
+            uint64_t& target = (opcode == PM4_SET_BIN_MASK_LO || opcode == PM4_SET_BIN_MASK_HI)
+                             ? a.binMask : a.binSelect;
+            if (opcode == PM4_SET_BIN_MASK_LO || opcode == PM4_SET_BIN_SELECT_LO)
+                target = (target & 0xFFFFFFFF00000000ull) | value;
+            else
+                target = (target & 0xFFFFFFFFull) | (value << 32);
+            break;
+        }
+
+        case PM4_SET_BIN_MASK:
+        case PM4_SET_BIN_SELECT:
+        {
+            if (count < 2) break;
+            const uint64_t high = s.Next();
+            const uint64_t low  = s.Next();
+            (opcode == PM4_SET_BIN_MASK ? a.binMask : a.binSelect) = (high << 32) | low;
+            break;
+        }
+
+        case PM4_IM_LOAD_IMMEDIATE:
+        {
+            // Refused where its two lengths differ, and no load at all with
+            // no microcode, as the consumer has it.
+            if (count <= 2) break;
+            const uint32_t type      = s.Next() & 1;
+            const uint32_t startSize = s.Next();
+            if ((startSize & 0xFFFF) != count - 2) break;
+            std::vector<uint32_t>& code = a.immediates.emplace_back();
+            code.reserve(count - 2);
+            for (uint32_t i = 2; i < count; i++) code.push_back(s.Next());
+            a.shader[type] = { vk::renderer::ShaderHash(code.data(), code.size()), nullptr, &code };
+            break;
+        }
+
+        case PM4_IM_LOAD:
+        {
+            if (count < 2) break;
+            const uint32_t addressType = s.Next();
+            const uint32_t startSize   = s.Next();
+            const uint32_t physical = addressType & ~3u;
+            const uint32_t va = kernel::FromPhysical(physical);
+            const uint32_t sizeDwords = startSize & 0xFFFF;
+            if (!va || !sizeDwords || sizeDwords > (64u << 10)) break;
+            const uint64_t key = uint64_t(physical) << 17 | uint64_t(sizeDwords) << 1 | (addressType & 1);
+            a.shader[addressType & 1] = ProgramAhead(key, va, physical, sizeDwords);
+            break;
+        }
+
+        case PM4_SET_CONSTANT:
+        {
+            if (count < 1) break;
+            const uint32_t offsetType = s.Next();
+            const uint32_t kind = (offsetType >> 16) & 0xFF;
+            if (kind >= 5) break;
+            WriteRunAhead(kConstantWindows[kind] + (offsetType & 0x7FF), count - 1, s);
+            break;
+        }
+
+        case PM4_LOAD_ALU_CONSTANT:
+        {
+            if (count < 3) break;
+            const uint32_t address    = s.Next() & 0x3FFFFFFF;
+            const uint32_t offsetType = s.Next();
+            const uint32_t sizeDwords = s.Next() & 0xFFF;
+            const uint32_t kind = (offsetType >> 16) & 0xFF;
+            const uint32_t va = kernel::FromPhysical(address);
+            if (kind >= 5 || !va || !sizeDwords) break;
+            const uint32_t first = kConstantWindows[kind] + (offsetType & 0x7FF);
+            for (uint32_t i = 0; i < sizeDwords && first + i < gpu::kConstantBaseAlu; i++)
+                WriteAhead(first + i, *GuestPtr<be32>(va + i * 4));
+            break;
+        }
+
+        case PM4_SET_SHADER_CONSTANTS:
+        case PM4_SET_CONSTANT2:
+            if (count < 1) break;
+            WriteRunAhead(s.Next() & 0xFFFF, count - 1, s);
+            break;
+
+        case PM4_DRAW_INDX:
+            if (count < 2) break;
+            s.Next();
+            DrawAhead(s, count - 1);
+            break;
+
+        case PM4_DRAW_INDX_2:
+            DrawAhead(s, count);
+            break;
+
+        default:
+            // A write to memory, an event, a wait, an interrupt: none of
+            // them is made, and none changes what a draw's pipeline is.
+            break;
+        }
+        const uint32_t used = before - s.remaining;
+        if (used < count) s.Skip(count - used);
+    }
+
+    // A buffer further on, packet by packet, as Execute runs one.
+    void ReadAhead(Source& s, int depth)
+    {
+        while (s.remaining)
+        {
+            if (++a.work > kAheadWorkLimit) return;
+            const uint32_t header = s.Next();
+            if (header == 0) continue;
+            const uint32_t type = header >> 30;
+            const uint32_t payload = (type == 1) ? 2
+                                   : (type == 2) ? 0
+                                   : ((header >> 16) & 0x3FFF) + 1;
+            // The consumer reads no more of a buffer whose packet runs past it.
+            if (payload > s.remaining) return;
+            a.counts.packets++;
+            switch (type)
+            {
+            case 0:
+            {
+                const uint32_t base = header & 0x7FFF;
+                if (!(header & 0x8000)) WriteRunAhead(base, payload, s);
+                else
+                    for (uint32_t i = 0; i < payload; i++) WriteAhead(base, s.Next());
+                break;
+            }
+            case 1:
+                WriteAhead(header & 0x7FF, s.Next());
+                WriteAhead((header >> 11) & 0x7FF, s.Next());
+                break;
+            case 2:
+                break;
+            case 3:
+                ReadType3Ahead(s, header, payload, depth);
+                break;
+            }
+        }
+    }
+
+    // From the consumer's own place: its registers, shaders and bins as they
+    // are, then the rest of every buffer it is in, the innermost first, each
+    // from the end of the packet the consumer is in there.
+    void ReadAheadFromHere()
+    {
+        std::memcpy(a.registers.values, g.registers.values, gpu::kConstantBaseAlu * sizeof(uint32_t));
+        a.binSelect = g.binSelect;
+        a.binMask = g.binMask;
+        a.loads.clear();
+        a.immediates.clear();
+        for (uint32_t type = 0; type < 2; type++)
+        {
+            Ahead::Program& program = a.shader[type];
+            program = { g.shaderHash[type], g.loadedNow[type], nullptr };
+            // An immediate load's microcode is the consumer's until its next
+            // one: kept here, since this reading may be carried on after it.
+            if (!program.loaded && g.shader[type]) program.own = &a.immediates.emplace_back(*g.shader[type]);
+        }
+        for (uint32_t level = g.levelCount; level-- > 0;)
+        {
+            Source rest = *g.levels[level].source;
+            if (rest.remaining > g.levels[level].packetEnd) rest.Skip(rest.remaining - g.levels[level].packetEnd);
+            ReadAhead(rest, int(level));
+        }
+        a.ringIndex = (g.batchFirst + g.batchDwords) & g.ringMask;
+        a.ringAt = g.ringBefore + g.batchDwords;
+        a.valid = true;
+    }
 }
 
 void gpu::detail::DeliverOcclusionQueries()
@@ -1065,9 +1412,47 @@ void gpu::detail::DeliverOcclusionQueries()
 void gpu::detail::ExecuteRing(uint32_t base, uint32_t readIndex, uint32_t mask, uint32_t dwords)
 {
     g.batchWork = 0;
+    // Another ring: what the look-ahead read of the last one says nothing of it.
+    if (base != g.ringBase || mask != g.ringMask) a.valid = false;
+    g.ringBase = base;
+    g.ringMask = mask;
+    g.batchFirst = readIndex;
+    g.batchDwords = dwords;
     Source s{ base, readIndex, mask, dwords };
     Execute(s, 0);
+    g.ringBefore += dwords;
+    g.levelCount = 0;
 }
+
+void gpu::detail::LookAhead(bool fresh)
+{
+    // Only from inside a packet of the batch, and only where the stream is drawn.
+    if (!g.levelCount || !Rendering()) return;
+    a.work = 0;
+    // The consumer's place along the ring: past the packet of the batch it is in.
+    const uint64_t here = g.ringBefore + g.batchDwords - g.levels[0].packetEnd;
+    const bool begun = fresh || !a.valid || here > a.ringAt;
+    if (begun)
+    {
+        a.counts.readings++;
+        ReadAheadFromHere();
+    }
+    // The ring from where the reading ended to where the title has written since.
+    const uint32_t written = uint32_t(*GuestPtr<be32>(kCpRbWptr)) & g.ringMask;
+    if (written != a.ringIndex)
+    {
+        const uint32_t dwords = (written - a.ringIndex) & g.ringMask;
+        Source more{ g.ringBase, a.ringIndex, g.ringMask, dwords };
+        ReadAhead(more, 0);
+        a.ringIndex = written;
+        a.ringAt += dwords;
+        // Carried on: what a reading begun at an earlier call left unread.
+        if (!begun) a.counts.carriedOn++;
+    }
+    if (a.work > kAheadWorkLimit) a.counts.cutShort++;
+}
+
+gpu::detail::LookAheadCounts gpu::detail::LookAheadSoFar() { return a.counts; }
 
 uint32_t gpu::detail::RegisterOrAperture(uint32_t index)
 {

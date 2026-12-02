@@ -899,6 +899,35 @@ namespace vk::renderer::detail
         uint64_t missRunMicroseconds = 0;
         int64_t missLastWaitUs = 0, missNoticeUs = 0;
         bool missNoticeShown = false;
+        // The look-ahead (MW2_MISS_LOOKAHEAD=1; off unless asked):
+        // a draw that finds its pipeline not built has the command stream
+        // read on from there (gpu::detail::LookAhead), and the pipelines the
+        // draws it holds will ask for are given to the workers at once
+        // (vk::renderer::Foresee), so that a frame which needs forty of them
+        // has them built side by side while it stands still for the first.
+        // The consumer's alone.
+        bool lookAhead = false;
+        struct Ahead
+        {
+            // The pipelines it has named or a draw has missed: one of them
+            // missed again says nothing new of the stream.
+            std::unordered_set<PipelineKey, WordsHash> seen;
+            // Those it asked the workers for that no draw has asked for
+            // yet: such a one goes into the next run's list at its first draw
+            // (PipelineWhenReady), and one never drawn with into none.
+            std::unordered_set<PipelineKey, WordsHash> unrecorded;
+            // The shaders and registers the last draw foreseen was named
+            // from: the draws after it with the same name the same pipeline.
+            uint64_t lastVertex = 0, lastPixel = 0;
+            uint32_t lastState[10]{};
+            bool lastValid = false;
+            // Draws foreseen, the pipelines never built they named (asked of
+            // the workers), those of them a draw then used, and the draws that
+            // missed a pipeline the look-ahead had not named: each of those
+            // has the stream read again from its place.
+            uint64_t draws = 0, asked = 0, used = 0, unforeseen = 0;
+        };
+        Ahead ahead;
         // Draws that found their slot's share of the arena full and were
         // made in the next slot's instead (vk::renderer::Draw).
         uint64_t arenaSpills = 0;
@@ -1401,6 +1430,10 @@ namespace vk::renderer::detail
     // for one the driver refused). The consumer's to call.
     bool WaitForMissedPipeline(const PipelineKey& key, uint32_t depthControl, uint32_t modeCntl,
                                VkPipeline& built);
+    // A pipeline the look-ahead names (vk::renderer::Foresee) and nothing has
+    // built or asked for: given to the workers behind the ones asked for
+    // before it and ahead of those nothing waits for. The consumer's to call.
+    void AskAhead(const PipelineKey& key, uint32_t depthControl, uint32_t modeCntl);
     // The player is told while the renderer's thread stands still for a
     // level's pipelines one after another (a Mali's, miss_budget.h): once the
     // waits of a run of them have taken a fifth of a second, until a second

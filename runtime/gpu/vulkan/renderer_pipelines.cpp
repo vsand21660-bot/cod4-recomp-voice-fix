@@ -50,6 +50,32 @@ namespace vk::renderer::detail
         // The pipelines a worker is building now (g_pipelinesMutex): the
         // same one can be in the warm-up's queue and asked for by a draw.
         std::unordered_set<PipelineKey, WordsHash> g_building;
+        // For whoever watches the consumer from outside (the hang monitor,
+        // vk::renderer::StoodForPipelines): the time it has stood still for
+        // pipelines so far -- built at the draw, or waited for from a worker
+        // -- how many times, and when the one under way began (0: none),
+        // in microseconds of the steady clock.
+        std::atomic<uint64_t> g_stoodMicroseconds{ 0 }, g_stoodTimes{ 0 };
+        std::atomic<int64_t> g_standingSince{ 0 };
+        int64_t SteadyMicroseconds()
+        {
+            return std::chrono::duration_cast<std::chrono::microseconds>(
+                std::chrono::steady_clock::now().time_since_epoch()).count();
+        }
+        // The consumer standing still for a pipeline, for as long as this lives.
+        struct Standing
+        {
+            const int64_t from = SteadyMicroseconds();
+            Standing() { g_standingSince.store(from, std::memory_order_relaxed); }
+            ~Standing()
+            {
+                g_stoodMicroseconds.fetch_add(uint64_t(SteadyMicroseconds() - from), std::memory_order_relaxed);
+                g_stoodTimes.fetch_add(1, std::memory_order_relaxed);
+                g_standingSince.store(0, std::memory_order_relaxed);
+            }
+            Standing(const Standing&) = delete;
+            Standing& operator=(const Standing&) = delete;
+        };
 
         PipelineKey KeyOf(const Recorded& recorded)
         {
@@ -388,7 +414,12 @@ namespace vk::renderer::detail
         VkGraphicsPipelineCreateInfo info{ VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO };
         info.pNext = vk::pipeline::LegacyMode() ? nullptr : &state.rendering;
 
-        gpu::detail::SetCurrentDrawStage("Draw_EnsurePipeline_GetRenderPass");
+        // The stage is the consumer's (the hang monitor reads where it is): a
+        // worker building beside it says nothing of it. Named by a worker, a
+        // frame the consumer stood still in read as "idle" or as whatever
+        // stage it reached after, and as a hang in it.
+        const auto stage = [](const char* name) { if (!t_warmupThread) gpu::detail::SetCurrentDrawStage(name); };
+        stage("Draw_EnsurePipeline_GetRenderPass");
         VkRenderPass renderPass = vk::pipeline::LegacyMode()
             ? GetRenderPass(VkFormat(key.colourFormat), VkFormat(key.depthFormat),
                             VkSampleCountFlagBits(std::max(key.samples, 1u)))
@@ -417,8 +448,13 @@ namespace vk::renderer::detail
         info.layout = static_cast<VkPipelineLayout>(vk::pipeline::Layout());
 
         info.flags |= vk::pipeline::CaptureFlags();
+        // MW2_PIPELINE_NO_OPT=1 asks the driver not to optimise what it
+        // compiles (VK_PIPELINE_CREATE_DISABLE_OPTIMIZATION_BIT): for measuring
+        // what that takes off a creation on a driver, and what it costs a frame.
+        static const bool unoptimised = env::Flag("MW2_PIPELINE_NO_OPT");
+        if (unoptimised) info.flags |= VK_PIPELINE_CREATE_DISABLE_OPTIMIZATION_BIT;
 
-        gpu::detail::SetCurrentDrawStage("Draw_EnsurePipeline_vkCreateGraphicsPipelines");
+        stage("Draw_EnsurePipeline_vkCreateGraphicsPipelines");
         const auto compileStart = std::chrono::steady_clock::now();
         LOGI("renderer: building pipeline %016llX/%016llX (c=%d, d=%d, topo=%u, s=%u, blend=%08X, mask=%X, depth=%08X, mode=%08X, pass=%p)...",
              (unsigned long long)key.vertexShader, (unsigned long long)key.pixelShader,
@@ -431,7 +467,7 @@ namespace vk::renderer::detail
         const VkResult res = VkResult(vk::pipeline::CreateGraphicsPipeline(&info, &built, &fromCache));
         const uint64_t tookMs = uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(
             std::chrono::steady_clock::now() - compileStart).count());
-        gpu::detail::SetCurrentDrawStage("idle");
+        stage("idle");
         if (res != VK_SUCCESS)
         {
             LOGE("renderer: vkCreateGraphicsPipelines failed: %d (colour=%d, depth=%d, topo=%u, samples=%u) in %llu ms",
@@ -480,7 +516,12 @@ namespace vk::renderer::detail
         // A stutter's cost only on the consumer: the worker's compiling holds
         // no frame up.
         std::optional<stutters::Timed> timed;
-        if (!t_warmupThread) timed.emplace(stutters::kPipelines);
+        std::optional<Standing> standing;
+        if (!t_warmupThread)
+        {
+            timed.emplace(stutters::kPipelines);
+            standing.emplace();
+        }
         // Linked from the two shaders' libraries, compiled when the title
         // loaded them, in well under a millisecond; or the whole pipeline
         // compiled here, on a device that cannot.
@@ -939,6 +980,28 @@ namespace vk::renderer::detail
         LOGI("warmup: %u thread%s for the pipelines draws wait for", threads, threads == 1 ? "" : "s");
     }
 
+    // A pipeline for the threads that build the ones draws wait for. `ahead`
+    // where the look-ahead is on (State::lookAhead), for one it names or a
+    // draw misses: behind the ones asked for so before it, which is the order
+    // the frame comes to them in, and before any nothing was said of. Without
+    // it, last, as before. The consumer's to call.
+    static void AskWorkers(const Recorded& recorded, bool ahead)
+    {
+        {
+            std::lock_guard lock(warmup::g_warmupMutex);
+            warmup::g_progress.Expect();
+            std::deque<warmup::QueueItem>& queue = warmup::g_demandQueue;
+            if (!ahead) queue.push_back({ recorded });
+            else
+                queue.insert(std::find_if(queue.begin(), queue.end(),
+                                          [](const warmup::QueueItem& item) { return !item.urgent; }),
+                             { recorded, true });
+            warmup::g_statQueued.fetch_add(1, std::memory_order_relaxed);
+        }
+        StartWarmupScheduler();
+        warmup::g_warmupCv.notify_all();
+    }
+
     // MW2_ASYNC_PIPELINES: the pipeline for a draw if it is built, and
     // otherwise null with `compiling` set, once the workers have been asked
     // for it. Null without it is a pipeline the driver refused. The
@@ -978,6 +1041,8 @@ namespace vk::renderer::detail
         const uint64_t published = g_pipelinesPublished.load(std::memory_order_acquire);
         if (!awaited.lastValid || awaited.lastPublished != published || key != awaited.lastKey)
         {
+            VkPipeline ready = VK_NULL_HANDLE;
+            bool there = false;
             {
                 std::lock_guard lock(g_pipelinesMutex);
                 if (awaited.settledAt != published)
@@ -991,41 +1056,49 @@ namespace vk::renderer::detail
                         waiting = awaited.since.erase(waiting);
                     }
                 }
-                auto found = g.pipelines.find(key);
+                const auto found = g.pipelines.find(key);
                 if (found != g.pipelines.end())
                 {
-                    g.lastPipelineKey = key;
-                    g.lastPipeline = found->second;
-                    g.lastPipelineSwaps = g.pipelinesOptimised;
-                    recent = { key, found->second, g.pipelinesOptimised };
-                    return found->second;
+                    ready = found->second;
+                    there = true;
                 }
             }
-            const bool first = awaited.since.emplace(key, g.frames).second;
-            if (first)
+            const Recorded recorded{ key.vertexShader, key.pixelShader, key.colourFormat, key.depthFormat,
+                                     key.topology, depthControl, key.blendControl, key.colourMask,
+                                     modeCntl, key.samples };
+            const auto record = [&] {
+                if (!ShaderCachePath()) return;
+                // Once in the cache each, the ones a previous run left
+                // there and the worker has not reached included.
+                if (!awaited.recordedSeeded)
+                {
+                    awaited.recordedSeeded = true;
+                    for (const Recorded& known : g.recorded) awaited.recorded.insert(KeyOf(known));
+                }
+                if (awaited.recorded.insert(key).second) RecordPipeline(recorded);
+            };
+            // One the look-ahead asked for before any draw did (AskAhead): a
+            // draw is made with it now, so it is in the next run's list too.
+            const bool foreseen = !g.ahead.unrecorded.empty() && g.ahead.unrecorded.erase(key);
+            if (foreseen)
             {
-                const Recorded recorded{ key.vertexShader, key.pixelShader, key.colourFormat, key.depthFormat,
-                                         key.topology, depthControl, key.blendControl, key.colourMask,
-                                         modeCntl, key.samples };
-                if (ShaderCachePath())
-                {
-                    // Once in the cache each, the ones a previous run left
-                    // there and the worker has not reached included.
-                    if (!awaited.recordedSeeded)
-                    {
-                        awaited.recordedSeeded = true;
-                        for (const Recorded& known : g.recorded) awaited.recorded.insert(KeyOf(known));
-                    }
-                    if (awaited.recorded.insert(key).second) RecordPipeline(recorded);
-                }
-                {
-                    std::lock_guard lock(warmup::g_warmupMutex);
-                    warmup::g_progress.Expect();
-                    warmup::g_demandQueue.push_back({ recorded });
-                    warmup::g_statQueued.fetch_add(1, std::memory_order_relaxed);
-                }
-                StartWarmupScheduler();
-                warmup::g_warmupCv.notify_all();
+                g.ahead.used++;
+                record();
+            }
+            if (there)
+            {
+                g.lastPipelineKey = key;
+                g.lastPipeline = ready;
+                g.lastPipelineSwaps = g.pipelinesOptimised;
+                recent = { key, ready, g.pipelinesOptimised };
+                return ready;
+            }
+            const bool first = awaited.since.emplace(key, g.frames).second;
+            // Asked of the workers once: one the look-ahead asked for is with them.
+            if (first && !foreseen)
+            {
+                record();
+                AskWorkers(recorded, g.lookAhead);
             }
             awaited.lastKey = key;
             awaited.lastPublished = published;
@@ -1047,6 +1120,20 @@ namespace vk::renderer::detail
         }
         compiling = true;
         return VK_NULL_HANDLE;
+    }
+
+    void AskAhead(const PipelineKey& key, uint32_t depthControl, uint32_t modeCntl)
+    {
+        // One a draw has asked for is with the workers; one built is built.
+        if (g.awaited.since.contains(key)) return;
+        {
+            std::lock_guard lock(g_pipelinesMutex);
+            if (g.pipelines.contains(key)) return;
+        }
+        g.ahead.unrecorded.insert(key);
+        g.ahead.asked++;
+        AskWorkers({ key.vertexShader, key.pixelShader, key.colourFormat, key.depthFormat, key.topology,
+                     depthControl, key.blendControl, key.colourMask, modeCntl, key.samples }, true);
     }
 
     // MW2_PIPELINE_WAIT_MS=<n>: how long the consumer may stand still for
@@ -1086,6 +1173,7 @@ namespace vk::renderer::detail
         if (!most || wait.left < most / 2 || g.awaited.since.size() > warmup::CompileThreads()) return false;
 
         stutters::Timed timed(stutters::kPipelines);
+        Standing standing;
         const auto from = std::chrono::steady_clock::now();
         const auto until = from + std::chrono::microseconds(wait.left);
         uint64_t seen = g_pipelinesPublished.load(std::memory_order_acquire);
@@ -1132,6 +1220,8 @@ namespace vk::renderer::detail
         warmup::g_warmupCv.notify_all();
 
         stutters::Timed timed(stutters::kPipelines);
+        Standing standing;
+        gpu::detail::SetCurrentDrawStage("Draw_EnsurePipeline_WaitForWorker");
         const auto from = std::chrono::steady_clock::now();
         const auto until = from + std::chrono::milliseconds(miss_budget::kWaitMilliseconds);
         uint64_t seen = g_pipelinesPublished.load(std::memory_order_acquire);
@@ -1148,11 +1238,19 @@ namespace vk::renderer::detail
                     break;
                 }
             }
+            // What the title writes while the consumer stands here is read
+            // as it comes (the look-ahead): the pipelines of the rest of the
+            // frame are asked for during this wait, not found one by one
+            // after it.
             while (g_pipelinesPublished.load(std::memory_order_acquire) == seen &&
                    std::chrono::steady_clock::now() < until)
+            {
+                if (g.lookAhead) gpu::detail::LookAhead(false);
                 std::this_thread::sleep_for(std::chrono::microseconds(250));
+            }
             seen = g_pipelinesPublished.load(std::memory_order_acquire);
         }
+        gpu::detail::SetCurrentDrawStage("Draw_EnsurePipeline");
         warmup::g_lastUrgentUs.store(warmup::NowUs(), std::memory_order_relaxed);
         const uint64_t took = uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(
             std::chrono::steady_clock::now() - from).count());
@@ -1218,6 +1316,19 @@ namespace vk::renderer::detail
                  g.missShare, (unsigned long long)g.missSkipped, (unsigned long long)g.missWaits,
                  (unsigned long long)(g.missWaitMicroseconds / 1000), (unsigned long long)g.missWaitsMet,
                  g.missGivenUp.size());
+        if (g.lookAhead)
+        {
+            const gpu::detail::LookAheadCounts read = gpu::detail::LookAheadSoFar();
+            LOGI("renderer: the look-ahead read the command stream on from %llu draws whose pipeline was not built"
+                 " and carried on %llu times as the title wrote more (%llu packets, %llu draws and %llu frames' ends"
+                 " in all, %llu readings cut short); it named %llu pipelines never built, which the workers were"
+                 " asked for at once, and %llu of them have been drawn with; %llu draws missed a pipeline it had"
+                 " not named",
+                 (unsigned long long)read.readings, (unsigned long long)read.carriedOn,
+                 (unsigned long long)read.packets, (unsigned long long)read.draws, (unsigned long long)read.swaps,
+                 (unsigned long long)read.cutShort, (unsigned long long)g.ahead.asked,
+                 (unsigned long long)g.ahead.used, (unsigned long long)g.ahead.unforeseen);
+        }
         // The pipelines draws were still being skipped for at the end: none
         // should be, a worker builds each one asked for. One here for long is
         // a surface that stayed undrawn.
@@ -1552,6 +1663,19 @@ void vk::renderer::PipelineWork(uint32_t& asked, uint32_t& built, uint64_t& long
         if (at && (!oldest || at < oldest)) oldest = at;
     }
     longestBuildingMs = oldest && now > oldest ? uint64_t((now - oldest) / 1000000) : 0;
+}
+
+void vk::renderer::StoodForPipelines(uint64_t& microseconds, uint64_t& times)
+{
+    using namespace detail;
+    microseconds = g_stoodMicroseconds.load(std::memory_order_relaxed);
+    times = g_stoodTimes.load(std::memory_order_relaxed);
+    // The clock only for one under way: the consumer asks at every ring batch.
+    const int64_t since = g_standingSince.load(std::memory_order_relaxed);
+    if (!since) return;
+    const int64_t now = SteadyMicroseconds();
+    if (now > since) microseconds += uint64_t(now - since);
+    times++;
 }
 
 #endif  // MW2_HAVE_VULKAN

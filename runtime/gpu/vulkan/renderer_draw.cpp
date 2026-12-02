@@ -569,6 +569,51 @@ namespace vk::renderer::detail
             if (before.draws[before.index[place] - 1].id == id) return &before.draws[before.index[place] - 1];
         return nullptr;
     }
+
+    // A draw's pipeline, named: its shaders, the formats and sample count of
+    // the targets it is drawn into, its topology, and what the registers say
+    // of the blend and the write mask (and, where they are not set per draw,
+    // of the depth and stencil tests and the culling). One naming for the
+    // draw (DrawInSlot) and for the draw foreseen (vk::renderer::Foresee), so
+    // that what is built ahead is what is then asked for.
+    struct Named
+    {
+        PipelineKey key;
+        // What the draw sets per draw, and what its pipeline is recorded with.
+        uint32_t depthControl = 0, modeCntl = 0;
+        // It leaves no colour behind: its pipeline is the vertex shader's alone.
+        bool noColour = false;
+    };
+    Named NameOf(const gpu::RegisterFile& r, uint64_t vertexShader, uint64_t pixelShader, bool depthOnly,
+                 VkFormat colourFormat, VkFormat depthFormat, VkSampleCountFlagBits samples,
+                 VkPrimitiveTopology topology)
+    {
+        Named named;
+        PipelineKey& key = named.key;
+        key.vertexShader = vertexShader;
+        key.pixelShader = depthOnly ? NoPixelHash() : pixelShader;
+        key.colourFormat = uint32_t(colourFormat);
+        key.depthFormat = uint32_t(depthFormat);
+        key.topology = uint32_t(topology);
+        // A shader writing nothing and a depth test rejecting everything leave the
+        // same surface behind; MW2_NO_DEPTH_TEST tells them apart in one run.
+        static const bool noDepth = diag::Flag("MW2_NO_DEPTH_TEST");
+        named.depthControl = noDepth ? 0 : r[gpu::RB_DEPTHCONTROL];
+        named.modeCntl = r[gpu::PA_SU_SC_MODE_CNTL];
+        // One colour target, so four bits of the mask; and with none of them
+        // set the blend says nothing, so such a draw's pipeline is made with
+        // one blend (the title's prepass shaders came with two).
+        key.colourMask = depthOnly ? 0 : r[gpu::RB_COLOR_MASK] & 0xF;
+        named.noColour = DepthOnlyPipelines() && !key.colourMask;
+        key.blendControl = named.noColour ? kPassThroughBlend : r[gpu::RB_BLENDCONTROL0];
+        key.samples = samples;
+        if (vk::pipeline::LegacyMode())
+        {
+            key.depthControl = named.depthControl;
+            key.modeCntl = named.modeCntl;
+        }
+        return named;
+    }
 }
 
 void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall& call, bool& full)
@@ -1110,31 +1155,15 @@ void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall
         { Skip("the shader asked to be skipped"); return; }
     }
 
-    PipelineKey key;
-    key.vertexShader = call.vertexHash;
-    key.pixelShader = depthOnly ? NoPixelHash() : pixelName;
-    key.colourFormat = uint32_t(colourTarget->format);
-    key.depthFormat = uint32_t(depthTarget->format);
-    key.topology = uint32_t(topology);
-    // A shader writing nothing and a depth test rejecting everything leave the
-    // same surface behind; MW2_NO_DEPTH_TEST tells them apart in one run.
-    static const bool noDepth = diag::Flag("MW2_NO_DEPTH_TEST");
+    // Named as a draw foreseen is (NameOf), from the targets it is drawn into.
+    const Named pipelineName = NameOf(r, call.vertexHash, pixelName, depthOnly, colourTarget->format,
+                                      depthTarget->format, colourTarget->samples, topology);
+    const PipelineKey& key = pipelineName.key;
     // The depth and stencil tests and the culling are set per draw (below),
     // not built into the pipeline.
-    const uint32_t depthControl = noDepth ? 0 : r[gpu::RB_DEPTHCONTROL];
-    const uint32_t modeCntl = r[gpu::PA_SU_SC_MODE_CNTL];
-    // One colour target, so four bits of the mask; and with none of them
-    // set the blend says nothing, so such a draw's pipeline is made with
-    // one blend (the title's prepass shaders came with two).
-    key.colourMask = depthOnly ? 0 : r[gpu::RB_COLOR_MASK] & 0xF;
-    const bool noColour = DepthOnlyPipelines() && !key.colourMask;
-    key.blendControl = noColour ? kPassThroughBlend : r[gpu::RB_BLENDCONTROL0];
-    key.samples = colourTarget->samples;
-    if (vk::pipeline::LegacyMode())
-    {
-        key.depthControl = depthControl;
-        key.modeCntl = modeCntl;
-    }
+    const uint32_t depthControl = pipelineName.depthControl;
+    const uint32_t modeCntl = pipelineName.modeCntl;
+    const bool noColour = pipelineName.noColour;
     gpu::detail::SetCurrentDrawStage("Draw_EnsurePipeline");
     bool newPipeline = false;
     VkPipeline built = VK_NULL_HANDLE;
@@ -1200,6 +1229,14 @@ void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall
         }
         if (compiling)
         {
+            // A pipeline the look-ahead has not named (State::lookAhead): the
+            // stream is read on from this draw, and what the draws after it
+            // will ask for is built while this one is skipped or waited for.
+            if (g.lookAhead && g.ahead.seen.insert(key).second)
+            {
+                g.ahead.unforeseen++;
+                gpu::detail::LookAhead(true);
+            }
             // Only now is the frame before looked into: a draw with a
             // stand-in does not wait for its own pipeline, any other may.
             const State::Drawn* const before = object ? DrawnBefore(drawnId) : nullptr;
@@ -1737,6 +1774,84 @@ void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall
         if (g.watchedShaders[watched].hash == call.pixelHash) g.watchedShaders[watched].recorded++;
     g.segmentDraws = true;
     gpu::detail::SetCurrentDrawStage("idle");
+}
+
+// The pipeline DrawInSlot would ask for, were this draw made with the
+// registers as `r` holds them: named as it names it (NameOf), from the
+// registers alone. No target is made or looked up -- a surface's format and
+// sample count are what its registers say -- no pass begun, nothing written
+// into the frame. A draw DrawInSlot would not ask for one for is passed over
+// where the registers show it (an EDRAM clear, a primitive not drawn, a draw
+// that writes no colour or links libraries, whose pipelines are made at the
+// draw); one it skips for what only the frame knows (an empty scissor, a full
+// arena, a clear drawn into another surface of its row) is named all the
+// same, and costs a pipeline built that nothing draws with.
+void vk::renderer::Foresee(const gpu::RegisterFile& r, const DrawCall& call)
+{
+    using namespace detail;
+    if (!g.device || !g.lookAhead) return;
+    const VkPrimitiveTopology topology = TopologyFor(call.primitive);
+    if (topology == VK_PRIMITIVE_TOPOLOGY_MAX_ENUM) return;
+
+    State::Ahead& ahead = g.ahead;
+    ahead.draws++;
+    // What a name is made of: the same as the last draw foreseen had is the
+    // same pipeline, and a frame's draws come in runs of one.
+    const uint32_t state[std::size(ahead.lastState)] = {
+        r[gpu::RB_SURFACE_INFO], r[gpu::RB_COLOR_INFO], r[gpu::RB_MODECONTROL], r[gpu::RB_COLOR_MASK],
+        r[gpu::RB_BLENDCONTROL0], r[gpu::RB_COLORCONTROL], r[gpu::RB_DEPTHCONTROL], r[gpu::PA_SU_SC_MODE_CNTL],
+        r[gpu::PA_CL_VTE_CNTL], call.primitive };
+    if (ahead.lastValid && ahead.lastVertex == call.vertexHash && ahead.lastPixel == call.pixelHash &&
+        !std::memcmp(state, ahead.lastState, sizeof state))
+        return;
+    ahead.lastVertex = call.vertexHash;
+    ahead.lastPixel = call.pixelHash;
+    std::memcpy(ahead.lastState, state, sizeof state);
+    ahead.lastValid = true;
+
+    const Shader* vertex = ShaderFor(shader::Type::Vertex, call.vertexHash, call.vertexCode, call.vertexWords);
+    const Shader* pixel = ShaderFor(shader::Type::Pixel, call.pixelHash, call.pixelCode, call.pixelWords);
+    if (!vertex || !pixel) return;
+    // The pixel program the draw is made with, as DrawInSlot chooses it.
+    uint64_t pixelName = call.pixelHash;
+    if (pixel->readBack)
+    {
+        const uint64_t name = bindings::ReadBackProgram(call.pixelHash, pixel->readBack);
+        if (const Shader* undoes = ShaderFor(shader::Type::Pixel, name, call.pixelCode, call.pixelWords))
+        {
+            pixel = undoes;
+            pixelName = name;
+        }
+    }
+    const gpu::EdramMode edramMode = gpu::EdramMode(r[gpu::RB_MODECONTROL] & 7);
+    if (g.untestedPrograms && !pixel->translation.kills && AlphaFunction(r, edramMode, pixel->translation) == 7)
+    {
+        const uint64_t name = bindings::UntestedProgram(pixelName);
+        if (const Shader* plain = ShaderFor(shader::Type::Pixel, name, call.pixelCode, call.pixelWords))
+        {
+            pixel = plain;
+            pixelName = name;
+        }
+    }
+
+    const gpu::SurfaceInfo surface{ r[gpu::RB_SURFACE_INFO] };
+    if (!surface.Pitch()) return;
+    const bool depthOnly = DepthOnlyPipelines() && WritesNoColour(r, edramMode, pixel->translation);
+    // The EDRAM clear's rectangles are answered with clears.
+    const gpu::DepthControl depthState{ r[gpu::RB_DEPTHCONTROL] };
+    const gpu::ViewportControl viewportControl{ r[gpu::PA_CL_VTE_CNTL] };
+    if (call.primitive == 8 && depthState.ZWrite() && depthState.ZFunc() == 7 && !viewportControl.XScale() &&
+        !viewportControl.YScale() && edramMode == gpu::EdramMode::DepthOnly)
+        return;
+    const VkFormat colourFormat = ColourFormatFor(gpu::ColorInfo{ r[gpu::RB_COLOR_INFO] }.Format());
+    if (colourFormat == VK_FORMAT_UNDEFINED) return;
+
+    const Named named = NameOf(r, call.vertexHash, pixelName, depthOnly, colourFormat, g.depthFormat,
+                               HostSamples(surface.MsaaSamples()), topology);
+    // The pipelines the consumer makes at the draw are not asked of the workers.
+    if (!AsyncPipelines() || named.noColour || (vertex->library && pixel->library)) return;
+    if (!ahead.seen.insert(named.key).second) return;
+    AskAhead(named.key, named.depthControl, named.modeCntl);
 }
 
 void vk::renderer::Draw(const gpu::RegisterFile& r, const DrawCall& call)
