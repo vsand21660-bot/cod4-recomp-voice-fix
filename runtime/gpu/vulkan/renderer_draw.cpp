@@ -2,6 +2,7 @@
 // textures, the fixed-function state, and the command itself.
 #include "renderer_state.h"
 #include "bind_state.h"
+#include "miss_budget.h"
 #include "../../diagnostics.h"
 #include "texture_cache.h"
 #include "../texture.h"
@@ -1126,6 +1127,15 @@ void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall
                 uint64_t(key.depthControl) | uint64_t(key.modeCntl) << 32 };
             for (const uint64_t word : words) drawnId = (drawnId ^ word) * 0x9E3779B97F4A7C15ull;
         }
+        if (g.missShare)
+        {
+            if (g.missBudget.frame != g.frames)
+            {
+                g.missBudget = { g.frames, 0, 0 };
+                EndMissNotice();
+            }
+            g.missBudget.seen++;
+        }
         bool compiling = false;
         {
             Stopwatch watch(g.pipelineNanoseconds);
@@ -1147,6 +1157,32 @@ void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall
             {
                 Stopwatch watch(g.pipelineNanoseconds);
                 built = PipelineWhenReady(key, depthControl, modeCntl, true, compiling);
+            }
+            // A Mali's frame that has skipped its share of what it draws
+            // (miss_budget.h) stands still for this pipeline, asked for before
+            // the others: a level's first frames miss most of their draws and
+            // are grey where the skipped ones would have drawn, and a frame
+            // that misses a few in play is not. One that does not come in
+            // time is skipped, and waited for no more.
+            if (compiling && !standIn && g.missShare)
+            {
+                State::MissBudget& budget = g.missBudget;
+                if (vk::miss_budget::MaySkip(g.missShare, budget.seen, budget.missed, object, g.missUiWaits))
+                {
+                    budget.missed++;
+                    g.missSkipped++;
+                }
+                else
+                {
+                    VkPipeline arrived = VK_NULL_HANDLE;
+                    if (WaitForMissedPipeline(key, depthControl, modeCntl, arrived))
+                    {
+                        built = arrived;
+                        compiling = false;
+                    }
+                    else
+                        budget.missed++;
+                }
             }
             if (compiling && onScreen && g.awaited.onScreen.insert(key).second)
                 LOGI("renderer: %016llX/%016llX is new for an object on screen: %s%s",
