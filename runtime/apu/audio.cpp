@@ -8,6 +8,7 @@
 // machines advance inside it and a silent run must still finish its sounds.
 #include <ppc_recomp_shared.h>
 #include "audio.h"
+#include "../audio_cushion.h"
 #include "../diagnostics.h"
 #include "../env.h"
 #include "../guest.h"
@@ -27,6 +28,10 @@
 #include "../android/android.h"
 #endif
 
+#ifdef MW2_ANDROID
+#include <sched.h>
+#endif
+#include <cstdio>
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -254,6 +259,56 @@ namespace
         }
     };
 
+#ifdef MW2_ANDROID
+    // MW2_TRACE_MOVIES: a mixer frame that came late, and what held it. The
+    // frame is due on the title's 5.333 ms clock; it may be woken late (the
+    // thread waited to be run) or take long (the title's callback waited,
+    // for a lock or for the processor). The kernel's own count of the time
+    // this thread was runnable and not running (schedstat) says which.
+    class MixerTrace
+    {
+    public:
+        struct Sample
+        {
+            uint64_t cpuNs = 0, waitNs = 0;
+        };
+
+        Sample Take()
+        {
+            Sample s;
+            if (!movies::On()) return s;
+            if (FILE* file = std::fopen("/proc/thread-self/schedstat", "r"))
+            {
+                unsigned long long cpu = 0, wait = 0, slices = 0;
+                if (std::fscanf(file, "%llu %llu %llu", &cpu, &wait, &slices) == 3) { s.cpuNs = cpu; s.waitNs = wait; }
+                std::fclose(file);
+            }
+            return s;
+        }
+
+        void Frame(Clock::time_point due, Clock::time_point woke, Clock::time_point finished, const Sample& began)
+        {
+            if (!movies::On()) return;
+            const Sample ended = Take();
+            const double wokeLateMs = std::chrono::duration<double, std::milli>(woke - due).count();
+            const double tookMs = std::chrono::duration<double, std::milli>(finished - woke).count();
+            if (wokeLateMs >= kReportMs || tookMs >= kReportMs)
+            {
+                LOGI("movies: mixer frame woke %.1f ms late (waiting for a core %.1f ms of it), took %.1f ms "
+                     "(running %.1f ms, waiting for a core %.1f ms), on cpu %d",
+                     wokeLateMs, double(began.waitNs - m_afterWait) / 1e6, tookMs,
+                     double(ended.cpuNs - began.cpuNs) / 1e6, double(ended.waitNs - began.waitNs) / 1e6,
+                     sched_getcpu());
+            }
+            m_afterWait = ended.waitNs;
+        }
+
+    private:
+        static constexpr double kReportMs = 4.0;
+        uint64_t m_afterWait = 0;
+    };
+#endif
+
     void WorkerMain()
     {
         crash::RegisterThread("audio worker");
@@ -264,7 +319,8 @@ namespace
         // Late, this thread is a click: it runs ahead of everything of the
         // title's that is only slow when late.
         android::perf::RaiseAudioPriority();
-        Clock::time_point due{};
+        Clock::time_point due{}, woke{};
+        MixerTrace trace;
 #endif
 
 #ifndef MW2_ANDROID
@@ -327,10 +383,11 @@ namespace
                     const uint32_t cushion = android::audio::CushionFrames();
                     if (held > cushion) interval += kFrameInterval / 200;
                     else if (held + 2 <= cushion && cushion > android::audio::DeviceFrames())
-                        interval -= kFrameInterval / 50;
+                        interval -= kFrameInterval / audio_cushion::HurryDivisor(held, cushion);
                     else if (held == 0) interval -= kFrameInterval / 200;
                 }
                 due = pick->next;
+                woke = now;
                 pick->next += interval;
 #else
                 Clock::time_point due = pick->next;
@@ -354,11 +411,15 @@ namespace
             lastPump = Clock::now();
 #endif
             g_callbacks++;
+#ifdef MW2_ANDROID
+            const MixerTrace::Sample began = trace.Take();
+#endif
             // The callback takes the context it registered: the title's own object.
             caller.Call(callback, context);
 #ifdef MW2_ANDROID
-            android::audio::MixedLate(
-                std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - due).count());
+            const auto finished = Clock::now();
+            trace.Frame(due, woke, finished, began);
+            android::audio::MixedLate(std::chrono::duration_cast<std::chrono::nanoseconds>(finished - due).count());
 #endif
         }
     }

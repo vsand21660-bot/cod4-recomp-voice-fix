@@ -91,7 +91,7 @@ nobody, and the device played silence until the next burst. On the Thor with eig
 shells beside the game (25 to 50 frames a second, the processor 97% busy,
 80% of it with other programs): 152 underruns in 82 s of play and 224 frames
 dropped.
-Three things answer it, all under Android (`runtime/android/audio.cpp`,
+Four things answer it, all under Android (`runtime/android/audio.cpp`,
 `MixedLate`; `android::perf::RaiseAudioPriority`):
 
 - **The sink holds as much more as the mixer has been late.** Every frame's
@@ -105,6 +105,28 @@ Three things answer it, all under Android (`runtime/android/audio.cpp`,
   runs a fiftieth fast while the sink holds two frames less than the cushion.
   When the lateness stops the cushion goes within half a minute, and the
   mixer's half a hundredth slow takes the sound back to where it was.
+- **And as much more as the device has played silence** (`runtime/audio_cushion.h`,
+  `tests/audio_cushion_test.cpp`). The third longest spell leaves out one or two
+  long spells a quarter-minute on purpose, and a story movie over a level that
+  is loading is those one or two over and over: Advanced Warfare's Seoul movie
+  (`seoul_load.bik`, 109 s) with the level loading behind it, on the Thor held
+  to two fast cores (`MW2_CORES_RING=0x18 MW2_CORES_TITLE=0x18
+  MW2_CORES_MAIN=0x18 MW2_CORES_SPARE=0x1F`) with a busy loop on each (the
+  Thor's cores are far faster than a Snapdragon 730G's): 37, 39 and 40
+  underruns from the fifth second to the 110th (`MW2_TRACE_MOVIES=1` logs
+  them with the mixer's frames), in bursts of 10 to 40 as the level's work
+  started and ended. In the same run a mixer frame that was 15 to 30 ms late
+  had run 0.1 ms: the callback was asleep, waiting for another thread of the
+  title's sound, not for the processor itself. So the device's own silence
+  is heard (aw-recomp#22): each burst of it adds three frames (16 ms), no
+  sooner than 150 ms after the last, up to 160 ms; twenty seconds of quiet
+  start giving them back, a frame in five seconds; and the mixer fills the sink
+  an eighth fast, not a fiftieth, while it is four frames or more short.
+  A stream's first three seconds and the three after it starts again (the
+  app coming back) are not heard. After: 13, 7 and 3 underruns in the same
+  runs, the cushion at most 74 ms. Latency is the device's own until it
+  has played silence once, and the log says so (`audio: the device played
+  silence (26 so far); the sink holds 74 ms when the mixer is on time`).
 - **The mixer's thread runs at Android's audio priority** (nice -16; it had
   the default), and so does any thread that drives the decoder
   (`apu/xma.cpp`, at its first kick), which is how XAudio2's own threads are

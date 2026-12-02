@@ -14,6 +14,7 @@
 #ifdef MW2_ANDROID
 
 #include "android.h"
+#include "../audio_cushion.h"
 #include "../crash.h"
 #include "../exit_guard.h"
 #include "../log.h"
@@ -115,37 +116,13 @@ namespace
     // at once and a frame more.
     std::atomic<uint32_t> g_deviceFrames{ 2 };
 
-    // How late the mixer has been finishing its frames, in its frames. A
-    // processor with more to do than it has cores for runs the mixer's
-    // thread, and the title's threads it waits for, tens of milliseconds
-    // late several times a second. It then mixes the frames it owes in a
-    // burst, of which the sink took what it holds when the mixer is on time
-    // and the rest were dropped, and the device played silence until the
-    // next burst: on an AYN Thor with every core kept busy by other
-    // programs, 152 underruns in 82 seconds of Advanced Warfare's play at 25
-    // to 50 frames a second. So the sink holds that much more while it goes on:
-    // the third most lateness of this quarter-minute's spells or of the one
-    // before's, up to 160 ms. The third, because one or two long ones are a
-    // level starting, where the sound would be late by them for half a
-    // minute to cover a pause that is over (the AYN Thor's start of Seoul:
-    // 27 ms more for the level's first half minute, by the most).
-    constexpr uint32_t kMostLateFrames = 30;           // 160 ms
-    constexpr int64_t kLatePeriodNs = 15'000'000'000;
-    constexpr int64_t kSpellApartNs = 250'000'000;
-    constexpr int64_t kFrameNs = 1'000'000'000ll * kFrameSamples / kGuestRate;
-    // A period's three longest spells, the longest first, in frames.
-    struct Late
-    {
-        uint32_t worst[3]{};
-        void Add(uint32_t frames)
-        {
-            for (uint32_t& place : worst)
-                if (frames > place) std::swap(frames, place);
-        }
-    };
-    Late g_lateNow, g_lateBefore;                      // the mixer's thread
-    uint32_t g_spellFrames = 0;                        // the spell under way
-    int64_t g_latePeriodEnds = 0, g_lastLateAt = 0, g_spellBegan = 0;   // the mixer's thread
+    // How late the mixer has been finishing its frames, and whether the
+    // device has played silence, set how much the sink holds beyond what the
+    // device takes at once (audio_cushion.h has the reasons). The mixer's
+    // thread keeps the count; the sink's other threads read the result.
+    audio_cushion::Cushion g_cushion;                  // the mixer's thread
+    uint32_t g_cushionHeard = 0;                       // what silences had added when last said
+    std::atomic<bool> g_cushionReset{ false };         // the stream started again
     std::atomic<uint32_t> g_lateFrames{ 0 };
 
     // Where the resampler is between two ring samples, when the device does
@@ -346,6 +323,7 @@ namespace
         }
 
         g_stream.store(stream, std::memory_order_release);
+        g_cushionReset.store(true, std::memory_order_release);
         if (g_paused.load(std::memory_order_relaxed)) AAudioStream_requestPause(stream);
         ArmExitGuard();
         g_rearmAt.store(MonotonicNs() + kRearmAfterNs, std::memory_order_relaxed);
@@ -407,7 +385,11 @@ void android::audio::SetPaused(bool paused)
     if (g_paused.exchange(paused, std::memory_order_relaxed) == paused) return;
     AAudioStream* stream = g_stream.load(std::memory_order_relaxed);
     if (!stream) return;
-    if (!paused) g_dropHeld.store(true, std::memory_order_release);
+    if (!paused)
+    {
+        g_dropHeld.store(true, std::memory_order_release);
+        g_cushionReset.store(true, std::memory_order_release);
+    }
     // A stream left running in the background keeps its callback and the
     // device's output awake for silence. One that will not pause or start
     // is said and left: a disconnected one is reopened by the mixer anyway.
@@ -435,36 +417,28 @@ void android::audio::MixedLate(int64_t nanoseconds)
     timespec time{};
     clock_gettime(CLOCK_MONOTONIC, &time);
     const int64_t now = int64_t(time.tv_sec) * 1'000'000'000 + time.tv_nsec;
-    // The frames mixed straight after a late one are late with it: a spell
-    // is over when none has been late for a quarter of a second, and after
-    // a second in any case -- a processor that is always busy makes one late
-    // frame run into the next, and that is many spells, not one.
-    if (g_spellFrames && (now - g_lastLateAt >= kSpellApartNs || now - g_spellBegan >= 4 * kSpellApartNs))
-    {
-        g_lateNow.Add(g_spellFrames);
-        g_spellFrames = 0;
-    }
-    if (now >= g_latePeriodEnds)
-    {
-        g_lateBefore = g_lateNow;
-        g_lateNow = Late{};
-        g_latePeriodEnds = now + kLatePeriodNs;
-    }
-    // The cushion has a frame for the mixer's lateness already.
-    if (nanoseconds > kFrameNs)
-    {
-        if (!g_spellFrames) g_spellBegan = now;
-        g_spellFrames = std::max(g_spellFrames, std::min(kMostLateFrames, uint32_t((nanoseconds - 1) / kFrameNs)));
-        g_lastLateAt = now;
-    }
-    Late withThis = g_lateNow;
-    withThis.Add(g_spellFrames);
-    const uint32_t wanted = std::max(withThis.worst[2], g_lateBefore.worst[2]);
+    const uint64_t silences = g_underruns.load(std::memory_order_relaxed);
+    if (g_cushionReset.exchange(false, std::memory_order_acq_rel)) g_cushion.Reset(now, silences);
+    g_cushion.Late(nanoseconds, now);
+    g_cushion.Underruns(silences, now);
+    const uint32_t wanted = g_cushion.Frames();
     const uint32_t had = g_lateFrames.exchange(wanted, std::memory_order_relaxed);
+    const uint32_t device = g_deviceFrames.load(std::memory_order_relaxed);
     if (wanted != had && (wanted == 0 || had == 0))
         LOGI("audio: the mixer %s; the sink holds %u ms when it is on time", wanted
              ? "is finishing its frames late (the processor is busy)" : "is on time again",
-             unsigned((g_deviceFrames.load(std::memory_order_relaxed) + wanted) * kFrameNs / 1'000'000));
+             unsigned((device + wanted) * audio_cushion::kFrameNs / 1'000'000));
+    // What the device's silences have added: said each time, which is at most
+    // every 150 ms and ten times over the 160 ms there is to add.
+    const uint32_t heard = g_cushion.Heard();
+    if (heard != g_cushionHeard)
+    {
+        LOGI("audio: the device played silence (%llu so far); the sink holds %u ms when the mixer is on time"
+             " (%u ms was added by silences %s)",
+             (unsigned long long)silences, unsigned((device + wanted) * audio_cushion::kFrameNs / 1'000'000),
+             unsigned(heard * audio_cushion::kFrameNs / 1'000'000), heard > g_cushionHeard ? "heard" : "given back");
+        g_cushionHeard = heard;
+    }
 }
 
 bool android::audio::Latency(double& ringMs, double& deviceMs)

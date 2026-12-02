@@ -125,11 +125,18 @@ class GyroLook {
             localX = -localX
             localY = -localY
         }
-        // The screen's left-to-right axis among the phone's own.
+        // The screen's left-to-right axis among the phone's own. With the
+        // display at ROTATION_90 the phone has been turned anticlockwise
+        // (its natural top edge is at the screen's left, its natural right
+        // edge is the screen's top), so the screen's right is the phone's
+        // -Y; at ROTATION_270 it is the phone's +Y; at ROTATION_180 -X.
+        // 90 and 270 were the other way round, which turned up and down
+        // the wrong way in both landscapes of a phone whose natural
+        // position is upright (aw-recomp#11).
         val aboutScreenRight = when (rotation) {
-            1 -> localY
+            1 -> -localY
             2 -> -localX
-            3 -> -localY
+            3 -> localY
             else -> localX
         }
         // For the small turn between two samples the vector part is half
