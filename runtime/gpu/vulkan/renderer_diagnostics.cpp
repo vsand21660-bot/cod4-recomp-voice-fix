@@ -544,13 +544,13 @@ namespace vk::renderer::detail
             const DrawRecord& d = f.draws[i];
             std::fprintf(out,
                          "%zu vs=%016llx ps=%016llx tgt=%u/%u/%u/%u prim=%u n=%u va=%08x ia=%08x"
-                         " dc=%08x bl=%08x cm=%08x mc=%08x cc=%08x ci=%08x ar=%08x"
+                         " dc=%08x bl=%08x cm=%08x mc=%08x cc=%08x ci=%08x ar=%08x em=%u"
                          " vc=%016llx pc=%016llx fc=%016llx vd=%016llx ix=%016llx",
                          i, (unsigned long long)d.vertexShader, (unsigned long long)d.pixelShader,
                          d.colourTile, d.pitch, d.samples, d.depthTile, d.primitive, d.count,
                          d.vertexAddress, d.indexAddress,
                          d.depthControl, d.blend, d.colourMask, d.modeCntl, d.colourControl,
-                         d.colourInfo, d.alphaRef,
+                         d.colourInfo, d.alphaRef, d.edramMode,
                          (unsigned long long)d.vertexConstants, (unsigned long long)d.pixelConstants,
                          (unsigned long long)d.fetchConstants, (unsigned long long)d.vertexData,
                          (unsigned long long)d.indices);
@@ -827,6 +827,7 @@ namespace vk::renderer::detail
         d.colourControl = r[gpu::RB_COLORCONTROL];
         d.colourInfo = r[gpu::RB_COLOR_INFO];
         d.alphaRef = r[gpu::RB_ALPHA_REF];
+        d.edramMode = r[gpu::RB_MODECONTROL] & 7;
         d.fetchConstants = Mix(0, &r.values[gpu::kConstantBaseFetch], 32 * 6 * 4);
         d.textureFirst = uint32_t(g_drawLog.open.textures.size());
         return &d;
@@ -1127,6 +1128,10 @@ void vk::renderer::Report()
         LOGI("renderer: %llu draws ran the shader MW2_TRACE_SHADER_VERTS named,"
              " %llu of them where the dump was asked for",
              (unsigned long long)g.vertsMatched, (unsigned long long)g.vertsTraced);
+    if (g.alphaOnlyPrepasses)
+        LOGI("renderer: %llu draws of a pixel program that writes an alpha and no colour, every colour"
+             " channel masked, were made with the alpha test the title left off",
+             (unsigned long long)g.alphaOnlyPrepasses);
     if (g.keptPeak)
         LOGI("renderer: vertex data kept from frame to frame took %u KB of a slot's %u KB at most; a slot let"
              " what it had not drawn from lately go %llu times, all of it %llu times", g.keptPeak >> 10,

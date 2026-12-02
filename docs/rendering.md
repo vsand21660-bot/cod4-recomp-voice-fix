@@ -149,7 +149,16 @@ float except where all three corners agree (packed colours).
   (`D24FS8`) or 2^24 - 1 (`D24S8`), and the slope is divided by 16.
 - **Alpha test** runs in the pixel shader, and is forced to `ALWAYS` in
   depth-only mode, where the console runs no pixel shader. Shadow casters have
-  none and would otherwise run whatever the stream loaded last.
+  none and would otherwise run whatever the stream loaded last. One draw is
+  tested though the title left the test off (`AlphaFunction`): in colour+depth
+  mode, every colour channel masked, with a pixel program whose only export is
+  an alpha (`Translation::colourComponents`), under a GREATER or GEQUAL
+  function. World at War's palms and banana plants have their depth prepass so,
+  under the function and reference of the alpha-tested draws before it
+  (GEQUAL 128/255); untested it writes the depth of the whole card, the sky
+  (depth 0, GEQUAL) cannot draw where the card has no leaf, and the card's
+  gaps keep what the surface held (waw-recomp#1). The count is in the end-of-run
+  report.
 - **A draw that writes no colour** is not drawn with the pixel shader the
   stream loaded last. In depth-only mode, and with every channel masked when
   the shader neither kills, nor writes depth or memory, nor has its alpha

@@ -472,6 +472,36 @@ namespace vk::renderer::detail
     // had copied is left where it lies (vk::renderer::Draw).
     void DrawInSlot(const gpu::RegisterFile& r, const DrawCall& call, bool& full);
 
+    // The alpha function a draw is made with, 7 (always) for none: the title's when its alpha
+    // test is on, and none in depth-only mode, where the console runs no pixel shader.
+    //
+    // Also the title's function, though it left the test off, for a draw that is a depth
+    // prepass of cut-out geometry by its own shape: colour+depth mode, every colour channel
+    // masked, and a pixel program that writes an alpha and nothing else, so that nothing it
+    // computes is kept but what the alpha test could make of it. World at War draws the
+    // depth of its palms and banana plants so, with the test left off in the state and the
+    // function and reference of the alpha-tested draws before it still in the registers
+    // (GREATEREQUAL against 128/255; the cards are blended in the lit pass after it with
+    // GREATER 0). Drawn as the state says, the prepass writes the depth of the whole card:
+    // the sky, drawn afterwards at depth 0 under GEQUAL, cannot draw where the card has no
+    // leaf, and those pixels keep what the surface held -- black from the title's clear
+    // where it reaches the surface, white where it does not (the wide half of the clearing
+    // pair is drawn into the 1x surface of the same row when there is one, and the frames of
+    // bloom pile up on the pixels nothing draws). Xenia's pictures of the same scenes have
+    // the sky between the fronds, so the console tests. A function that keeps what the alpha
+    // is below (LESS) is not a prepass's and is not taken.
+    uint32_t AlphaFunction(const gpu::RegisterFile& r, gpu::EdramMode mode, const shader::Translation& pixel)
+    {
+        if (mode == gpu::EdramMode::DepthOnly) return 7;
+        const gpu::ColorControl control{ r[gpu::RB_COLORCONTROL] };
+        if (control.AlphaTest()) return control.AlphaFunc();
+        const uint32_t function = control.AlphaFunc();
+        if (mode == gpu::EdramMode::ColorDepth && !(r[gpu::RB_COLOR_MASK] & 0xF) &&
+            pixel.colourMask == 1 && pixel.colourComponents[0] == 8 && (function == 4 || function == 6))
+            return function;
+        return 7;
+    }
+
     // Whether a draw leaves no colour behind, whatever its pixel shader
     // computes. In depth-only mode the console runs no pixel shader at all.
     // With every channel masked it runs one, and that still decides which
@@ -484,7 +514,7 @@ namespace vk::renderer::detail
         if (r[gpu::RB_COLOR_MASK] & 0xF) return false;
         const gpu::ColorControl control{ r[gpu::RB_COLORCONTROL] };
         return !pixel.kills && !pixel.writesDepth && !pixel.writesMemory && !control.AlphaToMask() &&
-               !(control.AlphaTest() && control.AlphaFunc() != 7);
+               AlphaFunction(r, mode, pixel) == 7;
     }
 
     // Why the shaders an object was drawn with, `beforeVertex` and
@@ -584,9 +614,8 @@ void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall
     // where the device is given those (State::untestedPrograms).
     if (g.untestedPrograms)
     {
-        const gpu::ColorControl control{ r[gpu::RB_COLORCONTROL] };
-        const bool tested = control.AlphaTest() && control.AlphaFunc() != 7 &&
-                            gpu::EdramMode(r[gpu::RB_MODECONTROL] & 7) != gpu::EdramMode::DepthOnly;
+        const bool tested =
+            AlphaFunction(r, gpu::EdramMode(r[gpu::RB_MODECONTROL] & 7), pixel->translation) != 7;
         if (pixel->translation.kills) PassTimesCount("draws of a pixel program with a kill of its own");
         else if (tested) PassTimesCount("draws with the alpha test on");
         else
@@ -807,6 +836,34 @@ void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall
                 usePitch = key.pitch;
                 useSamples = key.samples;
             }
+    }
+
+    // MW2_TRACE_CLEARS=1: what each clearing rectangle names and where it goes.
+    if (diag::kOn && clearRectangles && diag::Flag("MW2_TRACE_CLEARS") && DiagnoseHere())
+    {
+        static uint32_t told = 0;
+        if (told < 24)
+        {
+            told++;
+            const uint32_t slot = uint32_t(std::countr_zero(vertex->translation.vertexFetchPairs[0]));
+            const uint32_t stride = slot < 32 ? vertex->translation.vertexFetchStride[slot] : 0;
+            const uint32_t* fetch = &r.values[gpu::kConstantBaseFetch + (slot & 31) * 2];
+            const uint32_t va = (fetch[0] & 3) == 3 ? kernel::FromPhysical(fetch[0] & ~3u) : 0;
+            LOGK("clear: mode %u tile %u pitch %u %ux mask %X depth tile %u -> drawn into pitch %u %ux, stride %u, va %08X",
+                 unsigned(edramMode), colour.BaseTile(), surface.Pitch(), 1u << surface.MsaaSamples(),
+                 r[gpu::RB_COLOR_MASK], depthInfo.BaseTile(), usePitch, 1u << useSamples, stride, va);
+            for (uint32_t corner = 0; va && stride && stride <= 16 && corner < 3; corner++)
+            {
+                float f[16]{};
+                std::memcpy(f, guest::Base() + va + corner * stride * 4, stride * 4);
+                char line[400];
+                int n = std::snprintf(line, sizeof line, "clear:   v%u", corner);
+                for (uint32_t w = 0; w < stride; w++)
+                    n += std::snprintf(line + n, sizeof line - n, " %.3f",
+                                       std::bit_cast<float>(__builtin_bswap32(std::bit_cast<uint32_t>(f[w]))));
+                LOGK("%s", line);
+            }
+        }
     }
 
     // A surface has a pitch but no height: how tall it is only shows in the region
@@ -1369,15 +1426,16 @@ void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall
     // for which D3D9 loads nothing, and the draws run under whatever shader the
     // command stream loaded last.
     {
-        const bool pixelShaderRuns = edramMode != gpu::EdramMode::DepthOnly;
         const gpu::ColorControl control{ r[gpu::RB_COLORCONTROL] };
+        const uint32_t alphaFunction = AlphaFunction(r, edramMode, pixel->translation);
+        if (diag::kOn && alphaFunction != 7 && !control.AlphaTest()) g.alphaOnlyPrepasses++;
         // Two to the power of the target's exponent bias, built by moving the
         // exponent of 1.0f rather than by calling powf on the draw path.
         const int32_t bias = std::clamp(colour.ExpBias(), -31, 31);
         const float scale = std::bit_cast<float>(uint32_t(0x3F800000) + (bias << 23));
         const bool gammaTarget = colour.Format() == 1;
         struct { uint32_t function; float reference; float scale; uint32_t gamma; } test{
-            (control.AlphaTest() && pixelShaderRuns) ? control.AlphaFunc() : 7u,
+            alphaFunction,
             std::bit_cast<float>(r[gpu::RB_ALPHA_REF]),
             scale,
             gammaTarget ? 1u : 0u };

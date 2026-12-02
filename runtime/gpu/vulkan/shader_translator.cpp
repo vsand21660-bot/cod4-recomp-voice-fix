@@ -813,7 +813,14 @@ namespace
                 }
                 else
                 {
-                    if (dest < 4) m_result.colourMask |= 1u << dest;
+                    if (dest < 4)
+                    {
+                        m_result.colourMask |= 1u << dest;
+                        // What the program computes: the literal 0 and 1 an export may add to the
+                        // components it leaves are not its output (the palms' prepass program
+                        // exports a computed alpha over a literal black).
+                        m_result.colourComponents[dest] |= uint8_t(a.VectorResultMask() | a.ScalarResultMask());
+                    }
                     else if (dest == kExportDepth) m_result.writesDepth = true;
                 }
             }
