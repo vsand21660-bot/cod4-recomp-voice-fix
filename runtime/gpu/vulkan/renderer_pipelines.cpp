@@ -4,6 +4,7 @@
 #include "shader_build.h"
 #include "../internal.h"
 #include "../../diagnostics.h"
+#include "../../frame_rate.h"
 #include "../../log.h"
 #include "../../platform.h"
 #include "../../report.h"
@@ -998,11 +999,19 @@ namespace vk::renderer::detail
     }
 
     // MW2_PIPELINE_WAIT_MS=<n>: how long the consumer may stand still for
-    // pipelines the workers are compiling, 32 ms unless said; 0 never waits.
+    // pipelines the workers are compiling; 0 never waits. Unless said, two
+    // display periods and no more than 32 ms: 32 ms at 60 Hz, 16.7 at 120. A
+    // wait that ends with nothing is that many blanks lost for no pipeline, and
+    // on a Turnip phone, which builds whole pipelines (a median of 66 ms in
+    // Black Ops's Operation 40 on an AYN Thor), a 32 ms wait met the pipeline
+    // in 16 of 37 tries and was four blanks at 120 Hz each time.
     uint64_t PipelineWaitMicroseconds()
     {
-        static const uint64_t microseconds = env::Number("MW2_PIPELINE_WAIT_MS", 32) * 1000;
-        return microseconds;
+        static const bool asked = env::Text("MW2_PIPELINE_WAIT_MS") != nullptr;
+        static const uint64_t said = env::Number("MW2_PIPELINE_WAIT_MS", 32) * 1000;
+        if (asked) return said;
+        const double hz = frame_rate::DisplayHz();
+        return hz > 0 ? std::min<uint64_t>(32000, uint64_t(2e6 / hz)) : 32000;
     }
 
     // Stands still until the workers have built `key`, for as long as the
