@@ -72,7 +72,7 @@ class SetupActivity : AppCompatActivity() {
     private var checking = false
 
     /** Why the image last chosen was not taken, in a sentence; null when it was, or none was chosen yet. */
-    private var discProblem: String? = null
+    private var discProblem: Problem? = null
 
     /** An image of this game found on the device for the step in hand, which the large button then offers. */
     private var found: File? = null
@@ -249,8 +249,10 @@ class SetupActivity : AppCompatActivity() {
                 found = null
                 search()
                 show()
-                // The image's SHA-256 against the supported disc's, while the player goes on.
-                if (failed == null && doubt == null) DiscHash.start(this)
+                // The image's SHA-256 against the supported disc's, while the player goes on: of the image taken, or of one refused
+                // for its executable so that the refusal can say whether the disc is the supported one (WrongDisc).
+                if (failed == null && doubt == null) DiscHash.start(this, rejected = "")
+                else if (failed != null && failed.checkable) DiscHash.start(this, rejected = failed.image)
                 doubt?.let { askDoubt(it, accepted) }
             }
         }
@@ -258,6 +260,12 @@ class SetupActivity : AppCompatActivity() {
 
     /** An image to ask the player about before it is set up. */
     private class Doubt(val result: DiscCheck.Result) : Exception()
+
+    /**
+     * Why an image was not taken: the [text] that says so, the [image], and whether the disc can be the cause
+     * ([checkable]) so that its SHA-256 is compared and the screen leads with the verdict (WrongDisc).
+     */
+    private class Problem(val text: String, val image: String, val checkable: Boolean)
 
     /**
      * The image is not the supported disc's size, or its files run past its
@@ -275,13 +283,13 @@ class SetupActivity : AppCompatActivity() {
     }
 
     /** One thing the player chose; null, or the sentence that says why it was not taken. */
-    private fun takeChoice(choice: String, accepted: Set<String>): String? {
+    private fun takeChoice(choice: String, accepted: Set<String>): Problem? {
         if (DiscImage.isDocument(choice) || !File(choice).isDirectory) return takeImage(choice, accepted)
         // A folder: the one the images are in, which is what a player who
         // keeps them in a folder of their own means by it.
         val inside = DiscImage.inFolder(this, File(choice))
         val images = inside.games.take(1) + inside.installs.take(1)
-        if (images.isEmpty()) return getString(R.string.setup_disc_none_in_folder, Setup.gameName(this))
+        if (images.isEmpty()) return Problem(getString(R.string.setup_disc_none_in_folder, Setup.gameName(this)), choice, false)
         return images.firstNotNullOfOrNull { takeImage(it.path, accepted) }
     }
 
@@ -291,28 +299,31 @@ class SetupActivity : AppCompatActivity() {
      * that says what is wrong with it. Throws [Doubt] for an image not in
      * [accepted] that is not the supported disc's size or is cut short.
      */
-    private fun takeImage(image: String, accepted: Set<String>): String? {
+    private fun takeImage(image: String, accepted: Set<String>): Problem? {
         val game = Setup.gameName(this)
         val (kind, title) = try {
             DiscImage.inspect(this, image)
         } catch (refusal: DiscRefusal) {
             // Gone, no longer readable, or no disc image: said apart, and written to the log with what the system said.
             GameBuild.logDiscImage(this, image, refusal)
-            return refusal.text(this, image)
+            return Problem(refusal.text(this, image), image, WrongDisc.concerns(refusal))
         }
         when (kind) {
-            DiscImage.Kind.OTHER -> return when {
-                // This game's disc without one of its executables: an image
-                // somebody cut the multiplayer out of.
-                title == Title.titleId -> getString(R.string.setup_disc_incomplete, game)
-                else -> Setup.gameName(this, title)?.let { getString(R.string.setup_disc_other_game, it, game) }
-                    ?: getString(R.string.setup_disc_unknown_game, game)
-            }
+            DiscImage.Kind.OTHER -> return Problem(
+                when {
+                    // This game's disc without one of its executables: an image
+                    // somebody cut the multiplayer out of.
+                    title == Title.titleId -> getString(R.string.setup_disc_incomplete, game)
+                    else -> Setup.gameName(this, title)?.let { getString(R.string.setup_disc_other_game, it, game) }
+                        ?: getString(R.string.setup_disc_unknown_game, game)
+                },
+                image, false,
+            )
             // The executables are kept for the build, each checked to be
             // one this app has the tables for: another is another region's
             // or a later pressing's.
             DiscImage.Kind.GAME ->
-                if (GameBuild.offered(this)) GameBuild.takeFromImage(this, image)?.let { return it.text(this, image) }
+                if (GameBuild.offered(this)) GameBuild.takeFromImage(this, image)?.let { return Problem(it.text(this, image), image, WrongDisc.concerns(it)) }
             DiscImage.Kind.INSTALL -> Unit
         }
         // Its size and whether it holds every file of the disc, written to
@@ -321,7 +332,7 @@ class SetupActivity : AppCompatActivity() {
             GameBuild.logLine(this, "disc image ${DiscImage.label(this, image)}: $result")
             if (!result.matches && image !in accepted) throw Doubt(result)
         }
-        val source = DiscImage.source(this, image) ?: return getString(R.string.setup_disc_not_on_device, game)
+        val source = DiscImage.source(this, image) ?: return Problem(getString(R.string.setup_disc_not_on_device, game), image, false)
         val target = Setup.gameFolder(this)
         target.mkdirs()
         val error = try {
@@ -332,7 +343,7 @@ class SetupActivity : AppCompatActivity() {
         }
         // The game's own process opens the image for itself.
         DiscImage.close(source)
-        if (error != null) return getString(R.string.setup_disc_failed, error)
+        if (error != null) return Problem(getString(R.string.setup_disc_failed, error), image, true)
         if (kind == DiscImage.Kind.INSTALL) {
             prefs.installDiscImage = image
         } else {
@@ -348,7 +359,7 @@ class SetupActivity : AppCompatActivity() {
      * Advanced Warfare's other disc usually lies beside the one chosen, and
      * is taken with it; a document has no folder to look in.
      */
-    private fun takeBeside(image: String, kind: DiscImage.Kind, accepted: Set<String>): String? {
+    private fun takeBeside(image: String, kind: DiscImage.Kind, accepted: Set<String>): Problem? {
         if (!Title.isAw || DiscImage.isDocument(image)) return null
         val beside = File(image).parentFile?.let { DiscImage.inFolder(this, it) } ?: return null
         val other = when {
@@ -417,17 +428,29 @@ class SetupActivity : AppCompatActivity() {
     private fun online(): Boolean =
         (getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager).activeNetwork != null
 
-    /** Why the build stopped, in one sentence a player can act on; what the build itself said goes with the log. */
-    private fun buildProblem(): String = getString(
-        when {
-            StatFs(filesDir.absolutePath).availableBytes < BUILD_BYTES -> R.string.setup_build_no_space
-            !haveTools() && !online() -> R.string.setup_build_offline
-            // Online, and the file still did not come: a network that lets nothing through, or the server.
-            !haveTools() && ToolchainInstall.downloadFailed -> R.string.setup_build_download
-            !haveTools() -> R.string.setup_build_tools_refused
-            else -> R.string.setup_build_failed
-        },
-    )
+    /** Why the build stopped, as the string of one sentence a player can act on; what the build itself said goes with the log. */
+    private fun buildProblem(): Int = when {
+        StatFs(filesDir.absolutePath).availableBytes < BUILD_BYTES -> R.string.setup_build_no_space
+        !haveTools() && !online() -> R.string.setup_build_offline
+        // Online, and the file still did not come: a network that lets nothing through, or the server.
+        !haveTools() && ToolchainInstall.downloadFailed -> R.string.setup_build_download
+        !haveTools() -> R.string.setup_build_tools_refused
+        else -> R.string.setup_build_failed
+    }
+
+    /**
+     * What the screen says of a build that stopped with [technical]. A disc found not to be the supported one
+     * leads (WrongDisc), whatever stopped the build; for a stop that is none of the player's storage, network
+     * or tools -- the build's own, such as a title update that does not apply -- so does a comparison still
+     * running, and the build's own reason follows in place of the sentence that only says to retry.
+     */
+    private fun buildFailure(technical: String): String {
+        val problem = buildProblem()
+        val own = problem == R.string.setup_build_failed
+        val lead = WrongDisc.kind(WrongDisc.setUpImages(prefs)).takeIf { it == WrongDisc.Lead.UNSUPPORTED || own }
+            ?.let { WrongDisc.sentence(this, it) }
+        return WrongDisc.text(lead, if (own && lead != null) technical else getString(problem))
+    }
 
     private fun shareLog() {
         val session = try {
@@ -438,7 +461,7 @@ class SetupActivity : AppCompatActivity() {
         val text = buildString {
             append("===== setup =====\n")
             append("step: ${Setup.step(this@SetupActivity).name}\n")
-            discProblem?.let { append("disc: $it\n") }
+            discProblem?.let { append("disc: ${it.text}\n") }
             if (TitleUpdate.required) append("dlc: ${Dlc.describe(this@SetupActivity)}\n")
             updateProblem?.let { append("update: $it\n") }
             state.error.takeIf { it.isNotEmpty() }?.let { append("build: $it\n") }
@@ -528,14 +551,7 @@ class SetupActivity : AppCompatActivity() {
 
     /** How far the disc images' SHA-256 is, then what it found (DiscHash); nothing before it starts or for an image of another layout. */
     private fun showHash() {
-        val images = listOf(prefs.discImage, prefs.installDiscImage).filter { it.isNotEmpty() }
-        val verdicts = images.mapNotNull { DiscHash.found[it] }
-        val line = when {
-            DiscHash.percent >= 0 -> getString(R.string.disc_check_hashing, DiscHash.percent)
-            DiscHash.Verdict.DIFFERS in verdicts -> getString(R.string.disc_check_differs)
-            verdicts.isNotEmpty() && verdicts.size == images.size -> getString(R.string.disc_check_same)
-            else -> null
-        }
+        val line = DiscHash.line(this, WrongDisc.setUpImages(prefs))
         discHash.visibility = if (line == null) View.GONE else View.VISIBLE
         put(discHash, line)
     }
@@ -566,7 +582,7 @@ class SetupActivity : AppCompatActivity() {
             buttons(null)
             return
         }
-        say(discProblem)
+        say(discProblem?.let { if (it.checkable) WrongDisc.explain(this, listOf(it.image), it.text) else it.text })
         val image = found
         if (image != null) {
             bar(null)
@@ -648,7 +664,7 @@ class SetupActivity : AppCompatActivity() {
             }
             !now.running && error.isNotEmpty() -> {
                 put(sentence, getString(R.string.setup_build_running, game))
-                say(buildProblem())
+                say(buildFailure(error))
                 bar(null)
                 buttons(R.string.setup_retry to { build() })
             }

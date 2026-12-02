@@ -658,6 +658,8 @@
     <string name="disc_check_use">仍然使用</string>
     <string name="disc_check_hashing">正在将你的 .iso 文件与受支持的光盘比较：%1$d%%</string>
     <string name="disc_check_same">你的 .iso 文件与受支持的光盘完全相同（已核对 SHA-256）。</string>
+    <string name="wrong_disc_lead">这不是受支持的光盘（%1$s）。请使用该版本的光盘副本。</string>
+    <string name="wrong_disc_checking">设置仍在将你的 .iso 文件与受支持的光盘（%1$s）比较，所以还不能判断这是不是原因。</string>
     <string name="disc_check_differs">你的 .iso 文件与受支持的光盘大小相同，但内容不同（SHA-256）：可能已损坏，或是另一批次光盘的镜像。如果游戏因光盘读取错误而停止，请用你自己的光盘重新制作 .iso 文件。</string>
     <string name="setup_build_heading">构建游戏</string>
     <string name="setup_build_heading_update">重新构建游戏</string>

@@ -73,6 +73,7 @@ class InstallActivity : AppCompatActivity() {
     private lateinit var linkMode: android.widget.RadioButton
     private lateinit var copyMode: android.widget.RadioButton
     private lateinit var modeNote: TextView
+    private lateinit var discHash: TextView
 
     private val handler = Handler(Looper.getMainLooper())
     /** What the game is installed from: a path, of an image or of a folder of a disc's files, or a document's address (DiscImage.kt). */
@@ -152,6 +153,7 @@ class InstallActivity : AppCompatActivity() {
         cancel = findViewById(R.id.cancel)
         linkMode = findViewById(R.id.mode_link)
         copyMode = findViewById(R.id.mode_copy)
+        discHash = findViewById(R.id.disc_hash)
 
         modeNote = findViewById(R.id.mode_note)
         sourceText.text = getString(R.string.no_source)
@@ -553,6 +555,7 @@ class InstallActivity : AppCompatActivity() {
         thread(name = "install") {
             var left = 0L
             var error: String? = null
+            var failedImage = ""
             for (image in queue) {
                 val from = if (isFolder(image)) image else DiscImage.source(this, image)
                 if (from == null) {
@@ -568,7 +571,10 @@ class InstallActivity : AppCompatActivity() {
                 }
                 // The game's own process opens the image for itself.
                 DiscImage.close(from)
-                if (error != null) break
+                if (error != null) {
+                    failedImage = image
+                    break
+                }
                 // What the game reads this disc from, said as soon as it is
                 // set up: each disc on its own, since one may be set up
                 // without the other being touched.
@@ -577,7 +583,7 @@ class InstallActivity : AppCompatActivity() {
             }
             handler.post {
                 copies = left
-                finished(error, target)
+                finished(error, target, failedImage)
             }
         }
     }
@@ -591,7 +597,7 @@ class InstallActivity : AppCompatActivity() {
         cancel.isEnabled = busy
     }
 
-    private fun finished(error: String?, target: File) {
+    private fun finished(error: String?, target: File, failedImage: String) {
         running = false
         handler.removeCallbacks(tick)
         setBusy(false)
@@ -627,10 +633,15 @@ class InstallActivity : AppCompatActivity() {
             }
             installedDone(target)
         } else {
-            progressText.text = getString(R.string.install_failed, error)
+            // An image refused for what is in it is compared with the supported disc, which says whether the disc is the cause (WrongDisc).
+            val said = if (failedImage.isEmpty() || isFolder(failedImage)) getString(R.string.install_failed, error) else {
+                DiscHash.start(this, rejected = failedImage)
+                WrongDisc.explain(this, listOf(failedImage), getString(R.string.install_failed, error))
+            }
+            progressText.text = said
             AlertDialog.Builder(this)
                 .setTitle(R.string.install_game)
-                .setMessage(getString(R.string.install_failed, error))
+                .setMessage(said)
                 .setPositiveButton(R.string.close, null)
                 .show()
         }
@@ -815,6 +826,28 @@ class InstallActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    /** The disc image against the supported disc's SHA-256, as the setup says it, twice a second while this screen is in front. */
+    private val hashTick = object : Runnable {
+        override fun run() {
+            val line = DiscHash.line(this@InstallActivity, WrongDisc.setUpImages(prefs))
+            discHash.visibility = if (line == null) View.GONE else View.VISIBLE
+            if (discHash.text.toString() != line.orEmpty()) discHash.text = line
+            handler.postDelayed(this, 500)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // The images the game is set up from are compared with the supported disc, unless that was done (DiscHash).
+        DiscHash.start(this)
+        handler.post(hashTick)
+    }
+
+    override fun onPause() {
+        handler.removeCallbacks(hashTick)
+        super.onPause()
     }
 
     override fun onDestroy() {

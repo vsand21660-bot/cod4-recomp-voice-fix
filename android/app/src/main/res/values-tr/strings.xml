@@ -660,6 +660,8 @@
     <string name="disc_check_hashing">.iso dosyan desteklenen diskle karşılaştırılıyor: %%%1$d</string>
     <string name="disc_check_same">.iso dosyan desteklenen diskle birebir aynı (SHA-256 kontrol edildi).</string>
     <string name="disc_check_differs">.iso dosyan desteklenen diskle aynı boyutta ama içeriği farklı (SHA-256): hasarlı ya da diskin başka bir baskısının kalıbı olabilir. Oyun bir disk okuma hatasıyla durursa .iso dosyasını kendi diskinden yeniden oluştur.</string>
+    <string name="wrong_disc_lead">Bu, desteklenen disk (%1$s) değil. O sürümün kendi kopyanı kullan.</string>
+    <string name="wrong_disc_checking">Kurulum .iso dosyanı hâlâ desteklenen diskle (%1$s) karşılaştırıyor, bu yüzden bunun sebep olup olmadığını henüz söyleyemiyor.</string>
     <string name="setup_build_heading">Oyunu derle</string>
     <string name="setup_build_heading_update">Oyunu yeniden derle</string>
     <string name="setup_build_sentence">Uygulama şimdi %1$s oyununu diskinden, bu cihazda derliyor. Senaryo ve çok oyunculu ikisi de dahil. Genelde 3 ila 15 dakika sürer. Android bildirimler için sorarsa izin ver: derlemenin ne kadar ilerlediğini gösterirler.</string>

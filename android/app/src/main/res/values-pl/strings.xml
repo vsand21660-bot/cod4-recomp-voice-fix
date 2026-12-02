@@ -662,6 +662,8 @@
     <string name="disc_check_hashing">Porównywanie twojego pliku .iso z obsługiwaną płytą: %1$d%%</string>
     <string name="disc_check_same">Twój plik .iso jest identyczny z obsługiwaną płytą (sprawdzono SHA-256).</string>
     <string name="disc_check_differs">Twój plik .iso ma rozmiar obsługiwanej płyty, ale inną zawartość (SHA-256): może być uszkodzony albo być obrazem innego tłoczenia płyty. Jeśli gra zatrzyma się z błędem odczytu płyty, utwórz plik .iso ponownie z własnej płyty.</string>
+    <string name="wrong_disc_lead">To nie jest obsługiwana płyta (%1$s). Użyj swojej kopii tego wydania.</string>
+    <string name="wrong_disc_checking">Konfiguracja wciąż porównuje Twój plik .iso z obsługiwaną płytą (%1$s), więc nie może jeszcze powiedzieć, czy to jest przyczyna.</string>
     <string name="setup_build_heading">Zbuduj grę</string>
     <string name="setup_build_heading_update">Zbuduj grę ponownie</string>
     <string name="setup_build_sentence">Aplikacja buduje teraz %1$s z twojej płyty, tutaj na tym urządzeniu. Zawiera kampanię i tryb wieloosobowy. Zwykle trwa to od 3 do 15 minut. Jeśli Android zapyta o powiadomienia, zezwól na nie: pokazują postęp budowania.</string>

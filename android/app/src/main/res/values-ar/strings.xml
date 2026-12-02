@@ -664,6 +664,8 @@
     <string name="disc_check_hashing">جارٍ مقارنة ملف ‎.iso بالقرص المدعوم: %1$d%%</string>
     <string name="disc_check_same">ملف ‎.iso لديك مطابق تمامًا للقرص المدعوم (تم التحقق من SHA-256).</string>
     <string name="disc_check_differs">ملف ‎.iso لديك بحجم القرص المدعوم، لكن محتواه مختلف (SHA-256): قد يكون تالفًا، أو صورة لطبعة أخرى من القرص. إذا توقفت اللعبة بخطأ في قراءة القرص، فأنشئ ملف ‎.iso من جديد من قرصك الخاص.</string>
+    <string name="wrong_disc_lead">هذا ليس القرص المدعوم (%1$s). استخدم نسختك من ذلك الإصدار.</string>
+    <string name="wrong_disc_checking">ما زال الإعداد يقارن ملف ‎.iso لديك بالقرص المدعوم (%1$s)، لذا لا يستطيع بعد أن يحدد هل هذا هو السبب.</string>
     <string name="setup_build_heading">بناء اللعبة</string>
     <string name="setup_build_heading_update">إعادة بناء اللعبة</string>
     <string name="setup_build_sentence">يقوم التطبيق الآن ببناء %1$s من قرصك، هنا على هذا الجهاز. تشمل الحملة واللعب الجماعي معًا. يستغرق ذلك عادةً من 3 إلى 15 دقيقة. إذا سألك Android عن الإشعارات، فاسمح بها: فهي تعرض مدى تقدّم البناء.</string>

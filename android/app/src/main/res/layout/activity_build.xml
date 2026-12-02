@@ -37,6 +37,16 @@
             android:textColor="#C8D0D8"
             android:textSize="13sp" />
 
+        <!-- The disc image held to the supported disc's SHA-256 (DiscHash), as the setup says it. -->
+        <TextView
+            android:id="@+id/disc_hash"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:textColor="#8B949E"
+            android:textSize="13sp"
+            android:visibility="gone" />
+
         <Button
             android:id="@+id/pick"
             android:layout_width="match_parent"

@@ -659,6 +659,8 @@
     <string name="disc_check_hashing">.isoファイルを対応ディスクと比較中：%1$d%%</string>
     <string name="disc_check_same">.isoファイルは対応ディスクと同一です（SHA-256確認済み）。</string>
     <string name="disc_check_differs">.isoファイルは対応ディスクと同じサイズですが、内容が異なります（SHA-256）。壊れているか、別のプレスのディスクのイメージかもしれません。ゲームがディスク読み込みエラーで停止する場合は、ご自分のディスクから.isoファイルを作り直してください。</string>
+    <string name="wrong_disc_lead">これは対応ディスク（%1$s）ではありません。そのリリースのご自分のコピーを使ってください。</string>
+    <string name="wrong_disc_checking">セットアップはまだ.isoファイルを対応ディスク（%1$s）と比較中のため、これが原因かどうかはまだ分かりません。</string>
     <string name="setup_build_heading">ゲームをビルド</string>
     <string name="setup_build_heading_update">ゲームを再ビルド</string>
     <string name="setup_build_sentence">これからディスクを使って、この端末上で%1$sをビルドします。キャンペーンとマルチプレイヤーの両方が含まれます。通常3〜15分かかります。Androidから通知について聞かれたら、許可してください。ビルドの進み具合が表示されます。</string>

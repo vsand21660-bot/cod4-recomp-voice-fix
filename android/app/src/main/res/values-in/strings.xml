@@ -659,6 +659,8 @@
     <string name="disc_check_hashing">Membandingkan file .iso Anda dengan disk yang didukung: %1$d%%</string>
     <string name="disc_check_same">File .iso Anda identik dengan disk yang didukung (SHA-256 diperiksa).</string>
     <string name="disc_check_differs">File .iso Anda berukuran sama dengan disk yang didukung, tetapi isinya berbeda (SHA-256): mungkin rusak, atau image dari cetakan disk lain. Jika game berhenti dengan galat baca disk, buat ulang file .iso dari disk Anda sendiri.</string>
+    <string name="wrong_disc_lead">Ini bukan disk yang didukung (%1$s). Gunakan salinan Anda dari rilis itu.</string>
+    <string name="wrong_disc_checking">Penyiapan masih membandingkan file .iso Anda dengan disk yang didukung (%1$s), jadi belum bisa memastikan apakah itu penyebabnya.</string>
     <string name="setup_build_heading">Build game</string>
     <string name="setup_build_heading_update">Build game lagi</string>
     <string name="setup_build_sentence">Aplikasi sekarang mem-build %1$s dari disk Anda, langsung di perangkat ini. Kampanye dan multiplayer sudah termasuk. Biasanya butuh 3 sampai 15 menit. Jika Android menanyakan notifikasi, izinkan: notifikasi menunjukkan progres build.</string>
