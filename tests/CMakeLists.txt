@@ -472,24 +472,14 @@ if(WIN32)
     # The same rule the game is linked with: no C++ runtime beside the
     # executable. Without it a check that pulls in one more libstdc++ symbol
     # than the shell's PATH can supply -- a std::filesystem one, say -- fails at
-    # process start (0xc0000139) instead of failing on the code under test, and
-    # a check that never starts looks like a check that never ran.
-    target_link_options(durable-test PRIVATE -static)
-    target_link_options(log-test PRIVATE -static)
-    target_link_options(bc-test PRIVATE -static)
-    target_link_options(volume-test PRIVATE -static)
-    target_link_options(version-test PRIVATE -static)
-    target_link_options(picture-probe-test PRIVATE -static)
-    target_link_options(selftest-shaders-test PRIVATE -static)
-    target_link_options(pwl-gamma-test PRIVATE -static)
-    target_link_options(pwl-readback-shader-test PRIVATE -static)
-    target_link_options(adaptive-test PRIVATE -static)
-    target_link_options(demonware-test PRIVATE -static)
-    target_link_options(demonware-aw17-test PRIVATE -static)
-    target_link_options(pipeline-cache-test PRIVATE -static)
-    target_link_options(exit-guard-test PRIVATE -static)
-    target_link_options(copy-lock-test PRIVATE -static)
-    target_link_options(pause-gate-test PRIVATE -static)
-    target_link_options(unlock-raised-test PRIVATE -static)
-    target_link_options(driver-variables-test PRIVATE -static)
+    # process start (0xc0000139, or 0xc0000135 for a missing libc++.dll) instead
+    # of failing on the code under test, and a check that never starts looks like
+    # a check that never ran. Every check in this file, so a new one needs no line.
+    get_property(checkTargets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+    foreach(check ${checkTargets})
+        get_target_property(checkType ${check} TYPE)
+        if(checkType STREQUAL "EXECUTABLE")
+            target_link_options(${check} PRIVATE -static)
+        endif()
+    endforeach()
 endif()

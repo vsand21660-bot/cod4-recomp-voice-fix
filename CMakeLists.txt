@@ -125,6 +125,18 @@ if(BUILD_TESTING)
         endif()
         add_test(NAME ppc_extra_instructions_test COMMAND ppc_extra_instructions_test)
     endif()
+    if(WIN32)
+        # As tests/CMakeLists.txt links its checks: no C++ runtime beside the
+        # executable, so a check starts (rather than failing with 0xc0000135 for
+        # libc++.dll or libwinpthread-1.dll) wherever the shell's PATH is.
+        get_property(rootTests DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+        foreach(rootTest ${rootTests})
+            get_target_property(rootTestType ${rootTest} TYPE)
+            if(rootTestType STREQUAL "EXECUTABLE")
+                target_link_options(${rootTest} PRIVATE -static)
+            endif()
+        endforeach()
+    endif()
 endif()
 # Stop before title selection, generated PPC sources and dependency downloads.
 if(MW2_TESTS_ONLY)

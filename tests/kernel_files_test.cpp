@@ -22,8 +22,26 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <vector>
 #include <fcntl.h>
 #include <unistd.h>
+
+#ifdef _WIN32
+// <windows.h> (tests/fake_guest.h) defines the NT file and access constants this
+// test names its own values by; the test uses the values, not the headers'.
+#undef GENERIC_READ
+#undef GENERIC_WRITE
+#undef FILE_SUPERSEDE
+#undef FILE_OPEN
+#undef FILE_CREATE
+#undef FILE_OPEN_IF
+#undef FILE_OVERWRITE
+#undef FILE_OVERWRITE_IF
+#undef FILE_OPENED
+#undef FILE_CREATED
+#undef FILE_OVERWRITTEN
+#undef FILE_DIRECTORY_FILE
+#endif
 
 namespace fs = std::filesystem;
 
@@ -585,9 +603,16 @@ int main()
         const size_t before = 0x3800;
         const fs::path holder = base / "holder.iso";
         { std::ofstream(holder, std::ios::binary) << Pattern(before) << package << Pattern(0x1000); }
+        // "fd:" sources are the phone's; on Windows a source is a path alone.
+#ifdef _WIN32
+        const int held = -1;
+        const std::vector<std::string> holderSources{ holder.string() };
+#else
         const int held = open(holder.string().c_str(), O_RDONLY);
         assert(held >= 0);
-        for (const std::string& source : { holder.string(), "fd:" + std::to_string(held) })
+        const std::vector<std::string> holderSources{ holder.string(), "fd:" + std::to_string(held) };
+#endif
+        for (const std::string& source : holderSources)
         {
             const auto inside = ReadVolume::OpenPackage(source, before, package.size(), error);
             assert(inside && inside->Header().displayName == u"Test Pack" && inside->RootFiles().size() == 3);
@@ -600,7 +625,7 @@ int main()
             read.resize(big.size());
             assert(read == big);
         }
-        close(held);
+        if (held >= 0) close(held);
         // A range that is not a package, and one past the file's end.
         assert(!ReadVolume::OpenPackage(holder.string(), 0, before, error) && !error.empty());
         assert(!ReadVolume::OpenPackage(holder.string(), uint64_t(1) << 40, package.size(), error));
@@ -647,9 +672,15 @@ int main()
         assert(!MountDisc((base / "outside.txt").string(), error) && !error.empty());
 
         // By its path, and by a descriptor the caller holds open.
+#ifdef _WIN32
+        const int held = -1;
+        const std::vector<std::string> imageSources{ imageFile.string() };
+#else
         const int held = open(imageFile.c_str(), O_RDONLY);
         assert(held >= 0);
-        for (const std::string& source : { imageFile.string(), "fd:" + std::to_string(held) })
+        const std::vector<std::string> imageSources{ imageFile.string(), "fd:" + std::to_string(held) };
+#endif
+        for (const std::string& source : imageSources)
         {
             assert(MountDisc(source, error) && Disc());
             assert(Disc()->RootFiles().size() == 2);
@@ -691,7 +722,7 @@ int main()
             assert(Open("D:\\highmip\\absent.hi") == X_STATUS_OBJECT_NAME_NOT_FOUND);
             assert(Open("D:\\..\\disc.iso") == X_STATUS_OBJECT_NAME_NOT_FOUND);
         }
-        close(held);
+        if (held >= 0) close(held);
         assert(Slurp(imageFile) == image);
 
         // The same image cut short (a copy that was not finished): its
@@ -843,6 +874,9 @@ int main()
     }
 #endif
 
+    // A mount that fails leaves no disc: the image is let go of here, since
+    // Windows will not remove a folder with a file open in it.
+    { std::string ignored; MountDisc((base / "no-such-image").string(), ignored); assert(!Disc()); }
     fs::remove_all(base);
     std::puts("kernel-files-test ok");
     return 0;
