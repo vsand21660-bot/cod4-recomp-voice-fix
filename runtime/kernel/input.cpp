@@ -433,17 +433,21 @@ namespace
             mouse_look::Turn(mouse.dx * degrees, mouse.dy * degrees);
             return b;
         }
-#ifdef T_AimAssist_TurnByStick
-        // MW2_TOUCH_LOOK=1, in the executable whose finger's turn is on the
-        // stick as well (Advanced Warfare's campaign): the counts turn the
-        // view as a finger on a phone's look area does (android/input.cpp),
-        // an angle the title's Sensitivity option does not scale while the
-        // title is working a view out, and the stick below beside it.
+        // MW2_TOUCH_LOOK=1: the counts turn the view as a finger on a phone's
+        // look area does (android/input.cpp), an angle the title's Sensitivity
+        // option does not scale while the title is working a view out, in any
+        // executable whose view has the hook. Where a finger's turn is on the
+        // stick as well (T_AimAssist_TurnByStick) the stick is below, beside
+        // the angle; elsewhere the angle is all of it, as on a phone.
         static const bool asTouch = diag::Flag("MW2_TOUCH_LOOK");
         const bool exactly = asTouch && mouse_look::Taking();
         if (exactly) mouse_look::TurnExactly(mouse.dx * degrees, mouse.dy * degrees, 0);
-#else
-        constexpr bool exactly = false;
+#ifndef T_AimAssist_TurnByStick
+        if (exactly)
+        {
+            look = MouseLook{};
+            return b;
+        }
 #endif
         look.x += mouse.dx;
         look.y += mouse.dy;

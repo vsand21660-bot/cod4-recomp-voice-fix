@@ -168,10 +168,11 @@ GUEST_HOOK(T_AimAssist_TurnByStick)
 }
 #endif
 
-GUEST_HOOK(T_AimAssist_UpdateInput)
+// What a finger, the gyroscope or the mouse turn the view by, added to the
+// angles the title's own turn left in `output` for the view (the function the
+// hooks below are on has just returned).
+static void TurnTheView(PPCContext& ctx, uint8_t* base, uint32_t input, uint32_t output)
 {
-    const uint32_t input = ctx.r3.u32, output = ctx.r4.u32;
-    GUEST_ORIG(T_AimAssist_UpdateInput)(ctx, base);
     // The mouse and the touch controls are the first player's.
     const uint32_t localClient = LocalClient(base, input);
     if (localClient != 0) return;
@@ -258,6 +259,46 @@ GUEST_HOOK(T_AimAssist_UpdateInput)
 #endif
     }
 }
+
+GUEST_HOOK(T_AimAssist_UpdateInput)
+{
+    const uint32_t input = ctx.r3.u32, output = ctx.r4.u32;
+    GUEST_ORIG(T_AimAssist_UpdateInput)(ctx, base);
+    TurnTheView(ctx, base, input, output);
+}
+
+#ifdef T_AimAssist_UpdateInputAlt
+// The title's other way to the view's angles (Black Ops' campaign: a turn by
+// the stick alone), with the same input and output.
+GUEST_HOOK(T_AimAssist_UpdateInputAlt)
+{
+    static std::atomic<bool> told{ false };
+    if (!told.exchange(true)) LOGI("look: the title's simple turn (T_AimAssist_UpdateInputAlt) is taking the view");
+    const uint32_t input = ctx.r3.u32, output = ctx.r4.u32;
+#ifdef T_AimAssist_TurnByStick
+    // A stick that is a finger's turn has the view as an angle already (below):
+    // this function, which would turn the view by it again, is handed a stick
+    // at rest, and what reads the input after it has the stick back.
+    const bool rest = LocalClient(base, input) == 0 && g.stickIsTurn.load(std::memory_order_relaxed);
+    const uint32_t pitchAxis = PPC_LOAD_U32(input + T_AIM_INPUT_PITCH_AXIS);
+    const uint32_t yawAxis = PPC_LOAD_U32(input + T_AIM_INPUT_YAW_AXIS);
+    if (rest)
+    {
+        PPC_STORE_U32(input + T_AIM_INPUT_PITCH_AXIS, 0);
+        PPC_STORE_U32(input + T_AIM_INPUT_YAW_AXIS, 0);
+    }
+    GUEST_ORIG(T_AimAssist_UpdateInputAlt)(ctx, base);
+    if (rest)
+    {
+        PPC_STORE_U32(input + T_AIM_INPUT_PITCH_AXIS, pitchAxis);
+        PPC_STORE_U32(input + T_AIM_INPUT_YAW_AXIS, yawAxis);
+    }
+#else
+    GUEST_ORIG(T_AimAssist_UpdateInputAlt)(ctx, base);
+#endif
+    TurnTheView(ctx, base, input, output);
+}
+#endif
 
 #else
 
