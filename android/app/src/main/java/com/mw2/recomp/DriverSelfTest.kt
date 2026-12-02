@@ -49,6 +49,12 @@ object DriverSelfTest {
         val form: String = "",
         /** Why the frame drawn the usual way failed, where [form] saved the test; else "". */
         val usual: String = "",
+        /**
+         * Why the swapchain stage failed (selftest.cpp, MakeSwapchain) after the frame was drawn right, or "": the
+         * driver would not make a swapchain on the window the test made, or died or hung in doing it. A driver
+         * the player chose or the catalog offers fails on it ([passed] false); the phone's own does not ([settle]).
+         */
+        val swapchainFailure: String = "",
     ) {
         /** One line for the log and a shared report. */
         fun line(): String = buildString {
@@ -59,11 +65,23 @@ object DriverSelfTest {
                     else -> "passed"
                 },
             )
+            if (passed && swapchainFailure.isNotEmpty()) {
+                append("; the swapchain stage failed ($swapchainFailure), not held against the phone's own driver: the game starts")
+            }
             // Which of the other ways came out right names what the driver gets wrong.
             if (variants.isNotEmpty()) append("; the frame drawn other ways: $variants")
             if (device.isNotEmpty()) append("; $device (vendor $vendorId device $deviceId), $driverName $driverInfo, Vulkan $api")
         }
     }
+
+    /**
+     * What a driver's result comes to for the game. The test's window is an ImageReader's, not the game's
+     * SurfaceView, so a phone's own driver that drew the frame right and would not make a swapchain on it
+     * is not stopped from starting the game, which has the real surface: the failure stays in the log and the
+     * report. A driver the player chose or the catalog offers has no such standing: the same failure fails it.
+     */
+    fun settle(result: Result, phonesOwnDriver: Boolean): Result =
+        if (phonesOwnDriver && !result.passed && result.swapchainFailure.isNotEmpty()) result.copy(passed = true, reason = "") else result
 
     /**
      * The verdict in a report file. A file without a result line is a
@@ -90,6 +108,13 @@ object DriverSelfTest {
             stage.isEmpty() -> if (ended) "the test's process ended before it began" else "the test did not start"
             else -> "the driver ${if (ended) "crashed" else "hung"} at ${stageName(stage)}"
         }
+        // The frame was drawn right ("drawing=pass") and the swapchain stage after it failed, or died or hung.
+        val swapchainFailure = when {
+            values["drawing"] != "pass" -> ""
+            values["swapchain"]?.startsWith("fail:") == true -> values["swapchain"]!!.removePrefix("fail:").ifEmpty { "unknown" }
+            result == null && stage == "swapchain" -> "the driver ${if (ended) "crashed" else "hung"} at ${stageName(stage)}"
+            else -> ""
+        }
         val passed = result == "pass"
         // A form is only ever the reason a test passed: written before a result line, it is nothing without one.
         val form = if (passed) values["form"].orEmpty() else ""
@@ -106,6 +131,7 @@ object DriverSelfTest {
             variants = variants.joinToString(", "),
             form = form,
             usual = if (form.isEmpty()) "" else values["base"].orEmpty().removePrefix("fail:"),
+            swapchainFailure = swapchainFailure,
         )
     }
 
@@ -167,7 +193,7 @@ object DriverSelfTest {
         }
         // What the process wrote in its last moment.
         if (ended) Thread.sleep(150)
-        val result = parse(read(report), ended)
+        val result = settle(parse(read(report), ended), phonesOwnDriver = driver == null)
         endProcess(app)
         result
     }

@@ -32,6 +32,7 @@
 #include <sys/system_properties.h>
 
 #include <cmath>
+#include <chrono>
 #include <algorithm>
 #include <cstdarg>
 #include <cstdio>
@@ -994,11 +995,20 @@ std::string android::driver::SelfTest(const char* reportPath, ANativeWindow* win
         t.failure.clear();
     }
     // The frame came out right: and can the driver show it? A swapchain on the caller's window, as the presenter
-    // makes it. Not tried where the caller has no window (its own launcher process gave one).
+    // makes it. Not tried where the caller has no window (its own launcher process gave one). The drawing's
+    // verdict is written first and the swapchain's on its own line, so a reader can keep the one and judge the
+    // other by whose driver it is: the phone's own is not failed for a window the test made (DriverSelfTest.settle).
     if (ok && t.failure.empty() && t.device && window)
     {
+        t.report.Line("drawing=pass");
         t.report.Line("stage=swapchain");
+        const auto began = std::chrono::steady_clock::now();
         ok = MakeSwapchain(t, window);
+        const long long ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - began).count();
+        // What the stage added to the test, for whoever reads the report.
+        t.report.Line("swapchain_ms=%lld", ms);
+        if (ok && t.failure.empty()) t.report.Line("swapchain=pass");
+        else t.report.Line("swapchain=fail:%s", t.failure.empty() ? "unknown" : t.failure.c_str());
     }
     // The last line, and the only one the verdict is read from. Nothing is
     // destroyed: the process ends with the test (DriverTestService).
