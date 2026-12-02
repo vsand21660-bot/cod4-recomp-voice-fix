@@ -22,4 +22,25 @@ namespace settings
     // environment already has. The Android app reads the game folder's .env
     // with this: a player cannot start the process with variables of its own.
     std::string LoadDriverVariables(const std::filesystem::path& file);
+
+    // Whether a name is one of those LoadDriverVariables takes.
+    bool IsDriverVariable(const std::string& name);
+
+    // The diagnostic and experiment switches a release build of the Android
+    // app takes from the game folder's .env: traces, dumps, timings and
+    // counters (MW2_TRACE_*, MW2_DUMP_*, MW2_TIME_*, MW2_COUNT_*, MW2_DEBUG_*,
+    // MW2_STUTTERS, MW2_REPORT, ...) and the renderer's experiments a player
+    // is asked to try (MW2_PIXEL_*, MW2_VERTEX_TEXELS, ...). Not the app's
+    // own settings (MW2_SHADOWS, MW2_FPS_LIMIT, ...), so a .env copied from a
+    // PC build cannot override what the player chose.
+    bool IsDiagnosticSwitch(const std::string& name);
+
+    // Those lines of the file, set as LoadDriverVariables sets a variable and
+    // returning what it set. A switch the process already has keeps its value,
+    // which is how the app's own settings (set before the run starts, an
+    // empty one included) win over the file. Remembered for the report.
+    std::string LoadDiagnosticSwitches(const std::filesystem::path& file);
+
+    // What LoadDiagnosticSwitches last set, "NAME=value NAME=value", or "".
+    const std::string& DiagnosticSwitchesLoaded();
 }
