@@ -157,6 +157,7 @@ logs showed.
 | Mali-G610 MC6 (Dimensity 8100), driver r32 | Black screen, then "not responding", in Advanced Warfare, Modern Warfare 2 and 3 | The log shows the driver's shader compiler aborting on one of our vertex shaders, whose position is a NaN the game makes on purpose to hide a vertex. The next update has a fix for the Mali-G610 black screen, untested on a Mali phone; this row will say so when a player confirms it |
 | Mali-G68 MC5 (Exynos 1380, Galaxy A35), driver r38 | Modern Warfare 2 at 20 to 30 FPS with the scene at 70%, some dark textures | The speed is the chip's: 35 to 43 ms a frame. The dark textures: the phone's own driver fails the app's test picture, which another (community) driver passes; not settled |
 | Mali-G57 MC2 (Helio G99, Galaxy A07), driver r54 | Modern Warfare 3 under 10 FPS | Not playable: the chip has two shader cores, the Galaxy A35's five need 35 to 43 ms a frame |
+| Mali-G57 MC1 (Unisoc T620, a K56), driver r41p0 | The first visit to a level showed a stale or grey picture, the HUD's text piled up as noise, for 7 to 38 seconds (20 in The Bog) | Fixed in the next update: a first visit to a level holds the picture while graphics are prepared (about 17 seconds in The Bog), with a "Preparing graphics for this level" notice in the app's language, then plays whole; the second visit is not held |
 
 - **Find out in two minutes:** install the app, start the game, and after a
   few minutes of play open **Menu → Share performance report**. "The graphics

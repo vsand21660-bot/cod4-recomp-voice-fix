@@ -875,6 +875,30 @@ namespace vk::renderer::detail
         // How often it stood still for one a worker was building, how
         // often the pipeline came in that time, and the time.
         uint64_t pipelineWaits = 0, pipelineWaitsMet = 0, pipelineWaitMicroseconds = 0;
+        // MW2_MISS_SHARE_PCT (miss_budget.h): the share of a frame's colour
+        // draws that may be skipped for a pipeline still compiling before the
+        // next waits for its pipeline. 0, where the renderer is not a
+        // Mali's (renderer.cpp), is the rule that was: skip them all.
+        uint32_t missShare = 0;
+        // Whether a draw that is not of the scene is never skipped for a pipeline
+        // still compiling while missShare is on (MW2_MISS_UI_WAIT, miss_budget.h).
+        bool missUiWaits = true;
+        // The colour draws of this frame (`frame`, in g.frames) that asked for
+        // a pipeline, and the ones of them skipped for it.
+        struct MissBudget { uint64_t frame = ~uint64_t(0), seen = 0, missed = 0; };
+        MissBudget missBudget;
+        // Pipelines waited for past the share, those that came in time, the
+        // time stood still for them, and the draws skipped within the share
+        // (a Mali's only: all are 0 elsewhere).
+        uint64_t missWaits = 0, missWaitsMet = 0, missWaitMicroseconds = 0, missSkipped = 0;
+        // Pipelines not built in miss_budget::kWaitMilliseconds of waiting: skipped from then on.
+        std::unordered_set<PipelineKey, WordsHash> missGivenUp;
+        // The waits of the run of them going on (those within a second and a
+        // half of the last), the end of the last, and whether the player has
+        // been told (NoteMissWait).
+        uint64_t missRunMicroseconds = 0;
+        int64_t missLastWaitUs = 0, missNoticeUs = 0;
+        bool missNoticeShown = false;
         // Draws that found their slot's share of the arena full and were
         // made in the next slot's instead (vk::renderer::Draw).
         uint64_t arenaSpills = 0;
@@ -1366,6 +1390,20 @@ namespace vk::renderer::detail
     // never stands still for it.
     VkPipeline PipelineWhenReady(const PipelineKey& key, uint32_t depthControl, uint32_t modeCntl,
                                  bool mayWait, bool& compiling);
+    // A draw that would be skipped for a pipeline still compiling, past what
+    // State::missShare allows its frame (miss_budget.h): stands still until
+    // the workers have built it, asked for before the others, or for
+    // miss_budget::kWaitMilliseconds at most. True where it was built (`built`, null
+    // for one the driver refused). The consumer's to call.
+    bool WaitForMissedPipeline(const PipelineKey& key, uint32_t depthControl, uint32_t modeCntl,
+                               VkPipeline& built);
+    // The player is told while the renderer's thread stands still for a
+    // level's pipelines one after another (a Mali's, miss_budget.h): once the
+    // waits of a run of them have taken a fifth of a second, until a second
+    // and a half has passed without one. `took` is the wait that ended.
+    // The consumer's to call.
+    void NoteMissWait(uint64_t tookMicroseconds);
+    void EndMissNotice();
     void ReportAsyncPipelines();
     const char* ShaderCachePath();
     // A pipeline the run needed, for the next one's start (g.recorded); the

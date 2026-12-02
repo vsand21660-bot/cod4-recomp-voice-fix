@@ -778,4 +778,5 @@
     <string name="driver_rescue_keep">Mantener el mío</string>
     <string name="status_disc_not_set">%1$s se juega desde su archivo .iso y no hay ninguno configurado: la carpeta del juego solo tiene los ejecutables y el archivo .iso no se encontró donde estaba ni en Download. Elígelo de nuevo; tus partidas guardadas se conservan.</string>
     <string name="choose_disc_image">Elegir el archivo .iso</string>
+    <string name="notice_preparing_graphics">Preparando los gráficos de este nivel (solo la primera vez)…</string>
 </resources>

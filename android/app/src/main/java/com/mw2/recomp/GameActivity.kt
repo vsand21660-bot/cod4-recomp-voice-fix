@@ -2467,14 +2467,19 @@ class GameActivity : AppCompatActivity(), NativeListener {
 
     /**
      * Shown over the top of the game for ten seconds, whole: a toast is cut
-     * at two lines.
+     * at two lines. An empty text takes the one on screen down (the renderer's
+     * "Preparing graphics" once its pipelines are built).
      */
     override fun onNotice(text: String) {
         handler.post {
-            if (isFinishing || text.isEmpty()) return@post
+            if (isFinishing) return@post
             noticeView?.let { (it.parent as? ViewGroup)?.removeView(it) }
+            if (text.isEmpty()) {
+                noticeView = null
+                return@post
+            }
             val view = TextView(this).apply {
-                this.text = text
+                this.text = NoticeKeys.text(this@GameActivity, text)
                 setTextColor(Color.argb(245, 255, 236, 214))
                 textSize = 14f
                 setPadding(pad(14), pad(8), pad(14), pad(8))

@@ -153,6 +153,15 @@ add_executable(bind-state-test
 target_include_directories(bind-state-test PRIVATE "${MW2_RUNTIME}/gpu/vulkan")
 add_test(NAME bind-state COMMAND bind-state-test)
 
+# ---- how much of a frame may wait for a pipeline unskipped --------------------
+# The share of a frame's draws a Mali skips for pipelines still compiling
+# before the next waits for its own (runtime/gpu/vulkan/miss_budget.h); none
+# elsewhere, where every such draw is skipped as it was.
+add_executable(miss-budget-test
+    "${CMAKE_CURRENT_SOURCE_DIR}/miss_budget_test.cpp")
+target_include_directories(miss-budget-test PRIVATE "${MW2_RUNTIME}/gpu/vulkan")
+add_test(NAME miss-budget COMMAND miss-budget-test)
+
 # ---- what the driver self-test asks of a driver -----------------------------
 # Its pixel shaders (runtime/gpu/vulkan/selftest.cpp): each the texture
 # indexing of one form the renderer's own take, nothing more.

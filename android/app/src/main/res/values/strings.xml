@@ -868,4 +868,5 @@
     <string name="driver_rescue_broken">It is known to crash with this game on this phone\'s chip.</string>
     <string name="driver_rescue_use">Use recommended</string>
     <string name="driver_rescue_keep">Keep mine</string>
+    <string name="notice_preparing_graphics">Preparing graphics for this level (first visit only)…</string>
 </resources>

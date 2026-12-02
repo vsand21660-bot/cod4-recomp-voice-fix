@@ -2,6 +2,7 @@
 // rebuilds a previous run's pipelines before the title asks for them.
 #include "renderer_state.h"
 #include "shader_build.h"
+#include "miss_budget.h"
 #include "../internal.h"
 #include "../../diagnostics.h"
 #include "../../frame_rate.h"
@@ -513,6 +514,8 @@ namespace vk::renderer::detail
         struct QueueItem
         {
             Recorded recorded;
+            // A draw is standing still for it (WaitForMissedPipeline).
+            bool urgent = false;
         };
 
         std::mutex g_warmupMutex;
@@ -522,6 +525,21 @@ namespace vk::renderer::detail
         // The pipelines draws are being skipped for (PipelineWhenReady), in
         // the order they were first asked for.
         std::deque<QueueItem> g_demandQueue;
+        // When the renderer's thread last put a pipeline it stands still for at
+        // the front of the demand queue (WaitForMissedPipeline), in
+        // microseconds of the steady clock; 0 before the first.
+        std::atomic<int64_t> g_lastUrgentUs{ 0 };
+        int64_t NowUs()
+        {
+            return std::chrono::duration_cast<std::chrono::microseconds>(
+                std::chrono::steady_clock::now().time_since_epoch()).count();
+        }
+        // Within the last 25 ms: a run of waits has the next one asked for sooner.
+        bool UrgentRecently()
+        {
+            const int64_t at = g_lastUrgentUs.load(std::memory_order_relaxed);
+            return at && NowUs() - at < 25'000;
+        }
         // One thread for the warm-up and CompileThreads for the draws. A
         // thread that has lowered its priority cannot be given it back
         // (platform.h), and a draw is lost every frame its pipeline is not
@@ -648,6 +666,7 @@ namespace vk::renderer::detail
             while (!g_warmupStopping.load(std::memory_order_relaxed))
             {
                 QueueItem item{};
+                bool held = false;
                 {
                     std::unique_lock lock(g_warmupMutex);
                     if (warming) g_runBuilding--;
@@ -666,16 +685,37 @@ namespace vk::renderer::detail
                     if (g_warmupStopping.load(std::memory_order_relaxed))
                         break;
 
-                    // A draw's pipeline before any nothing is waiting for.
-                    warming = !demanded || g_demandQueue.empty();
-                    std::deque<QueueItem>& queue = warming ? g_warmupQueue : g_demandQueue;
-                    item = queue.front();
-                    queue.pop_front();
-                    if (warming)
+                    // While the renderer's thread is standing still for pipelines
+                    // one by one (WaitForMissedPipeline), the next of them is
+                    // asked for within a draw or two of the last coming in: a
+                    // pipeline a draw was skipped for, taken in that gap, is
+                    // another compile's time for each of them. Held for a
+                    // moment, the single thread finds the next one asked for
+                    // first; with several, another is free for it.
+                    if (demanded && CompileThreads() == 1 && !g_demandQueue.empty() &&
+                        !g_demandQueue.front().urgent && UrgentRecently())
                     {
-                        if (!g_run && !g_runBuilding) g_runStart = std::chrono::steady_clock::now();
-                        g_runBuilding++;
+                        warming = false;
+                        held = true;
                     }
+                    else
+                    {
+                        // A draw's pipeline before any nothing is waiting for.
+                        warming = !demanded || g_demandQueue.empty();
+                        std::deque<QueueItem>& queue = warming ? g_warmupQueue : g_demandQueue;
+                        item = queue.front();
+                        queue.pop_front();
+                        if (warming)
+                        {
+                            if (!g_run && !g_runBuilding) g_runStart = std::chrono::steady_clock::now();
+                            g_runBuilding++;
+                        }
+                    }
+                }
+                if (held)
+                {
+                    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+                    continue;
                 }
 
                 const PipelineKey key = KeyOf(item.recorded);
@@ -1061,6 +1101,90 @@ namespace vk::renderer::detail
         return found;
     }
 
+    // A pipeline a draw is stood still for past its frame's share of skips
+    // (miss_budget.h): put at the front of the demand queue, so that the
+    // workers build it before the ones draws were skipped for, and waited for
+    // as WaitForPipeline waits, without its allowance. One the workers have
+    // not built in miss_budget::kWaitMilliseconds is given up on: its shaders
+    // may not be loaded, and a draw waiting for it would wait for ever.
+    bool WaitForMissedPipeline(const PipelineKey& key, uint32_t depthControl, uint32_t modeCntl, VkPipeline& built)
+    {
+        if (g.missGivenUp.contains(key)) return false;
+        {
+            const Recorded recorded{ key.vertexShader, key.pixelShader, key.colourFormat, key.depthFormat,
+                                     key.topology, depthControl, key.blendControl, key.colourMask,
+                                     modeCntl, key.samples };
+            std::lock_guard lock(warmup::g_warmupMutex);
+            warmup::g_demandQueue.push_front({ recorded, true });
+            warmup::g_lastUrgentUs.store(warmup::NowUs(), std::memory_order_relaxed);
+        }
+        warmup::g_warmupCv.notify_all();
+
+        stutters::Timed timed(stutters::kPipelines);
+        const auto from = std::chrono::steady_clock::now();
+        const auto until = from + std::chrono::milliseconds(miss_budget::kWaitMilliseconds);
+        uint64_t seen = g_pipelinesPublished.load(std::memory_order_acquire);
+        bool found = false;
+        while (!found && std::chrono::steady_clock::now() < until)
+        {
+            {
+                std::lock_guard lock(g_pipelinesMutex);
+                const auto entry = g.pipelines.find(key);
+                if (entry != g.pipelines.end())
+                {
+                    built = entry->second;
+                    found = true;
+                    break;
+                }
+            }
+            while (g_pipelinesPublished.load(std::memory_order_acquire) == seen &&
+                   std::chrono::steady_clock::now() < until)
+                std::this_thread::sleep_for(std::chrono::microseconds(250));
+            seen = g_pipelinesPublished.load(std::memory_order_acquire);
+        }
+        warmup::g_lastUrgentUs.store(warmup::NowUs(), std::memory_order_relaxed);
+        const uint64_t took = uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(
+            std::chrono::steady_clock::now() - from).count());
+        report::Add(report::kPipeline, took);
+        g.pipelineWaits++;
+        g.pipelineWaitsMet += found;
+        g.pipelineWaitMicroseconds += took;
+        g.missWaits++;
+        g.missWaitsMet += found;
+        g.missWaitMicroseconds += took;
+        if (!found) g.missGivenUp.insert(key);
+        NoteMissWait(took);
+        return found;
+    }
+
+    void NoteMissWait(uint64_t tookMicroseconds)
+    {
+        const int64_t now = warmup::NowUs();
+        if (now - g.missLastWaitUs > miss_budget::kNoticeGapMicroseconds) g.missRunMicroseconds = 0;
+        g.missLastWaitUs = now;
+        g.missRunMicroseconds += tookMicroseconds;
+        // The app takes it down after ten seconds: said again before then while the run goes on.
+        if ((g.missNoticeShown && now - g.missNoticeUs < 8'000'000) ||
+            g.missRunMicroseconds < miss_budget::kNoticeAfterMicroseconds)
+            return;
+        g.missNoticeShown = true;
+        g.missNoticeUs = now;
+        LOGI("renderer: %s (the renderer's thread has stood still %llu ms for pipelines)", miss_budget::kNotice,
+             (unsigned long long)(g.missRunMicroseconds / 1000));
+#ifdef MW2_ANDROID
+        android::Notice(miss_budget::kNotice);
+#endif
+    }
+
+    void EndMissNotice()
+    {
+        if (!g.missNoticeShown || warmup::NowUs() - g.missLastWaitUs <= miss_budget::kNoticeGapMicroseconds) return;
+        g.missNoticeShown = false;
+#ifdef MW2_ANDROID
+        android::Notice("");
+#endif
+    }
+
     void ReportAsyncPipelines()
     {
         if (!AsyncPipelines()) return;
@@ -1076,6 +1200,13 @@ namespace vk::renderer::detail
              (unsigned long long)g.drawsAsBefore, (unsigned long long)g.pipelinesAtDraw,
              (unsigned long long)(g.pipelineAtDrawMicroseconds / 1000), (unsigned long long)g.pipelineWaits,
              (unsigned long long)(g.pipelineWaitMicroseconds / 1000), (unsigned long long)g.pipelineWaitsMet);
+        if (g.missShare)
+            LOGI("renderer: a frame skipped at most %u%% of its draws for a pipeline still compiling: %llu draws"
+                 " skipped within that, the renderer's thread stood still past it for %llu pipelines, %llu ms in all,"
+                 " and had %llu of them; %zu given up on",
+                 g.missShare, (unsigned long long)g.missSkipped, (unsigned long long)g.missWaits,
+                 (unsigned long long)(g.missWaitMicroseconds / 1000), (unsigned long long)g.missWaitsMet,
+                 g.missGivenUp.size());
         // The pipelines draws were still being skipped for at the end: none
         // should be, a worker builds each one asked for. One here for long is
         // a surface that stayed undrawn.

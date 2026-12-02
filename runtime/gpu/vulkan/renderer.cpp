@@ -33,6 +33,7 @@ void vk::renderer::PipelineWork(uint32_t& asked, uint32_t& built, uint64_t& long
 #include "renderer_state.h"
 #include "shader_build.h"
 #include "bind_state.h"
+#include "miss_budget.h"
 #include "shader_marker.h"
 #include "display_table.h"
 #include "gpu_time.h"
@@ -235,6 +236,20 @@ bool vk::renderer::Initialise()
             if (g.tightPasses)
                 LOGI("renderer: a pass loads and stores the part of its targets the draws reach (%s)",
                      asked ? "MW2_TIGHT_PASSES" : "a Mali");
+            // How much of a frame may be skipped for a pipeline still
+            // compiling before the next draw waits for its own (miss_budget.h):
+            // a tenth on a Mali, which builds a first visit's pipelines one at
+            // a time, and elsewhere nothing, as it was.
+            {
+                const char* const share = env::Text("MW2_MISS_SHARE_PCT");
+                g.missShare = vk::miss_budget::Share(properties.vendorID,
+                                                     share ? int64_t(env::Number("MW2_MISS_SHARE_PCT")) : -1);
+                const char* const ui = env::Text("MW2_MISS_UI_WAIT");
+                g.missUiWaits = ui ? env::Flag("MW2_MISS_UI_WAIT") : true;
+                if (g.missShare && AsyncPipelines())
+                    LOGI("renderer: a frame skips at most %u%% of its draws for pipelines still compiling, and "
+                         "stands still for the next (%s)", g.missShare, share ? "MW2_MISS_SHARE_PCT" : "a Mali");
+            }
             // Off unless asked, a Mali included: on the K56 it left Call of
             // Duty 4's The Bog black behind the grass along the horizon,
             // where the sky and the far town show without it.
