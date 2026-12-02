@@ -4,6 +4,7 @@ All notable changes to the Modern Warfare 2 Android native recompilation project
 
 ## [Unreleased]
 
+- **Black Ops' "Server script compile error: unknown function" names the function.** The campaign's console prints are compiled out, so the error said only "unknown function" (once, on the Flip 2, at the v0.1.2 gate's Kino der Toten; not again in 115 loads on the AYN Thor, the Flip 2 and Windows). `runtime/engine_log.cpp` hooks the script linker's `LinkThread` (`sub_82435CC8`, `runtime/title.h`) and the error's log adds `the unknown function: <name>`.
 - **BO3 now stops fully in the background, like the other games.** Its
   render thread, `2_Backend`, waits for its last swap's flip by polling
   D3D's pending-swap count in guest code (`sub_82478270`), and D3D retires a

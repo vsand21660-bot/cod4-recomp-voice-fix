@@ -1502,6 +1502,20 @@
 // (localClientNum, text): Modern Warfare 3's and Advanced Warfare's, matched
 // once with their size (tools/port_hooks.py, 276 bytes).
 #define T_Cbuf_AddText         8232EA30
+// The script compiler's link of a function's calls to its definition,
+// LinkThread (inst, its calls' list, the definition, far calls allowed): the
+// one user of "unknown function" with CompileError2 (sub_8243E950), which
+// the title's own Com_Error then raises without the function's name (its
+// console prints are compiled out). Its two callers, LinkFile (sub_82435E10)
+// and the compile of one script's includes (sub_8243B858), hold in r29 the
+// variable named after the function: entry (inst 1 ? 0x4002 : 0x6000) + r29
+// of the 16-byte entries at [83A13780 + inst * 128], its name in bits 8 to
+// 23 of the word at +8. A name is a canonical string, its text 4 bytes into
+// the 16-byte entry it numbers at [837B2E00 + inst * 4] (SL_ConvertToString,
+// sub_82441810).
+#define T_Scr_LinkThread       82435CC8
+#define T_DATA_ScrVariables    0x83A13780u
+#define T_DATA_ScrStrings      0x837B2E00u
 
 // the D3D9 library (XDK 11626), not the link-time-optimised build in this
 // executable. The one caller of VdSwap.
