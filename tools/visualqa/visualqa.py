@@ -15,6 +15,7 @@ the checks, their numbers and how they were measured.
 Needs Python 3.10, numpy and opencv-python (`pip install --user numpy opencv-python`).
 """
 import argparse
+import dataclasses
 from concurrent.futures import ThreadPoolExecutor
 import json
 import os
@@ -187,11 +188,11 @@ def write_report(report, out, name):
 # ---- runs on a phone
 
 
-def drive(scenario, target, clock, stopped, made):
+def drive(scenario, target, clock, stopped, made, started):
     """The menus of a scenario, step by step as the screen shows each one, then the walk of its level.
 
     A step that waits for a screen that does not come in its time stops the script: `stopped` gets its name and
-    what the screen said (the run is then reported as failed at that step); `made` lists the steps made, in order."""
+    what the screen said (the run is then reported as failed at that step); `made` lists the steps made, in order, and `started` the count of levels in play when the step that starts the level was made."""
     for step in scenario.steps:
         if step.after and step.after not in made:
             continue
@@ -207,6 +208,8 @@ def drive(scenario, target, clock, stopped, made):
             while sent < max(step.repeat, 1):
                 if step.only_if and not screen.shows(screen.read(target), step.only_if):
                     break
+                if step.starts_level:
+                    started.append(len(clock.plays))
                 if step.send:
                     target.live(scenario.game, step.send)
                 if not sent:
@@ -216,7 +219,8 @@ def drive(scenario, target, clock, stopped, made):
         except (RuntimeError, subprocess.TimeoutExpired) as error:
             stopped.append((step.name, step.wait, step.timeout, f"the screen could not be read: {error}"))
             return
-    if scenario.level is not None and clock.wait_play(scenario.level + 1, scenario.seconds) is not None:
+    level = started[0] if started else scenario.level
+    if level is not None and clock.wait_play(level + 1, scenario.seconds) is not None:
         target.live(scenario.game, scenario.live_script())
 
 
@@ -262,12 +266,12 @@ def record_on_device(scenario, name, serial, arguments):
             if arguments.frame_log:
                 switches["MW2_FRAME_LOG_SHADERS"] = arguments.frame_log
         switches.update(switch.split("=", 1) for switch in arguments.switch)
-        if scenario.level is not None:
+        if scenario.level is not None or scenario.steps:
             switches["MW2_INPUT_LIVE"] = f"{target.external(scenario.game)}/{phone.LIVE}"
         clock = target.start(scenario.game, scenario.title, switches)
-        stopped, made = [], []
+        stopped, made, started = [], [], []
         if scenario.level is not None or scenario.steps:
-            threading.Thread(target=drive, args=(scenario, target, clock, stopped, made), daemon=True).start()
+            threading.Thread(target=drive, args=(scenario, target, clock, stopped, made, started), daemon=True).start()
         try:
             # The menus before play are not recorded: three minutes of a segment are better spent on the level.
             record_from = max(0.0, scenario.play_from - arguments.lead)
@@ -292,11 +296,12 @@ def record_on_device(scenario, name, serial, arguments):
 
     def check():
         log = gamelog.read(log_file)
+        judged = dataclasses.replace(scenario, level=started[0]) if started else scenario
         report = examine([(path, began - nought) for path, began in segments], out, log=log,
-                         dumps=dumps, mask="hud", combat_from=scenario.combat_at(log),
-                         play_from=scenario.judged_from(log), expect_driver=arguments.driver,
-                         over_at=scenario.over_at(log), rain=scenario.rain, view_jumps=scenario.view_jumps,
-                         levels=0 if scenario.level is None else scenario.level + 1, stopped=stopped)
+                         dumps=dumps, mask="hud", combat_from=judged.combat_at(log),
+                         play_from=judged.judged_from(log), expect_driver=arguments.driver,
+                         over_at=judged.over_at(log), rain=judged.rain, view_jumps=judged.view_jumps,
+                         levels=0 if judged.level is None else judged.level + 1, stopped=stopped)
         if scenario.steps:
             (out / "steps.txt").write_text("\n".join(made) + "\n", encoding="utf-8")
         write_report(report, out, f"{name}/{scenario.name}")

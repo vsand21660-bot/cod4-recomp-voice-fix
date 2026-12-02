@@ -148,8 +148,6 @@ class RunClock:
         self.noughts = []
         # The seconds of the run at which the log said a level came into play, in order.
         self.plays = []
-        # Every line of the game's log, in order, for a script that waits on one (wait_line).
-        self.lines = []
         self.played = threading.Condition()
         self.reader = threading.Thread(target=self._read, daemon=True)
         self.reader.start()
@@ -161,7 +159,6 @@ class RunClock:
                 self.noughts.append(float(found.group(1)) - float(found.group(2)))
             playing = _PLAYING.search(line)
             with self.played:
-                self.lines.append(line)
                 if playing:
                     self.plays.append(float(playing.group(1)))
                 self.played.notify_all()
@@ -172,22 +169,6 @@ class RunClock:
             if not self.played.wait_for(lambda: len(self.plays) >= count, timeout):
                 return None
             return self.plays[count - 1]
-
-    def wait_line(self, pattern, timeout, after=0):
-        """(index, match) of the first log line from index `after` on that the pattern finds; None after `timeout` seconds."""
-        found = re.compile(pattern)
-        deadline = time.monotonic() + timeout
-        with self.played:
-            while True:
-                for index in range(after, len(self.lines)):
-                    match = found.search(self.lines[index])
-                    if match:
-                        return index, match
-                after = len(self.lines)
-                left = deadline - time.monotonic()
-                if left <= 0:
-                    return None
-                self.played.wait(left)
 
     def close(self):
         self.process.terminate()

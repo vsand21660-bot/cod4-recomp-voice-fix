@@ -578,6 +578,9 @@ class Scenarios(unittest.TestCase):
                     self.assertIn(len(parts), (2, 3), entry)
                     float(parts[0])
                 names.append(step.name)
+            if scenario.steps:
+                # One step starts the level: the checks count the log's `in play at` from it.
+                self.assertEqual(sum(step.starts_level for step in scenario.steps), 1, scenario.name)
         bots = scenarios.named("bo3-bots")
         # A step that follows a first run's menus only is made after the one that found them.
         self.assertTrue(any(step.after for step in bots.steps))

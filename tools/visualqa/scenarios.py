@@ -103,6 +103,9 @@ class Step:
     after: str = ""
     # With `only_if`: the most times the step is made in a row, while the screen shows it.
     repeat: int = 1
+    # The step that starts the level: the level is the next `in play at` of the log after it (a title's own lobby
+    # is not always one: the zombies' is not on a Flip 2).
+    starts_level: bool = False
 
 
 @dataclass
@@ -149,7 +152,8 @@ class Scenario:
     # looked at a menu.
     blocked: str = None
     # The menus before the level, as steps that wait for the screen (`Step`); empty for a scenario whose
-    # `inputs` by the clock are enough.
+    # `inputs` by the clock are enough. With steps the level is the `in play at` after the step that starts it
+    # (`level` is set to its number for the checks, from the run).
     steps: tuple = ()
 
     def judged_from(self, log):
@@ -207,6 +211,20 @@ _LOCAL_MATCH = "30:set onlinegame 0;30.5:set systemlink 1;33:map "
 _MATCH_PLAY = 70
 _MATCH_FIGHT = 110
 _BOTS_JOIN = f";{_MATCH_FIGHT - 4}:bots 6"
+
+# Black Ops III's first screens, on any profile: the title waits for A, a profile with no settings asks for its
+# brightness and safe area, then the main menu (ZOMBIES highlighted, MULTIPLAYER, STORE, PLAY LOCAL).
+_BO3_START = (
+    Step("title screen", "0:a", wait="to start", timeout=150, settle=3),
+    Step("first-run screens", wait="brightness|safe area|play local", timeout=60, settle=0),
+    Step("brightness and safe area", "0:a", only_if="brightness|safe area", repeat=4, settle=3),
+)
+# A zombies map: ZOMBIES, Join Public Game (it opens the maps), the map (Shadows of Evil is the first, The Giant the
+# second: `down`), A starts it.
+_BO3_ZOMBIES = (
+    Step("main menu", "0:a", wait="play local", timeout=60, settle=2),
+    Step("Zombies", "0:a", wait="join public game", timeout=30, settle=2),
+)
 
 SUITE = [
     Scenario("mw2-campaign", "mw2", "CAMPAIGN", 150, "24:set ui_autoContinue 1;25:devmap trainer;65:god", _TO_LEVEL, 65,
@@ -291,13 +309,24 @@ SUITE = [
     # at 53 s (what the phone has compiled) to 105 s (a fresh install) and a player who only walks goes down
     # about 40 s after the spawn, which ends the game (docs/visualqa.md), so the walk starts when the log says
     # the level is in play and the picture is judged from there to the player going down.
-    Scenario("bo3-soe", "bo3", "MULTIPLAYER", 190, "", "20:a,28:a,36:a,46:a,56:a,66:a,76:a,86:a", 48,
+    Scenario("bo3-soe", "bo3", "MULTIPLAYER", 190, "", "", 48,
              "Black Ops III, Shadows of Evil: the street to the player going down", prepared=True, level=1,
-             combat_after=20, rain=True),
+             combat_after=20, rain=True,
+             steps=_BO3_START + _BO3_ZOMBIES + (
+                 Step("Shadows of Evil", "0:a", wait="streets of morg", timeout=30, settle=1, starts_level=True),
+                 Step("skip the opening film", "0:a,3:a", wait="to skip", timeout=240, settle=1),
+             )),
     # The Giant is a map pack's; its opening film is skipped by A.
-    Scenario("bo3-giant", "bo3", "MULTIPLAYER", 190, "", "20:a,28:a,33:a,40:down,42:a,56:a,62:a,70:a,80:a,90:a", 48,
+    Scenario("bo3-giant", "bo3", "MULTIPLAYER", 190, "", "", 48,
              "Black Ops III, The Giant: the mainframe to the player going down", prepared=True, level=1,
-             combat_after=20, needs_pack="The Giant", view_jumps=True),
+             combat_after=20, needs_pack="The Giant", view_jumps=True, level_skips="",
+             steps=_BO3_START + _BO3_ZOMBIES + (
+                 Step("The Giant", "0:down", wait="mission briefing", timeout=30, settle=1.5),
+                 Step("start The Giant", "0:a", wait="secret facility", timeout=15, settle=1, starts_level=True),
+                 # The opening film plays before the level is in play (the log's `in play at` comes with it, or
+                 # after it where the load is slow): A skips it.
+                 Step("skip the opening film", "0:a,3:a", wait="to skip", timeout=240, settle=1),
+             )),
     # Black Ops III's multiplayer is online ("Public Match"); a match with bots is the local one: Play Local,
     # Multiplayer, Setup Game, Setup Bots (three a side, with the right arrow), Start Game, on Combine's Team
     # Deathmatch, which is its default. Each step waits for the screen of the one before (a Flip 2 takes seconds
@@ -309,10 +338,7 @@ SUITE = [
     Scenario("bo3-bots", "bo3", "CAMPAIGN", 260, "", "", 100,
              "Black Ops III, Combine: Team Deathmatch, local, with three bots a side", prepared=True,
              level=2, level_skips="1:a,4:a", level_walk_from=8.0, combat_after=0,
-             steps=(
-                 Step("title screen", "0:a", wait="to start", timeout=150, settle=3),
-                 Step("first-run screens", wait="brightness|safe area|play local", timeout=60, settle=0),
-                 Step("brightness and safe area", "0:a", only_if="brightness|safe area", repeat=4, settle=3),
+             steps=_BO3_START + (
                  Step("main menu", "0.2:down,0.9:down,1.6:down", wait="play local", timeout=60, settle=2.5),
                  Step("Play Local", "0:a", settle=1.5),
                  Step("Play Local dialog", "0:a", wait="local area network", timeout=20),
@@ -332,7 +358,7 @@ SUITE = [
                  Step("leave Setup Bots", "0:b", wait="desired team size", timeout=10, settle=2),
                  Step("close the Setup Game menu", "0:b", wait="change game mode", timeout=20, settle=2),
                  Step("up to Start Game", "0:up", wait="!change game mode", timeout=20, settle=1.5),
-                 Step("Start Game", "0:a", settle=1),
+                 Step("Start Game", "0:a", settle=1, starts_level=True),
              )),
 ]
 
