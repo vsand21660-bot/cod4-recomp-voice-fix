@@ -159,19 +159,25 @@ void android::LogLine(char level, const char* text)
     __android_log_write(priority, kTag, text);
 
     std::lock_guard lock(g_lock);
+    // The seconds since the first line (log.h, Stamp), for the file and the
+    // app's tail and not for logcat, which has its own clock. Read under the
+    // lock, so the times in the file never run backwards.
+    const char* stamp = mw2log::Stamp();
     if (g_file)
     {
+        std::fputs(stamp, g_file);
         std::fputs(text, g_file);
         std::fputc('\n', g_file);
     }
     if (g_fileExt)
     {
+        std::fputs(stamp, g_fileExt);
         std::fputs(text, g_fileExt);
         std::fputc('\n', g_fileExt);
     }
     // Warnings and errors are what a player is asked for; the rest of the
     // tail is context around them.
-    g_tail.emplace_back(text);
+    g_tail.emplace_back(std::string(stamp) + text);
     if (g_tail.size() > kKeptLines) g_tail.pop_front();
 }
 

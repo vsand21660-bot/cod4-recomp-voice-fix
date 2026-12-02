@@ -2779,7 +2779,7 @@
 
 #elif defined(MW2_TITLE_MP) && !defined(MW2_VERSION_TU0)
 
-#define MW2_TITLE_NAME  "multiplayer"
+#define MW2_TITLE_NAME  "MW2 multiplayer"
 #define T_ENTRY_POINT   0x823A90C8u          // the XEX header's ENTRY_POINT
 
 // D3D9 (statically linked; the same library build in both executables)
@@ -3120,7 +3120,7 @@
 
 #elif !defined(MW2_VERSION_TU0)
 
-#define MW2_TITLE_NAME  "campaign"
+#define MW2_TITLE_NAME  "MW2 campaign"
 #define T_ENTRY_POINT   0x82370940u          // the XEX header's ENTRY_POINT
 
 // D3D9
@@ -3216,7 +3216,7 @@
 
 #elif defined(MW2_TITLE_MP)
 
-#define MW2_TITLE_NAME  "multiplayer, disc version"
+#define MW2_TITLE_NAME  "MW2 multiplayer, disc version"
 #define T_ENTRY_POINT   0x823A7FE0u
 #define T_D3D_Present          820DFD10
 #define T_D3D_ArenaWait        820E1E70
@@ -3404,7 +3404,7 @@
 
 #else
 
-#define MW2_TITLE_NAME  "campaign, disc version"
+#define MW2_TITLE_NAME  "MW2 campaign, disc version"
 #define T_ENTRY_POINT   0x82370938u
 #define T_D3D_Present          820C3390
 #define T_D3D_ArenaWait        820B9800

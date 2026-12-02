@@ -46,6 +46,17 @@ class DriverRescueTest {
     }
 
     @Test
+    fun theSameLogWithTheSecondsInFrontOfEveryLineReadsTheSame() {
+        // Android's log has them by default (runtime/log.h, Stamp), the crash handler's captured lines included.
+        val stamped = homuraLog.lines().joinToString("\n") { if (it.isBlank() || it.startsWith("=====")) it else "   12.345 $it" }
+        val plain = DriverRescue.runLog(homuraLog, 23362)!!
+        val run = DriverRescue.runLog(stamped, 23362)!!
+        assertEquals(plain.lastStep, run.lastStep)
+        assertEquals(plain.faulted, run.faulted)
+        assertEquals("libllvm-qgl.so", DriverFallback.driverLibraryOf(run.backtrace, ""))
+    }
+
+    @Test
     fun shiotasCrashIsBeforeThePictureAtTheDriversStep() {
         val run = DriverRescue.runLog(shiotaLog, 23400)!!
         assertEquals("vulkan-instance", run.lastStep)

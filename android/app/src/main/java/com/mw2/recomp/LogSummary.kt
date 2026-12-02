@@ -47,6 +47,25 @@ object LogSummary {
      */
     private val ADDRESS = Regex("0x[0-9a-fA-F]+")
 
+    /** The seconds MW2_LOG_TIME puts in front of a line (runtime/log.h, Stamp), on Android by default: "   12.345 ". */
+    private val STAMP = Regex("""^\s*\d+\.\d{3} (?=\[)""")
+
+    /** A line of the kinds that come a hundred at a time in a run that did not play smoothly. */
+    private val NOISE = Regex("""^\s*(?:\d+\.\d{3} )?\[[a-zA-Z]\] (STUTTER(?! MARK)|DISPLAY)\b""")
+
+    /** The time a STUTTER or DISPLAY line names for itself. */
+    private val AT_SECONDS = Regex("""\bat (\d+\.\d+) s""")
+
+    /** How much of a log's start the shared report keeps: its start-up lines, up to the first of the run's own. */
+    private const val kGameHead = 15_000
+    private const val kLauncherHead = 10_000
+
+    /** What is read of a log that is longer than its share: its last 16 MB, which holds the newest run unless one ran past that. */
+    private const val kReadMost = 16 shl 20
+
+    /** The cut marker's room: "... 1234567 lines cut ...\n". */
+    private const val kCutMarkerRoom = 40
+
     fun build(context: Context, renderer: String, sessionTail: String): String
     {
         val log = File(context.filesDir, "game.log").readTextTail(kScanBytes)
@@ -154,20 +173,141 @@ object LogSummary {
             append("\n===== how the last runs ended, newest first (Android's record) =====\n")
                 .append(exits.take(16_000))
         append('\n')
-        for ((name, most) in listOf(
-            "game.log" to 70_000, "launcher.log" to 40_000,
-            "last-crash-game.txt" to 8_000, "last-crash-launcher.txt" to 8_000,
-            "boot-trail-game.txt" to 3_000, "boot-trail-launcher.txt" to 3_000,
+        for ((name, most, head) in listOf(
+            Triple("game.log", 70_000, kGameHead), Triple("launcher.log", 40_000, kLauncherHead),
+            Triple("last-crash-game.txt", 8_000, 0), Triple("last-crash-launcher.txt", 8_000, 0),
+            Triple("boot-trail-game.txt", 3_000, 0), Triple("boot-trail-launcher.txt", 3_000, 0),
         ))
         {
             val file = File(context.filesDir, name)
             if (!file.exists()) continue
             append("===== ").append(name).append(" =====\n")
-            append(file.readTextTail(most)).append("\n\n")
+            append(readShared(file, most, head)).append("\n\n")
         }
         if (sessionTail.isNotBlank())
             append("===== this session =====\n").append(sessionTail.takeLast(40_000))
     }
+
+    /**
+     * A file's share of the report: all of it when it fits in [most] characters,
+     * else its head and its end ([fit]). Only the last [kReadMost] bytes of a
+     * file past that are read, so a log that grew without bound is not read
+     * whole into memory.
+     */
+    private fun readShared(file: File, most: Int, head: Int): String =
+        if (file.length() <= most) file.readTextTail(most)
+        else fit(file.readTextTail(kReadMost), most, head)
+
+    /**
+     * [text] in at most [most] characters. A text that fits is returned as it
+     * is. One that does not keeps what a long run would otherwise lose and what
+     * a report needs to be read from the start: the first [head] characters of
+     * its newest run (the swapchain, the device, the driver, the verdict on the
+     * disc), a line saying how many lines were cut, and the end of it, which
+     * says where the run got to. The newest run is the one a report is about:
+     * the log holds the runs before it too, and they only fill what the newest
+     * leaves.
+     *
+     * Before anything is cut the runs of STUTTER and DISPLAY lines are folded
+     * to one line each with a count ([squeeze]), so the end holds more of what
+     * differs. Cuts are made between lines.
+     */
+    internal fun fit(text: String, most: Int, head: Int): String
+    {
+        if (text.length <= most) return text
+        val runAt = text.lastIndexOf(kRunMarker).coerceAtLeast(0)
+        val earlier = text.substring(0, runAt)
+        val entries = squeeze(text.substring(runAt).lines().dropLastWhile { it.isEmpty() })
+        val size = entries.sumOf { it.text.length + 1 }
+
+        // The newest run fits once it is folded: the runs before it take what is left.
+        if (size <= most)
+        {
+            val room = most - size
+            val before = when
+            {
+                earlier.length <= room -> earlier
+                room <= 0 -> ""
+                else -> earlier.takeLast(room).substringAfter('\n', "")
+            }
+            return buildString {
+                append(before)
+                entries.forEach { append(it.text).append('\n') }
+            }
+        }
+
+        var headCount = 0
+        var headSize = 0
+        while (headCount < entries.size && headSize + entries[headCount].text.length + 1 <= head)
+            headSize += entries[headCount++].text.length + 1
+
+        // Room for the cut marker is kept: it names a number of up to six digits.
+        val room = most - headSize - kCutMarkerRoom
+        var tailFrom = entries.size
+        var tailSize = 0
+        while (tailFrom > headCount && tailSize + entries[tailFrom - 1].text.length + 1 <= room)
+            tailSize += entries[--tailFrom].text.length + 1
+
+        val cut = (headCount until tailFrom).sumOf { entries[it].lines }
+        return buildString {
+            for (i in 0 until headCount) append(entries[i].text).append('\n')
+            if (cut > 0) append("... ").append(cut).append(if (cut == 1) " line" else " lines").append(" cut ...\n")
+            for (i in tailFrom until entries.size) append(entries[i].text).append('\n')
+        }
+    }
+
+    /** A line of the report: its text, and how many lines of the log it stands for. */
+    internal class Entry(val text: String, val lines: Int)
+
+    /**
+     * [lines] with each run of STUTTER and DISPLAY lines (runtime/stutters.cpp)
+     * made one line per kind: the first of its kind in the run, and how many
+     * there were, with when the last was. A run of them is a stretch of play
+     * that was not smooth, one fact told a hundred times over; the lines around
+     * it say what the run was doing. "STUTTER MARK" lines, which a player
+     * wrote down on purpose, are never folded.
+     */
+    internal fun squeeze(lines: List<String>): List<Entry>
+    {
+        val out = ArrayList<Entry>()
+        var i = 0
+        while (i < lines.size)
+        {
+            if (noiseOf(lines[i]) == null)
+            {
+                out.add(Entry(lines[i], 1))
+                i++
+                continue
+            }
+            // The run: every line from here that is one of the two kinds, in the order each kind first came.
+            val firsts = LinkedHashMap<String, String>()
+            val lasts = HashMap<String, String>()
+            val counts = HashMap<String, Int>()
+            while (i < lines.size)
+            {
+                val kind = noiseOf(lines[i]) ?: break
+                if (!firsts.containsKey(kind)) firsts[kind] = lines[i]
+                lasts[kind] = lines[i]
+                counts[kind] = (counts[kind] ?: 0) + 1
+                i++
+            }
+            for ((kind, first) in firsts)
+            {
+                val count = counts.getValue(kind)
+                if (count == 1)
+                {
+                    out.add(Entry(first, 1))
+                    continue
+                }
+                val last = AT_SECONDS.find(lasts.getValue(kind))?.groupValues?.get(1)
+                out.add(Entry(trimmed(first) + "  (×" + count + (if (last != null) ", the last at $last s" else "") + ")", count))
+            }
+        }
+        return out
+    }
+
+    /** "STUTTER" or "DISPLAY" for a line of one of those kinds, else null. */
+    private fun noiseOf(line: String): String? = NOISE.find(line)?.groupValues?.get(1)
 
     /** The other process's crash, which is the one that matters, or this one's. */
     private fun crashOf(context: Context): String
@@ -204,12 +344,13 @@ object LogSummary {
      * The level a line carries, or null for anything that is not one of the
      * runtime's lines: a stack trace, a blank line, the separator between runs.
      *
-     * The marker is "[x] " at the front, except that MW2_LOG_TIME puts nine
-     * columns of seconds in front of it -- so the search is bounded rather than
-     * a prefix test, and the bracket is closed at once, which is what keeps a
-     * genuine line apart from a bracketed address inside a trace.
+     * The marker is "[x] " at the front, except that the log's seconds
+     * (MW2_LOG_TIME, on by default on Android) put nine columns of them in
+     * front of it -- so the search is bounded rather than a prefix test, and
+     * the bracket is closed at once, which is what keeps a genuine line apart
+     * from a bracketed address inside a trace.
      */
-    private fun levelOf(line: String): Char?
+    internal fun levelOf(line: String): Char?
     {
         val at = line.indexOf('[')
         if (at < 0 || at > 16) return null
@@ -218,7 +359,8 @@ object LogSummary {
         return if (level == 'i' || level == 'w' || level == 'E' || level == 'k') level else null
     }
 
-    private fun shapeOf(line: String): String = ADDRESS.replace(line, "0x…")
+    /** The line without its address numbers and without the seconds MW2_LOG_TIME put in front: what two lines of one kind share. */
+    internal fun shapeOf(line: String): String = ADDRESS.replace(STAMP.replaceFirst(line, ""), "0x…")
 
     private fun trimmed(line: String): String =
         if (line.length <= kLineLength) line else line.take(kLineLength - 3) + "..."
