@@ -67,7 +67,7 @@ class LookInvertTest {
         return Attitude(x * sin(half), y * sin(half), z * sin(half), cos(half))
     }
 
-    // As TouchLookTest's phone, held upright in landscape.
+    // As TouchLookTest's phone, held upright.
     private val upright = about(0f, 0f, 1f, 90f) * about(1f, 0f, 0f, 90f)
 
     private fun turn(after: Attitude): FloatArray {

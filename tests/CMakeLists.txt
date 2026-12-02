@@ -162,6 +162,14 @@ add_executable(miss-budget-test
 target_include_directories(miss-budget-test PRIVATE "${MW2_RUNTIME}/gpu/vulkan")
 add_test(NAME miss-budget COMMAND miss-budget-test)
 
+# ---- how much the sound sink holds beyond what the device takes at once ------
+# The mixer's lateness and the device's silences (runtime/audio_cushion.h): a
+# story movie's sound over a level loading, on two fast cores (aw-recomp#22).
+add_executable(audio-cushion-test
+    "${CMAKE_CURRENT_SOURCE_DIR}/audio_cushion_test.cpp")
+target_include_directories(audio-cushion-test PRIVATE "${MW2_RUNTIME}")
+add_test(NAME audio-cushion COMMAND audio-cushion-test)
+
 # ---- what the driver self-test asks of a driver -----------------------------
 # Its pixel shaders (runtime/gpu/vulkan/selftest.cpp): each the texture
 # indexing of one form the renderer's own take, nothing more.

@@ -64,9 +64,9 @@ class TouchLookTest {
         return if (gyro.turn(after.x, after.y, after.z, after.w, 1_005_000_000L, rotation, out)) out else null
     }
 
-    // A phone held upright in landscape, its screen facing south: the
-    // natural top edge (the phone's Y) points west, the screen's right (the
-    // phone's -Y... as the screen is turned a quarter) east.
+    // A phone held upright, its natural top edge up and its screen facing
+    // east (any attitude would do for these turns; LookDirectionTest has
+    // the phone held as it is in each landscape).
     private val upright = about(0f, 0f, 1f, 90f) * about(1f, 0f, 0f, 90f)
 
     @Test
@@ -83,15 +83,18 @@ class TouchLookTest {
 
     @Test
     fun tippingTheTopEdgeTowardsThePlayerLooksUp() {
-        // About the screen's left-to-right axis, which is the phone's X in
-        // its natural position and its Y with the screen a quarter turn on.
+        // About the screen's left-to-right axis: the phone's X in its
+        // natural position, its -Y with the screen at ROTATION_90 (the
+        // natural top edge to the left) and its Y at ROTATION_270. A turn
+        // about the phone's +Y is then the top edge going away from the
+        // player at 90 and towards the player at 270.
         val natural = turnBetween(upright, upright * about(1f, 0f, 0f, 0.5f), 0)!!
         assertEquals(-0.5f, natural[1], 1e-3f)
         assertEquals(0f, natural[0], 1e-3f)
         val quarter = turnBetween(upright, upright * about(0f, 1f, 0f, 0.5f), 1)!!
-        assertEquals(-0.5f, quarter[1], 1e-3f)
+        assertEquals(0.5f, quarter[1], 1e-3f)
         val threeQuarters = turnBetween(upright, upright * about(0f, 1f, 0f, 0.5f), 3)!!
-        assertEquals(0.5f, threeQuarters[1], 1e-3f)
+        assertEquals(-0.5f, threeQuarters[1], 1e-3f)
     }
 
     @Test
