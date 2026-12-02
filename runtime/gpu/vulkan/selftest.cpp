@@ -29,6 +29,7 @@
 #include "../../log.h"
 
 #include <unistd.h>
+#include <sys/system_properties.h>
 
 #include <cmath>
 #include <cstdarg>
@@ -77,6 +78,9 @@ namespace
         uint32_t family = 0;
         VkPhysicalDeviceMemoryProperties memory{};
         std::string failure;
+        // A textured draw of the frame came out wrong (Draw), and whether the variants are being drawn (DrawVariants).
+        bool texturedWrong = false;
+        bool quiet = false;
 
         bool Fail(const char* format, ...) __attribute__((format(printf, 2, 3)))
         {
@@ -277,12 +281,43 @@ namespace
         uint32_t x, y;
         uint8_t r, g, b;
         const char* what;
+        bool textured;
     };
 
-    bool Draw(Test& t)
+    // One way of drawing the frame. The first is the frame as the renderer draws it; the others change one
+    // thing each, and are drawn only after a textured draw has come out wrong (DrawVariants), so that the
+    // next log from such a phone says which thing it was: Mali-G57 and G77 at r32p1 sample zero from the
+    // 65,536-image set (docs/android.md).
+    struct Variant
     {
-        const bool compressed = vk::pipeline::TextureCompressionBC();
-        t.report.Line("bc1=%s", compressed ? "sampled by the driver" : "decoded by the runtime (not tested here)");
+        const char* name;
+        bool writeBeforeBind;  // the images' descriptors are written with the set, before it is bound, not after
+        bool rebind;           // and the set is bound again after they are written
+        bool uniformIndex;     // the images and samplers are indexed without nonuniformEXT
+        uint32_t texels;       // 0: textures of 4x4 and 2x1; else the green one's width and height, and a cutout of that by a quarter
+        bool plain;            // two plain combined image samplers in a set of their own, not the 65,536-image set
+    };
+    constexpr Variant kBase{ "base", false, false, false, 0, false };
+    constexpr Variant kVariants[] = {
+        { "pre-bind", true, false, false, 0, false },
+        { "rebind", false, true, false, 0, false },
+        { "uniform-index", false, false, true, 0, false },
+        { "large-texture", false, false, false, 64, false },
+        { "plain-sampler", true, false, false, 0, true },
+    };
+
+    // `setprop debug.mw2.selftest_variants 1` draws the variants whatever the frame did, to see them run
+    // (docs/switches.md).
+    bool VariantsForced()
+    {
+        char value[PROP_VALUE_MAX] = {};
+        return __system_property_get("debug.mw2.selftest_variants", value) > 0 && value[0] == '1';
+    }
+
+    bool Draw(Test& t, const Variant& way)
+    {
+        const bool compressed = vk::pipeline::TextureCompressionBC() && !way.texels;
+        if (!t.quiet) t.report.Line("bc1=%s", compressed ? "sampled by the driver" : "decoded by the runtime (not tested here)");
 
         // ---- the target and what is sampled --------------------------------
         Image colour = MakeImage(t, VK_FORMAT_R8G8B8A8_UNORM, kSize, kSize,
@@ -293,21 +328,24 @@ namespace
                                 VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, VK_IMAGE_ASPECT_DEPTH_BIT);
         const VkImageUsageFlags sampled = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
         // One block of solid green, as DXT1 or as the texels the runtime's decoder would hand over.
+        // The frame's textures: 4x4 and 2x1 texels, or 64x64 and 64x16 in the variant that asks whether size matters.
+        const uint32_t greenWidth = way.texels ? way.texels : 4, greenHeight = greenWidth;
+        const uint32_t cutoutWidth = way.texels ? way.texels : 2, cutoutHeight = way.texels ? way.texels / 4 : 1;
         Image green = compressed
             ? MakeImage(t, VK_FORMAT_BC1_RGBA_UNORM_BLOCK, 4, 4, sampled, VK_IMAGE_ASPECT_COLOR_BIT)
-            : MakeImage(t, VK_FORMAT_R8G8B8A8_UNORM, 4, 4, sampled, VK_IMAGE_ASPECT_COLOR_BIT);
-        // Two texels: a transparent one the alpha test drops, an opaque blue one.
-        Image cutout = MakeImage(t, VK_FORMAT_R8G8B8A8_UNORM, 2, 1, sampled, VK_IMAGE_ASPECT_COLOR_BIT);
+            : MakeImage(t, VK_FORMAT_R8G8B8A8_UNORM, greenWidth, greenHeight, sampled, VK_IMAGE_ASPECT_COLOR_BIT);
+        // Two halves: a transparent one the alpha test drops, an opaque blue one.
+        Image cutout = MakeImage(t, VK_FORMAT_R8G8B8A8_UNORM, cutoutWidth, cutoutHeight, sampled, VK_IMAGE_ASPECT_COLOR_BIT);
         if (!t.failure.empty()) return false;
 
-        Buffer upload = MakeBuffer(t, 256, VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
+        Buffer upload = MakeBuffer(t, 32768, VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
         Buffer readback = MakeBuffer(t, kSize * kSize * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT);
         Buffer arena = MakeBuffer(t, 4096 * 4, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
         Buffer values = MakeBuffer(t, kComputeValues * 4, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
         if (!t.failure.empty()) return false;
 
         auto* bytes = static_cast<uint8_t*>(upload.mapped);
-        constexpr uint32_t kGreenAt = 0, kCutoutAt = 64;
+        constexpr uint32_t kGreenAt = 0, kCutoutAt = 16384;
         if (compressed)
         {
             // colour0 = colour1 = 0x07E0, every texel the first.
@@ -316,14 +354,15 @@ namespace
         }
         else
         {
-            for (uint32_t i = 0; i < 16; i++)
+            for (uint32_t i = 0; i < greenWidth * greenHeight; i++)
             {
                 const uint8_t texel[4] = { 0, 255, 0, 255 };
                 std::memcpy(bytes + kGreenAt + i * 4, texel, 4);
             }
         }
-        const uint8_t pair[8] = { 255, 255, 255, 0, 0, 0, 255, 255 };
-        std::memcpy(bytes + kCutoutAt, pair, sizeof pair);
+        const uint8_t clear[4] = { 255, 255, 255, 0 }, blue[4] = { 0, 0, 255, 255 };
+        for (uint32_t i = 0; i < cutoutWidth * cutoutHeight; i++)
+            std::memcpy(bytes + kCutoutAt + i * 4, (i % cutoutWidth) < cutoutWidth / 2 ? clear : blue, 4);
 
         const Quad quads[] = {
             // Top left: red, then half-transparent white blended over its corner.
@@ -410,18 +449,32 @@ namespace
         textureInfo.bindingCount = 2;
         textureInfo.pBindings = textureBindings;
         VkDescriptorSetLayout textureLayout = VK_NULL_HANDLE;
-        if (!t.Ok(vkCreateDescriptorSetLayout(t.device, &textureInfo, nullptr, &textureLayout),
-                  "vkCreateDescriptorSetLayout (65,536 textures, updated after they are bound)")) return false;
+        // The variant that asks whether the driver textures at all has two plain combined image samplers
+        // in the place of the 65,536 images.
+        VkDescriptorSetLayoutBinding plainBindings[2]{};
+        for (uint32_t i = 0; i < 2; i++)
+        {
+            plainBindings[i].binding = i;
+            plainBindings[i].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+            plainBindings[i].descriptorCount = 1;
+            plainBindings[i].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+        }
+        VkDescriptorSetLayoutCreateInfo plainInfo{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO };
+        plainInfo.bindingCount = 2;
+        plainInfo.pBindings = plainBindings;
+        if (!t.Ok(vkCreateDescriptorSetLayout(t.device, way.plain ? &plainInfo : &textureInfo, nullptr, &textureLayout),
+                  "vkCreateDescriptorSetLayout (the texture set: 65,536 textures, updated after they are bound)")) return false;
 
         const VkDescriptorPoolSize sizes[] = {
             { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 2 },
             { VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, vk::bindings::kImageCount },
             { VK_DESCRIPTOR_TYPE_SAMPLER, vk::bindings::kSamplerCount },
+            { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 2 },
         };
         VkDescriptorPoolCreateInfo poolInfo{ VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
         poolInfo.flags = VK_DESCRIPTOR_POOL_CREATE_UPDATE_AFTER_BIND_BIT;
         poolInfo.maxSets = 3;
-        poolInfo.poolSizeCount = 3;
+        poolInfo.poolSizeCount = 4;
         poolInfo.pPoolSizes = sizes;
         VkDescriptorPool pool = VK_NULL_HANDLE;
         if (!t.Ok(vkCreateDescriptorPool(t.device, &poolInfo, nullptr, &pool), "vkCreateDescriptorPool")) return false;
@@ -471,7 +524,34 @@ namespace
         writes[4] = writes[3];
         writes[4].dstArrayElement = kPlainImage;
         writes[4].pImageInfo = &cutoutView;
-        vkUpdateDescriptorSets(t.device, 3, writes, 0, nullptr);
+        // Before the set is bound: the arena, the values and the sampler; the two images as well in the variants
+        // that write them early, and in the plain one, whose set holds nothing else.
+        std::vector<VkWriteDescriptorSet> early{ writes[0], writes[1] };
+        const VkDescriptorImageInfo greenPlain{ sampler, green.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
+        const VkDescriptorImageInfo cutoutPlain{ sampler, cutout.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
+        if (way.plain)
+        {
+            writes[3].dstBinding = 0;
+            writes[3].dstArrayElement = 0;
+            writes[3].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+            writes[3].pImageInfo = &greenPlain;
+            writes[4].dstBinding = 1;
+            writes[4].dstArrayElement = 0;
+            writes[4].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+            writes[4].pImageInfo = &cutoutPlain;
+            early.push_back(writes[3]);
+            early.push_back(writes[4]);
+        }
+        else
+        {
+            early.push_back(writes[2]);
+            if (way.writeBeforeBind)
+            {
+                early.push_back(writes[3]);
+                early.push_back(writes[4]);
+            }
+        }
+        vkUpdateDescriptorSets(t.device, uint32_t(early.size()), early.data(), 0, nullptr);
 
         // ---- the pass and its pipelines --------------------------------------
         VkAttachmentDescription attachments[2]{};
@@ -534,9 +614,11 @@ namespace
         if (!t.Ok(vkCreatePipelineLayout(t.device, &layoutInfo, nullptr, &computeLayout), "vkCreatePipelineLayout"))
             return false;
 
-        t.report.Line("stage=shaders");
+        if (!t.quiet) t.report.Line("stage=shaders");
         const VkShaderModule vertex = Module(t, kSelfTestVertex);
-        const VkShaderModule fragment = Module(t, kSelfTestFragment);
+        const VkShaderModule fragment = way.plain ? Module(t, kSelfTestFragmentPlain)
+                                      : way.uniformIndex ? Module(t, kSelfTestFragmentUniform)
+                                                         : Module(t, kSelfTestFragment);
         const VkShaderModule compute = Module(t, kSelfTestCompute);
         if (!t.failure.empty()) return false;
 
@@ -584,7 +666,7 @@ namespace
         pipelineInfo.pColorBlendState = &blendState;
         pipelineInfo.layout = layout;
         pipelineInfo.renderPass = pass;
-        t.report.Line("stage=pipelines");
+        if (!t.quiet) t.report.Line("stage=pipelines");
         VkPipeline opaque = VK_NULL_HANDLE, blended = VK_NULL_HANDLE, computePipeline = VK_NULL_HANDLE;
         if (!t.Ok(vkCreateGraphicsPipelines(t.device, VK_NULL_HANDLE, 1, &pipelineInfo, nullptr, &opaque),
                   "vkCreateGraphicsPipelines")) return false;
@@ -604,7 +686,7 @@ namespace
                   "vkCreateComputePipelines")) return false;
 
         // ---- the frame ---------------------------------------------------------
-        t.report.Line("stage=draw");
+        if (!t.quiet) t.report.Line("stage=draw");
         VkCommandPoolCreateInfo commandPoolInfo{ VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO };
         commandPoolInfo.queueFamilyIndex = t.family;
         VkCommandPool commandPool = VK_NULL_HANDLE;
@@ -622,7 +704,8 @@ namespace
         vkBeginCommandBuffer(commands, &begin);
 
         struct Upload { VkImage image; uint32_t at, width, height; };
-        for (const Upload& one : { Upload{ green.image, kGreenAt, 4, 4 }, Upload{ cutout.image, kCutoutAt, 2, 1 } })
+        for (const Upload& one : { Upload{ green.image, kGreenAt, greenWidth, greenHeight },
+                                   Upload{ cutout.image, kCutoutAt, cutoutWidth, cutoutHeight } })
         {
             vk::util::Barrier(commands, one.image, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_UNDEFINED,
                               VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 0, VK_ACCESS_TRANSFER_WRITE_BIT,
@@ -656,8 +739,14 @@ namespace
         passBegin.pClearValues = clears;
         vkCmdBeginRenderPass(commands, &passBegin, VK_SUBPASS_CONTENTS_INLINE);
         vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 0, 2, sets, 0, nullptr);
-        // As the renderer does: a texture's place in the set is written with the set bound.
-        vkUpdateDescriptorSets(t.device, 2, writes + 3, 0, nullptr);
+        // As the renderer does: a texture's place in the set is written with the set bound; the variants that
+        // write it early do not, and one binds the set again after.
+        if (!way.writeBeforeBind && !way.plain)
+        {
+            vkUpdateDescriptorSets(t.device, 2, writes + 3, 0, nullptr);
+            if (way.rebind)
+                vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 0, 2, sets, 0, nullptr);
+        }
         for (uint32_t q = 0; q < kQuads; q++)
         {
             vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, quads[q].blended ? blended : opaque);
@@ -690,18 +779,18 @@ namespace
         if (!t.Ok(waited, "vkWaitForFences")) return false;
 
         // ---- what came back ------------------------------------------------------
-        t.report.Line("stage=compare");
+        if (!t.quiet) t.report.Line("stage=compare");
         for (uint32_t i = 0; i < kComputeValues; i++)
             if (numbers[i] != i * 7 * 3 + i + 1)
                 return t.Fail("the compute shader wrote %u at %u where %u belongs", numbers[i], i, i * 7 * 3 + i + 1);
 
         const Expected expected[] = {
-            { 8, 8, 255, 128, 128, "white blended over red" },
-            { 24, 24, 255, 0, 0, "the red rectangle" },
-            { 48, 16, 0, 255, 0, compressed ? "the BC1 texture" : "the green texture" },
-            { 8, 48, 26, 51, 77, "the alpha test's dropped half (the clear colour)" },
-            { 24, 48, 0, 0, 255, "the alpha test's kept half" },
-            { 48, 48, 255, 255, 0, "the depth test (yellow in front of magenta)" },
+            { 8, 8, 255, 128, 128, "white blended over red", false },
+            { 24, 24, 255, 0, 0, "the red rectangle", false },
+            { 48, 16, 0, 255, 0, compressed ? "the BC1 texture" : "the green texture", true },
+            { 8, 48, 26, 51, 77, "the alpha test's dropped half (the clear colour)", false },
+            { 24, 48, 0, 0, 255, "the alpha test's kept half", true },
+            { 48, 48, 255, 255, 0, "the depth test (yellow in front of magenta)", false },
         };
         const auto* pixels = static_cast<const uint8_t*>(readback.mapped);
         std::string wrong;
@@ -710,8 +799,10 @@ namespace
             const uint8_t* p = pixels + (e.y * kSize + e.x) * 4;
             const bool right = std::abs(int(p[0]) - e.r) <= 8 && std::abs(int(p[1]) - e.g) <= 8 &&
                                std::abs(int(p[2]) - e.b) <= 8;
-            t.report.Line("pixel=%u,%u %02X%02X%02X want %02X%02X%02X %s: %s", e.x, e.y, p[0], p[1], p[2],
-                          e.r, e.g, e.b, right ? "ok" : "WRONG", e.what);
+            if (!right && e.textured) t.texturedWrong = true;
+            if (!t.quiet)
+                t.report.Line("pixel=%u,%u %02X%02X%02X want %02X%02X%02X %s: %s", e.x, e.y, p[0], p[1], p[2],
+                              e.r, e.g, e.b, right ? "ok" : "WRONG", e.what);
             if (!right && wrong.size() < 380)
             {
                 // Every pixel that is wrong, not the first only: the log of a
@@ -727,6 +818,36 @@ namespace
         }
         if (!wrong.empty()) return t.Fail("the test frame is wrong: %s", wrong.c_str());
         return true;
+    }
+
+    // The frame drawn other ways (Variant): a line of the report each, "variant=<name> ok" or
+    // "variant=<name> FAILED (<what came out wrong>)", after the frame's own verdict ("base=") and
+    // before the result. A process that dies in one has the variant's name as its last stage.
+    void DrawVariants(Test& t)
+    {
+        const std::string frame = t.failure;
+        if (!frame.empty()) t.report.Line("base=fail:%s", frame.c_str());
+        t.quiet = true;
+        for (const Variant& way : kVariants)
+        {
+            t.report.Line("stage=variant-%s", way.name);
+            t.failure.clear();
+            const bool drawn = Draw(t, way);
+            if (drawn && t.failure.empty())
+            {
+                t.report.Line("variant=%s ok", way.name);
+                continue;
+            }
+            // The first thing it got wrong, cut short: "the green texture came out #000000".
+            std::string what = t.failure.empty() ? "it did not draw" : t.failure;
+            const size_t colon = what.find(": ");
+            if (colon != std::string::npos && what.compare(0, 14, "the test frame") == 0) what.erase(0, colon + 2);
+            what = what.substr(0, what.find(';'));
+            what = what.substr(0, what.find(", not"));
+            t.report.Line("variant=%s FAILED (%s)", way.name, what.c_str());
+        }
+        t.quiet = false;
+        t.failure = frame;
     }
 }
 
@@ -772,7 +893,10 @@ std::string android::driver::SelfTest(const char* reportPath)
             t.report.Line("summary=%s", vk::pipeline::DeviceSummary().c_str());
         }
     }
-    if (ok) ok = Draw(t);
+    if (ok) ok = Draw(t, kBase);
+    // A textured draw came out wrong: the same frame drawn other ways says which feature it was (Variant).
+    // Only then, so that a test that passes is as long as it was.
+    if (t.device && ((!ok && t.texturedWrong) || VariantsForced())) DrawVariants(t);
     // The last line, and the only one the verdict is read from. Nothing is
     // destroyed: the process ends with the test (DriverTestService).
     if (ok && t.failure.empty()) t.report.Line("result=pass");

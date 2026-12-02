@@ -39,6 +39,8 @@ OUTPUTS = [
         ("kSelfTestVertex", "selftest.vert"),
         ("kSelfTestFragment", "selftest.frag"),
         ("kSelfTestCompute", "selftest.comp"),
+        ("kSelfTestFragmentUniform", "selftest_uniform.frag"),
+        ("kSelfTestFragmentPlain", "selftest_plain.frag"),
     ]),
     ("frame_table_shaders.inc", [
         ("kFrameTableFragment", "frame_table.frag"),
