@@ -938,6 +938,7 @@ namespace vk::renderer::detail
         // Which mesh: its first vertex buffer and its index buffer, physical.
         uint32_t vertexAddress = 0, indexAddress = 0;
         uint32_t depthControl = 0, blend = 0, colourMask = 0, modeCntl = 0, colourControl = 0;
+        uint32_t colourInfo = 0, alphaRef = 0;
         // Fingerprints: the float windows and fetch constants as the register
         // file holds them, a sample of the vertex windows and indices read.
         uint64_t vertexConstants = 0, pixelConstants = 0, fetchConstants = 0;
@@ -951,6 +952,7 @@ namespace vk::renderer::detail
         uint64_t id = 0;
         uint32_t version = 0;      // times its image was staged; 0 for a resolve's
         bool resolved = false;     // a resolve's copy rather than guest memory
+        uint32_t words[6]{};       // the fetch constant as the title set it
     };
     // Null when no flash hunt is keeping frames.
     DrawRecord* BeginDrawRecord(const gpu::RegisterFile& r, uint64_t vertexShader,

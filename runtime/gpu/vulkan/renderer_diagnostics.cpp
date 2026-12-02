@@ -544,21 +544,23 @@ namespace vk::renderer::detail
             const DrawRecord& d = f.draws[i];
             std::fprintf(out,
                          "%zu vs=%016llx ps=%016llx tgt=%u/%u/%u/%u prim=%u n=%u va=%08x ia=%08x"
-                         " dc=%08x bl=%08x cm=%08x mc=%08x cc=%08x"
+                         " dc=%08x bl=%08x cm=%08x mc=%08x cc=%08x ci=%08x ar=%08x"
                          " vc=%016llx pc=%016llx fc=%016llx vd=%016llx ix=%016llx",
                          i, (unsigned long long)d.vertexShader, (unsigned long long)d.pixelShader,
                          d.colourTile, d.pitch, d.samples, d.depthTile, d.primitive, d.count,
                          d.vertexAddress, d.indexAddress,
                          d.depthControl, d.blend, d.colourMask, d.modeCntl, d.colourControl,
+                         d.colourInfo, d.alphaRef,
                          (unsigned long long)d.vertexConstants, (unsigned long long)d.pixelConstants,
                          (unsigned long long)d.fetchConstants, (unsigned long long)d.vertexData,
                          (unsigned long long)d.indices);
             for (uint32_t t = 0; t < d.textureCount; t++)
             {
                 const DrawTexture& x = f.textures[d.textureFirst + t];
-                std::fprintf(out, " t%u=%c:%08x:%u:%ux%u:%llx:v%u", x.slot,
+                std::fprintf(out, " t%u=%c:%08x:%u:%ux%u:%llx:v%u:w%08x,%08x,%08x,%08x,%08x,%08x", x.slot,
                              x.resolved ? 'R' : 'T', x.address, x.format, x.width, x.height,
-                             (unsigned long long)x.id, x.version);
+                             (unsigned long long)x.id, x.version,
+                             x.words[0], x.words[1], x.words[2], x.words[3], x.words[4], x.words[5]);
             }
             if (d.skipped) std::fprintf(out, " SKIPPED=\"%s\"", d.skipped);
             std::fprintf(out, "\n");
@@ -823,6 +825,8 @@ namespace vk::renderer::detail
         d.colourMask = r[gpu::RB_COLOR_MASK];
         d.modeCntl = r[gpu::PA_SU_SC_MODE_CNTL];
         d.colourControl = r[gpu::RB_COLORCONTROL];
+        d.colourInfo = r[gpu::RB_COLOR_INFO];
+        d.alphaRef = r[gpu::RB_ALPHA_REF];
         d.fetchConstants = Mix(0, &r.values[gpu::kConstantBaseFetch], 32 * 6 * 4);
         d.textureFirst = uint32_t(g_drawLog.open.textures.size());
         return &d;
@@ -831,9 +835,11 @@ namespace vk::renderer::detail
     void NoteDrawTexture(uint32_t slot, const gpu::TextureFetch& fetch, uint64_t id, bool resolved)
     {
         if (!g.drawRecord) return;
-        g_drawLog.open.textures.push_back({ slot, fetch.BaseAddress(), fetch.Format(),
-                                            fetch.Width(), fetch.Height(), id,
-                                            resolved ? 0u : vk::textures::Version(id), resolved });
+        DrawTexture texture{ slot, fetch.BaseAddress(), fetch.Format(),
+                             fetch.Width(), fetch.Height(), id,
+                             resolved ? 0u : vk::textures::Version(id), resolved };
+        std::memcpy(texture.words, fetch.d, sizeof texture.words);
+        g_drawLog.open.textures.push_back(texture);
         g.drawRecord->textureCount++;
     }
 

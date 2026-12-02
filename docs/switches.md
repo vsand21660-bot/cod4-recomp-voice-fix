@@ -171,6 +171,7 @@ walking to it.
 | switch | effect |
 |---|---|
 | `MW2_DUMP_SHADERS=<dir>` | every distinct shader's microcode, for `tools/xenos_shader.py` and `translate-shader` |
+| `MW2_DEBUG_PS=<pixel hash>:<instruction>:<register>:<components>[:<scale>[:<bias>]]` | the pixel program with that hash exports `r<register>` as it stands after instruction `<instruction>` (the number `tools/xenos_shader.py --cf` prints) in place of its colour, alpha kept, `components` being up to three of `xyzw` (`xyz`, `www`, `x`), or `nan` for three flags of the whole register (red isnan, green isinf, blue abs over one); scaled and offset as given. Read the number back from the scene's own surface with `MW2_DUMP_TARGETS=1` (the frame itself has been through the title's post chain). With `MW2_SKIP_SHADER` / `MW2_ONLY_SHADER` it tells which draw paints a defect and what the program holds there. A build without diagnostics ignores it |
 | `MW2_DUMP_TEXTURES=<dir>` | read by every build (see Drawing). With diagnostics, also: every distinct texture shape bound at a draw, each further mip level as `<key>_level<n>.png`, its fetch constant logged. `MW2_DUMP_TEXTURES_RAW=1` also writes the guest bytes; `MW2_DUMP_TEXTURES_AFTER=<seconds>` starts later, since a streamed texture is empty at its first bind |
 | end-of-run reports | packets by opcode, frame times, draws and presents per second, arena copies, draws per render target, texture and shader work |
 

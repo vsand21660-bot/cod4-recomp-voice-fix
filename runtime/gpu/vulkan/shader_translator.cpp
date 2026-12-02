@@ -20,6 +20,65 @@ namespace pwl = vk::pwl;
 
 namespace
 {
+    // MW2_DEBUG_PS=<hash>:<instruction>:<register>:<mode>[:<scale>[:<bias>]]: the pixel program with that hash
+    // exports rN (as it stands after the instruction) in place of its colour, alpha kept. Mode: up to three
+    // components (xyz, www, x), or `nan` for the flags (isnan, isinf, abs over one) of the whole register.
+    struct DebugCapture
+    {
+        bool on = false;
+        uint64_t hash = 0;
+        uint32_t instruction = 0, reg = 0;
+        bool flags = false;
+        uint32_t swizzle[3]{ 0, 1, 2 };
+        float scale = 1.0f, bias = 0.0f;
+    };
+
+    const DebugCapture& DebugConfig()
+    {
+        static const DebugCapture config = [] {
+            DebugCapture c;
+#if defined(MW2_DIAGNOSTICS) && MW2_DIAGNOSTICS == 0
+            return c;   // a build without diagnostics takes no such switch from the environment
+#endif
+            const char* text = std::getenv("MW2_DEBUG_PS");
+            if (!text) return c;
+            char mode[16]{};
+            unsigned long long hash = 0;
+            unsigned instruction = 0, reg = 0;
+            float scale = 1.0f, bias = 0.0f;
+            const int got = std::sscanf(text, "%llx:%u:%u:%15[a-z]:%f:%f", &hash, &instruction, &reg, mode, &scale, &bias);
+            if (got < 4) return c;
+            c.on = true;
+            c.hash = hash;
+            c.instruction = instruction;
+            c.reg = reg;
+            c.scale = got >= 5 ? scale : 1.0f;
+            c.bias = got >= 6 ? bias : 0.0f;
+            if (!std::strcmp(mode, "nan")) c.flags = true;
+            else
+            {
+                const size_t n = std::strlen(mode);
+                for (uint32_t i = 0; i < 3; i++)
+                {
+                    const char ch = mode[std::min<size_t>(i, n ? n - 1 : 0)];
+                    c.swizzle[i] = ch == 'y' ? 1 : ch == 'z' ? 2 : ch == 'w' ? 3 : 0;
+                }
+            }
+            return c;
+        }();
+        return config;
+    }
+
+    uint64_t DebugProgramHash(const uint32_t* words, size_t count)
+    {
+        uint64_t hash = 1469598103934665603ull;
+        for (size_t i = 0; i < count; i++) { hash ^= words[i]; hash *= 1099511628211ull; }
+        return hash;
+    }
+}
+
+namespace
+{
     constexpr uint32_t kExecutionModelVertex = 0;
     constexpr uint32_t kExecutionModelFragment = 4;
     constexpr uint32_t kExecutionModeOriginUpperLeft = 7;
@@ -66,7 +125,10 @@ namespace
               m_finitePosition(type == shader::Type::Vertex && finitePosition),
               m_untested(type == shader::Type::Pixel && untested),
               m_relaxed(type == shader::Type::Pixel && relaxed),
-              m_images(images) {}
+              m_images(images)
+        {
+            m_debug = type == shader::Type::Pixel && DebugConfig().on && DebugConfig().hash == DebugProgramHash(words, count);
+        }
 
         shader::Translation Run();
 
@@ -253,6 +315,8 @@ namespace
         Id m_interpolators[kInterpolatorCount]{};
         Id m_pointSize = 0;
         Id m_colours[4]{};
+        bool m_debug = false;           // MW2_DEBUG_PS names this program
+        Id m_debugValue = 0;            // the register it captures, a function variable
         bool m_textures[32]{};          // the slots sampled
         Id m_textureTypes[32]{};        // the sampled image a slot's fetches go through
         Id m_textureImageTypes[32]{};   // and the image behind it
@@ -2972,6 +3036,8 @@ namespace
             m_relaxThis = m_relaxAt[at / 3] != 0;
             if (cf.IsFetch(n)) TranslateFetch({ m_words[at], m_words[at + 1], m_words[at + 2] });
             else               TranslateAlu({ m_words[at], m_words[at + 1], m_words[at + 2] });
+            if (m_debug && cf.Address() + n == DebugConfig().instruction)
+                Module::Emit(m_module.Code(), Op::Store, { m_debugValue, LoadTemp(DebugConfig().reg) });
         }
         m_condition = 0;
         SetPcTo(cf.IsEnd() ? stop : next);
@@ -3187,6 +3253,14 @@ namespace
         Module::Emit(m_module.Code(), Op::Variable,
                      { pointer, m_temps, uint32_t(StorageClass::Function), m_module.ConstantNull(temps) });
         Module::EmitString(m_module.Debug(), Op::Name, { m_temps }, "r");
+        if (m_debug)
+        {
+            const Id debugPointer = m_module.Pointer(StorageClass::Function, m_float4);
+            m_debugValue = m_module.Allocate();
+            Module::Emit(m_module.Code(), Op::Variable,
+                         { debugPointer, m_debugValue, uint32_t(StorageClass::Function),
+                           m_module.ConstantNull(m_float4) });
+        }
 
         Id boolPointer = m_module.Pointer(StorageClass::Function, m_bool);
         m_predicate = m_module.Allocate();
@@ -3484,6 +3558,37 @@ namespace
             Module::Emit(m_module.Code(), Op::Branch, { header });
             Module::Emit(m_module.Code(), Op::Label, { merge });
             m_block = kAfterLoop;
+        }
+
+        // MW2_DEBUG_PS: the captured register in place of the colour, alpha kept.
+        if (m_debug && m_colours[0])
+        {
+            const DebugCapture& debug = DebugConfig();
+            const Id value = Emit(Op::Load, m_float4, { m_debugValue });
+            Id shown[3];
+            if (debug.flags)
+            {
+                const Id one = m_module.ConstantF(1.0f), zero = m_module.ConstantF(0.0f);
+                const Id nan = Emit(Op::Any, m_bool, { Emit(static_cast<Op>(156), m_bool4, { value }) });
+                const Id inf = Emit(Op::Any, m_bool, { Emit(static_cast<Op>(157), m_bool4, { value }) });
+                const Id big = Emit(Op::Any, m_bool,
+                                    { Emit(Op::FOrdGreaterThan, m_bool4,
+                                           { Glsl450(Glsl::FAbs, m_float4, { value }), Splat(1.0f) }) });
+                shown[0] = Emit(Op::Select, m_float, { nan, one, zero });
+                shown[1] = Emit(Op::Select, m_float, { inf, one, zero });
+                shown[2] = Emit(Op::Select, m_float, { big, one, zero });
+            }
+            else
+            {
+                for (uint32_t i = 0; i < 3; i++)
+                    shown[i] = Emit(Op::FAdd, m_float,
+                                    { Emit(Op::FMul, m_float, { Component(value, debug.swizzle[i]),
+                                                                m_module.ConstantF(debug.scale) }),
+                                      m_module.ConstantF(debug.bias) });
+            }
+            const Id original = Emit(Op::Load, m_float4, { m_colours[0] });
+            Module::Emit(m_module.Code(), Op::Store,
+                         { m_colours[0], BuildVector(shown[0], shown[1], shown[2], Component(original, 3)) });
         }
 
         // The alpha test, folded into the same discard. The three comparison
