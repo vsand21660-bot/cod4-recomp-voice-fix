@@ -417,22 +417,39 @@ namespace
 #else
         [[maybe_unused]] bool stickIsTurn = false;
 #endif
+#ifdef T_AIM_TURN_OWED
+        // What a scene that holds the view to what it steers took back of
+        // the mouse's turns is on the stick until the scene has turned by it
+        // (mouse_look.h), whether the mouse is still held or not. A stick
+        // the player is holding over stays as it is.
+        auto owed = [&]
+        {
+            float x, y;
+            if (menu || !mouse_look::OwedStick(x, y)) return false;
+            const float asked = std::hypot(x, y);
+            if (asked != 0.0f && std::hypot(float(rx), float(ry)) <= kDeadZone * 32767.0f)
+            {
+                const float stick =
+                    (kDeadZone + (1.0f - kDeadZone - kDeadZoneTop) * std::min(asked, 1.0f)) * 32767.0f / asked;
+                rx = int16_t(std::lround(x * stick));
+                ry = int16_t(std::lround(y * stick));
+                stickIsTurn = true;
+            }
+            return true;
+        };
+#else
+        auto owed = [] { return false; };
+#endif
         // The view turns only in the world, with the mouse held.
         if (menu || !mouse.held)
         {
             look = MouseLook{};
+            owed();
             return b;
         }
         // MW2_MOUSE_SENSITIVITY is the PC game's `sensitivity`, 5 as there.
         static const float degrees =
             kDegreesPerCount * float(std::clamp(env::Real("MW2_MOUSE_SENSITIVITY", 5.0), 0.1, 100.0));
-        // Where the title's view takes an angle, the counts are that angle
-        // and the stick is left alone (mouse_look.h).
-        if (mouse_look::There())
-        {
-            mouse_look::Turn(mouse.dx * degrees, mouse.dy * degrees);
-            return b;
-        }
         // MW2_TOUCH_LOOK=1: the counts turn the view as a finger on a phone's
         // look area does (android/input.cpp), an angle the title's Sensitivity
         // option does not scale while the title is working a view out, in any
@@ -440,8 +457,22 @@ namespace
         // stick as well (T_AimAssist_TurnByStick) the stick is below, beside
         // the angle; elsewhere the angle is all of it, as on a phone.
         static const bool asTouch = diag::Flag("MW2_TOUCH_LOOK");
+        // Where the title's view takes the mouse as an angle, the counts are
+        // that angle and the stick is left alone (mouse_look.h), unless the
+        // phones' path is being tried.
+        if (mouse_look::There() && !asTouch)
+        {
+            mouse_look::Turn(mouse.dx * degrees, mouse.dy * degrees);
+            owed();
+            return b;
+        }
         const bool exactly = asTouch && mouse_look::Taking();
         if (exactly) mouse_look::TurnExactly(mouse.dx * degrees, mouse.dy * degrees, 0);
+        if (owed())
+        {
+            look = MouseLook{};
+            return b;
+        }
 #ifndef T_AimAssist_TurnByStick
         if (exactly)
         {
