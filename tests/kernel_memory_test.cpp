@@ -22,7 +22,7 @@ PPC_FUNC(__imp__MmSetAddressProtect);
 
 namespace
 {
-    constexpr uint32_t MEM_COMMIT = 0x1000, MEM_RESERVE = 0x2000, MEM_RELEASE = 0x8000;
+    constexpr uint32_t kMemCommit = 0x1000, kMemReserve = 0x2000, kMemRelease = 0x8000;
     constexpr uint32_t kBasePtr = 0x3000, kSizePtr = 0x3010, kInfo = 0x3100;
 
     struct Result { uint32_t status, base, size; };
@@ -74,19 +74,19 @@ namespace
         // Bad parameters.
         {
             PPCContext ctx;
-            ctx.r3.u64 = 0; ctx.r4.u64 = kSizePtr; ctx.r5.u64 = MEM_COMMIT | MEM_RESERVE;
+            ctx.r3.u64 = 0; ctx.r4.u64 = kSizePtr; ctx.r5.u64 = kMemCommit | kMemReserve;
             __imp__NtAllocateVirtualMemory(ctx, guest::Base());
             assert(uint32_t(ctx.r3.u64) == X_STATUS_INVALID_PARAMETER);
             ctx.r3.u64 = kBasePtr; ctx.r4.u64 = 0;
             __imp__NtAllocateVirtualMemory(ctx, guest::Base());
             assert(uint32_t(ctx.r3.u64) == X_STATUS_INVALID_PARAMETER);
         }
-        assert(Allocate(0, 0, MEM_COMMIT | MEM_RESERVE).status == X_STATUS_INVALID_PARAMETER);
+        assert(Allocate(0, 0, kMemCommit | kMemReserve).status == X_STATUS_INVALID_PARAMETER);
 
         // A reservation is rounded up to whole pages, page aligned, and zeroed.
-        Result a = Allocate(0, 1, MEM_COMMIT | MEM_RESERVE);
+        Result a = Allocate(0, 1, kMemCommit | kMemReserve);
         assert(a.status == X_STATUS_SUCCESS && a.size == 0x1000 && a.base % 0x1000 == 0);
-        Result b = Allocate(0, 0x2001, MEM_COMMIT | MEM_RESERVE);
+        Result b = Allocate(0, 0x2001, kMemCommit | kMemReserve);
         assert(b.status == X_STATUS_SUCCESS && b.size == 0x3000);
         assert(b.base >= a.base + a.size || b.base + b.size <= a.base);   // never overlap
 #if defined(BO3_TITLE) || defined(BO1_TITLE)
@@ -99,32 +99,32 @@ namespace
 #endif
 
         // A commit onto an existing reservation succeeds where it is.
-        Result c = Allocate(b.base, 0x1800, MEM_COMMIT);
+        Result c = Allocate(b.base, 0x1800, kMemCommit);
         assert(c.status == X_STATUS_SUCCESS && c.base == b.base && c.size == 0x2000);
 
         // Memory the title scribbled on comes back zero when it is given out again.
         std::fill(guest::Base() + a.base, guest::Base() + a.base + 0x1000, uint8_t(0xCD));
-        assert(Free(a.base, MEM_RELEASE) == X_STATUS_SUCCESS);
-        Result d = Allocate(0, 0x1000, MEM_COMMIT | MEM_RESERVE);
+        assert(Free(a.base, kMemRelease) == X_STATUS_SUCCESS);
+        Result d = Allocate(0, 0x1000, kMemCommit | kMemReserve);
         assert(d.base == a.base);
         assert(std::all_of(guest::Base() + d.base, guest::Base() + d.base + 0x1000,
                            [](uint8_t v) { return v == 0; }));
 
         // Release frees once; a decommit keeps the allocation; unknown bases fail.
-        assert(Free(b.base, MEM_COMMIT) == X_STATUS_SUCCESS);             // decommit only
-        assert(Free(b.base, MEM_RELEASE) == X_STATUS_SUCCESS);
-        assert(Free(b.base, MEM_RELEASE) == X_STATUS_INVALID_PARAMETER);  // already gone
-        assert(Free(0x12345000, MEM_RELEASE) == X_STATUS_INVALID_PARAMETER);
+        assert(Free(b.base, kMemCommit) == X_STATUS_SUCCESS);             // decommit only
+        assert(Free(b.base, kMemRelease) == X_STATUS_SUCCESS);
+        assert(Free(b.base, kMemRelease) == X_STATUS_INVALID_PARAMETER);  // already gone
+        assert(Free(0x12345000, kMemRelease) == X_STATUS_INVALID_PARAMETER);
         {
             PPCContext ctx;
-            ctx.r3.u64 = 0; ctx.r4.u64 = kSizePtr; ctx.r5.u64 = MEM_RELEASE;
+            ctx.r3.u64 = 0; ctx.r4.u64 = kSizePtr; ctx.r5.u64 = kMemRelease;
             __imp__NtFreeVirtualMemory(ctx, guest::Base());
             assert(uint32_t(ctx.r3.u64) == X_STATUS_INVALID_PARAMETER);
         }
-        assert(Free(d.base, MEM_RELEASE) == X_STATUS_SUCCESS);
+        assert(Free(d.base, kMemRelease) == X_STATUS_SUCCESS);
 
         // Exhausting the heap reports no memory, and nothing is written to the out values.
-        Result big = Allocate(0, fake::kHeapEnd - fake::kHeapBase, MEM_COMMIT | MEM_RESERVE);
+        Result big = Allocate(0, fake::kHeapEnd - fake::kHeapBase, kMemCommit | kMemReserve);
         assert(big.status == X_STATUS_NO_MEMORY && big.base == 0);
     }
 
