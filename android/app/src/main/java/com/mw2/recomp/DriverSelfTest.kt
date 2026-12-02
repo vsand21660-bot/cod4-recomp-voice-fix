@@ -4,6 +4,10 @@ import android.app.ActivityManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.graphics.PixelFormat
+import android.media.ImageReader
+import android.os.Handler
+import android.os.HandlerThread
 import android.os.IBinder
 import android.os.Process
 import android.os.SystemClock
@@ -114,6 +118,7 @@ object DriverSelfTest {
         "draw" -> "drawing the test frame"
         "variants" -> "the frame drawn other ways"
         "compare" -> "reading the frame back"
+        "swapchain" -> "making a swapchain for the screen"
         else -> stage
     }
 
@@ -206,12 +211,30 @@ class DriverTestService : Service() {
         if (report.isEmpty() || started) return START_NOT_STICKY
         started = true
         thread(name = "driver-selftest") {
+            // A window the compositor takes frames from, as the game's surface is: the driver must make a swapchain
+            // on it (selftest.cpp), or it draws and shows nothing. Frames presented to it are taken and dropped.
+            var reader: ImageReader? = null
+            var drain: HandlerThread? = null
             try {
+                try {
+                    reader = ImageReader.newInstance(256, 256, PixelFormat.RGBA_8888, 3)
+                    drain = HandlerThread("driver-selftest-window").also { it.start() }
+                    reader.setOnImageAvailableListener({ source ->
+                        try {
+                            source.acquireLatestImage()?.close()
+                        } catch (_: Exception) {
+                        }
+                    }, Handler(drain.looper))
+                } catch (_: Throwable) {
+                    // No window: the swapchain is not tried, as before.
+                    reader?.close()
+                    reader = null
+                }
                 if (!NativeBridge.launcher(this)) {
                     File(report).writeText("result=fail:the runtime would not load (${NativeBridge.loadError()})\n")
                 } else {
                     NativeBridge.nativeSelectDriver(directory, library)
-                    NativeBridge.nativeDriverSelfTest(report)
+                    NativeBridge.nativeDriverSelfTest(report, reader?.surface)
                 }
             } catch (error: Throwable) {
                 try {

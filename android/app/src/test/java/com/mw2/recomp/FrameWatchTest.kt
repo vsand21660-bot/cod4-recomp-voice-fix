@@ -293,6 +293,17 @@ class FrameWatchTest {
         val wrong = DriverSelfTest.parse("stage=compare\nresult=fail:the test frame is wrong: the BC1 texture came out #000000, not #00FF00\n", true)
         assertEquals("the test frame is wrong: the BC1 texture came out #000000, not #00FF00", wrong.reason)
         assertEquals("", wrong.form)
+        // A driver that drew the frame and could not make the screen's swapchain (PanVK 26.3.1 on Mali, vkCreateSwapchainKHR -1000072003).
+        val noSwapchain = DriverSelfTest.parse(
+            "stage=compare\nstage=swapchain\nresult=fail:the driver would not make a swapchain for the screen (vkCreateSwapchainKHR failed (-1000072003))\n",
+            ended = false,
+        )
+        assertFalse(noSwapchain.passed)
+        assertEquals("the driver would not make a swapchain for the screen (vkCreateSwapchainKHR failed (-1000072003))", noSwapchain.reason)
+        // One that went silent or died making it says where.
+        val silent = "stage=open\nstage=instance\nstage=device\nstage=compare\nstage=swapchain\n"
+        assertEquals("the driver crashed at making a swapchain for the screen", DriverSelfTest.parse(silent, ended = true).reason)
+        assertEquals("the driver hung at making a swapchain for the screen", DriverSelfTest.parse(silent, ended = false).reason)
     }
 
     @Test

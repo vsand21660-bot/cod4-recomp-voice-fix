@@ -414,6 +414,7 @@ The first entries: for Adreno 6xx and 7xx, Turnip v27.0.0-R2 (StevenMXZ, carried
 - Qualcomm's own drivers, repackaged by others, are linked to and never carried, rehosted or chosen by the app; they are fetched from their publisher when the player asks for one by name.
 - A package the catalog does not know (a file, a link, something shared) is unpacked only after a warning that shows its name, size and SHA-256 and says that nothing vouches for it; then it is self-tested like any other.
 - The self-test runs in a process of its own, so a driver that crashes or hangs takes that process and not the app.
+- The self-test ends by making a swapchain, as the presenter does, on a window of an `ImageReader` the test's process opens (`MakeSwapchain` in selftest.cpp: the surface, its formats, three images, one taken from it; `stage=swapchain` in the report). A driver that draws the test frame and cannot do this shows nothing in a run: PanVK 26.3.1 on the K56 (Mali-G57 r41p0) passed the frame and then failed `vkCreateSwapchainKHR` with -1000072003 (`VK_ERROR_INVALID_EXTERNAL_HANDLE`), as it did for players on a G52, G68, G76 and G77, so the test now fails it with that line and the game is not started on it. The catalog marks it `broken` for Mali-G52 to G77 as well.
 
 ### Importing a driver from anywhere (`DriverActivity.kt`)
 
