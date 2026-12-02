@@ -409,6 +409,11 @@
     <string name="menu">菜单</string>
     <string name="resume">继续游戏</string>
     <string name="edit_controls">编辑操控</string>
+    <string name="menu_button">菜单按钮</string>
+    <string name="menu_button_shown">显示</string>
+    <string name="menu_button_hidden">隐藏</string>
+    <string name="menu_button_hint">关闭后会隐藏游戏右上角的菜单按钮。此后可在屏幕上同时按 ◀◀ 和 ▶、在手柄上同时按 Select 和 Start,或使用返回键打开菜单。</string>
+    <string name="menu_hidden_notice">菜单已隐藏。要打开它,请同时按 ◀◀ 和 ▶(手柄上为 Select + Start)或使用返回键。</string>
     <string name="edit_controls_short">编辑</string>
     <string name="menu_graphics">画面</string>
     <string name="menu_gamepad">实体手柄</string>

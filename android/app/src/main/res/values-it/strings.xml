@@ -411,6 +411,11 @@
     <string name="menu">Menu</string>
     <string name="resume">Continua</string>
     <string name="edit_controls">Modifica comandi</string>
+    <string name="menu_button">Pulsante Menu</string>
+    <string name="menu_button_shown">Visibile</string>
+    <string name="menu_button_hidden">Nascosto</string>
+    <string name="menu_button_hint">Disattivato nasconde il pulsante Menu in alto a destra nel gioco. Per aprire allora il menu, premi ◀◀ e ▶ insieme sullo schermo, Select e Start insieme su un controller, oppure usa Indietro.</string>
+    <string name="menu_hidden_notice">Menu nascosto. Per aprirlo, premi ◀◀ e ▶ insieme (Select + Start su un controller) o usa Indietro.</string>
     <string name="edit_controls_short">Modifica</string>
     <string name="menu_graphics">Grafica</string>
     <string name="menu_gamepad">Controller fisici</string>

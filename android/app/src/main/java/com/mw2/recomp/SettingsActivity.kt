@@ -289,6 +289,13 @@ class SettingsActivity : AppCompatActivity() {
 
         // ---- controls ----
         switch(R.id.touch, prefs.touchControls) { prefs.touchControls = it }
+        // Off hides the game's Menu button; the first time, the player is told how to open the menu without it.
+        switch(R.id.menu_button, prefs.menuButton.shown) { shown ->
+            if (shown) prefs.menuButton.show()
+            else if (prefs.menuButton.hide()) {
+                android.widget.Toast.makeText(this, R.string.menu_hidden_notice, android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
         switch(R.id.gamepad, prefs.gamepadEnabled) { prefs.gamepadEnabled = it }
         switch(R.id.lan_accept, prefs.lanAccept) { prefs.lanAccept = it }
         val lanIface: EditText = findViewById(R.id.lan_iface)

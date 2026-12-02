@@ -321,6 +321,11 @@ No controller is needed. The same in all four games:
   next swipe. **Menu → Edit controls** moves, resizes or hides any button,
   and brings back a right stick if you want one. The same settings are
   under **Settings → Controls** on the app's start screen.
+- **Hide the Menu button.** **Settings → Controls** (and the game's menu)
+  has **Menu button: shown / hidden**. With it hidden, press ◀◀ and ▶
+  together on the screen to open the menu (Select + Start together on a
+  controller), or use Android's Back. The first time you hide it the game
+  says so.
 - **Invert on a controller.** **Settings → Controls** (and the game's menu)
   has **Invert looking left and right** and **up and down** for a finger
   and the gyroscope, and a third switch for a physical controller's right

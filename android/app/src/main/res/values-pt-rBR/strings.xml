@@ -411,6 +411,11 @@
     <string name="menu">Menu</string>
     <string name="resume">Continuar</string>
     <string name="edit_controls">Editar controles</string>
+    <string name="menu_button">Botão Menu</string>
+    <string name="menu_button_shown">Visível</string>
+    <string name="menu_button_hidden">Oculto</string>
+    <string name="menu_button_hint">Desativado oculta o botão Menu no canto superior direito do jogo. Para abrir o menu então, toque em ◀◀ e ▶ juntos na tela, Select e Start juntos no controle, ou use Voltar.</string>
+    <string name="menu_hidden_notice">Menu oculto. Para abri-lo, toque em ◀◀ e ▶ juntos (Select + Start no controle) ou use Voltar.</string>
     <string name="edit_controls_short">Editar</string>
     <string name="menu_graphics">Gráficos</string>
     <string name="menu_gamepad">Controles físicos</string>

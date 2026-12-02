@@ -409,6 +409,11 @@
     <string name="menu">メニュー</string>
     <string name="resume">続ける</string>
     <string name="edit_controls">操作を編集</string>
+    <string name="menu_button">メニューボタン</string>
+    <string name="menu_button_shown">表示</string>
+    <string name="menu_button_hidden">非表示</string>
+    <string name="menu_button_hint">オフにすると、ゲーム右上のメニューボタンを隠します。隠したときは、画面上の◀◀と▶の同時押し、コントローラーではSelectとStartの同時押し、または戻る操作でメニューを開けます。</string>
+    <string name="menu_hidden_notice">メニューを隠しました。開くには◀◀と▶を同時に押す(コントローラーではSelect + Start)か、戻る操作を使います。</string>
     <string name="edit_controls_short">編集</string>
     <string name="menu_graphics">グラフィック</string>
     <string name="menu_gamepad">物理コントローラー</string>

@@ -411,6 +411,11 @@
     <string name="menu">Menú</string>
     <string name="resume">Continuar</string>
     <string name="edit_controls">Editar controles</string>
+    <string name="menu_button">Botón de menú</string>
+    <string name="menu_button_shown">Visible</string>
+    <string name="menu_button_hidden">Oculto</string>
+    <string name="menu_button_hint">Desactivado oculta el botón de menú de la esquina superior derecha del juego. Para abrir entonces el menú, pulsa ◀◀ y ▶ a la vez en la pantalla, Select y Start a la vez en un mando, o usa Atrás.</string>
+    <string name="menu_hidden_notice">Menú oculto. Para abrirlo, pulsa ◀◀ y ▶ a la vez (Select + Start en un mando) o usa Atrás.</string>
     <string name="edit_controls_short">Editar</string>
     <string name="menu_graphics">Gráficos</string>
     <string name="menu_gamepad">Mandos físicos</string>

@@ -414,6 +414,11 @@
     <string name="menu">القائمة</string>
     <string name="resume">متابعة</string>
     <string name="edit_controls">تعديل عناصر التحكم</string>
+    <string name="menu_button">زر القائمة</string>
+    <string name="menu_button_shown">ظاهر</string>
+    <string name="menu_button_hidden">مخفي</string>
+    <string name="menu_button_hint">الإيقاف يخفي زر القائمة في زاوية اللعبة العلوية. لفتح القائمة عندها اضغط ◀◀ و▶ معًا على الشاشة، أو Select وStart معًا على ذراع التحكم، أو استخدم زر الرجوع.</string>
+    <string name="menu_hidden_notice">القائمة مخفية. لفتحها اضغط ◀◀ و▶ معًا (Select + Start على ذراع التحكم) أو استخدم زر الرجوع.</string>
     <string name="edit_controls_short">تعديل</string>
     <string name="menu_graphics">الرسومات</string>
     <string name="menu_gamepad">وحدات التحكم الفعلية</string>

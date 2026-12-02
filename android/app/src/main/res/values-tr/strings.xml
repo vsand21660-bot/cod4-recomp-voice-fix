@@ -410,6 +410,11 @@
     <string name="menu">Menü</string>
     <string name="resume">Devam et</string>
     <string name="edit_controls">Kontrolleri düzenle</string>
+    <string name="menu_button">Menü düğmesi</string>
+    <string name="menu_button_shown">Görünür</string>
+    <string name="menu_button_hidden">Gizli</string>
+    <string name="menu_button_hint">Kapalıyken oyunun sağ üstündeki Menü düğmesi gizlenir. Menüyü o zaman ekranda ◀◀ ve ▶ düğmelerine birlikte basarak, kontrolcüde Select ve Start\'a birlikte basarak ya da Geri ile açabilirsin.</string>
+    <string name="menu_hidden_notice">Menü gizlendi. Açmak için ◀◀ ve ▶ düğmelerine birlikte bas (kontrolcüde Select + Start) ya da Geri\'yi kullan.</string>
     <string name="edit_controls_short">Düzenle</string>
     <string name="menu_graphics">Grafik</string>
     <string name="menu_gamepad">Fiziksel kumandalar</string>
