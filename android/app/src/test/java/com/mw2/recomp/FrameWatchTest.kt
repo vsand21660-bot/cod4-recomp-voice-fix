@@ -245,6 +245,26 @@ class FrameWatchTest {
         // A frame that came out wrong.
         val wrong = DriverSelfTest.parse("stage=compare\nresult=fail:the test frame is wrong: the BC1 texture came out #000000, not #00FF00\n", true)
         assertEquals("the test frame is wrong: the BC1 texture came out #000000, not #00FF00", wrong.reason)
+        assertEquals("", wrong.form)
+    }
+
+    @Test
+    fun aFrameDrawnRightOnlyWithTheSmallerSetPassesInThatForm() {
+        // The K56 with a Mali r34p0 driver (as players' r32p1): the usual frame samples zero, the smaller set draws.
+        val base = "the test frame is wrong: the green texture came out #000000, not #00FF00; " +
+            "the alpha test's kept half came out #1A334C, not #0000FF"
+        val report = "stage=open\nstage=compare\nbase=fail:$base\nstage=variant-pre-bind\n" +
+            "variant=pre-bind FAILED (the green texture came out #000000)\nstage=variant-plain-sampler\nvariant=plain-sampler ok\n" +
+            "stage=variant-smaller-set\nvariant=smaller-set ok\nform=smaller-set\nresult=pass\n"
+        val saved = DriverSelfTest.parse(report, ended = true)
+        assertTrue(saved.passed)
+        assertEquals("smaller-set", saved.form)
+        assertEquals(base, saved.usual)
+        assertTrue(saved.line().startsWith("passed drawn the smaller-set way (the usual way it failed: $base)"))
+        // A form without a passing result is nothing (a process that died after writing it).
+        val died = DriverSelfTest.parse("base=fail:$base\nform=smaller-set\nstage=variant-x\n", ended = true)
+        assertFalse(died.passed)
+        assertEquals("", died.form)
     }
 
     @Test

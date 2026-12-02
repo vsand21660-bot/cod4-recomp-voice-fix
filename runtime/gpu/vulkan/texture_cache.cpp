@@ -1030,8 +1030,8 @@ namespace
             return id;
         }
         // An id also places the image in the bindless set, which has room
-        // for so many.
-        if (ElementOf(g.images.size() + 1) >= vk::bindings::kImageCount) return 0;
+        // for so many (vk::pipeline::ImageCount).
+        if (ElementOf(g.images.size() + 1) >= vk::pipeline::ImageCount()) return 0;
         g.images.emplace_back();
         return uint64_t(g.images.size());
     }
@@ -1223,7 +1223,7 @@ namespace
     bool MakeBindlessSet()
     {
         const VkDescriptorPoolSize sizes[2] = {
-            { VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, vk::bindings::kImageCount },
+            { VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, vk::pipeline::ImageCount() },
             { VK_DESCRIPTOR_TYPE_SAMPLER, vk::bindings::kSamplerCount } };
         VkDescriptorPoolCreateInfo info{ VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
         info.flags = VK_DESCRIPTOR_POOL_CREATE_UPDATE_AFTER_BIND_BIT;

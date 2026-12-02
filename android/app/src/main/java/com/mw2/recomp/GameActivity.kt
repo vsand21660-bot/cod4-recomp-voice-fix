@@ -1556,6 +1556,11 @@ class GameActivity : AppCompatActivity(), NativeListener {
         } else {
             NativeBridge.nativeSelectDriver("", "")
         }
+        // The way the self-test found this driver draws, where the usual way failed it
+        // (DriverSelfTest.Result.form): the renderer draws that way (runtime/gpu/vulkan/selftest.cpp, Form).
+        // Not set otherwise, so that a debug build's options.txt may still name one.
+        val form = prefs.driverForms[DriverAuto.current(this, prefs).second].orEmpty()
+        if (form.isNotEmpty()) NativeBridge.nativeSetOption("MW2_DRIVER_FORM", form)
     }
 
     // ---- the menu over the game -----------------------------------------------------

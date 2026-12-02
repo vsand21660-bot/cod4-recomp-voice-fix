@@ -236,6 +236,8 @@ object DriverAuto {
             val before = prefs.driverVerdicts[id]
             // A run that showed a picture is not undone by a later pass.
             if (!(result.passed && before == "good")) prefs.noteDriverVerdict(id, if (result.passed) "ok" else "fail: ${result.reason}")
+            // The way the game is to draw on it: the usual one unless the test passed only drawn another way.
+            prefs.noteDriverForm(id, result.form)
         }
         val checks = prefs.driverChecks.lineSequence().filter { it.isNotEmpty() && !it.startsWith("$id: ") }.toList()
         prefs.driverChecks = (checks + "$id: ${result.line()}").takeLast(8).joinToString("\n")
@@ -278,6 +280,7 @@ object DriverAuto {
         // Not when a run struck a driver out and asked for this pass (fallBack): that is to be remembered.
         if (prefs.driverVerdictsKey != key) {
             prefs.driverVerdicts = emptyMap()
+            prefs.driverForms = emptyMap()
             prefs.driverVerdictsKey = key
         }
         log(app, "choosing for ${gpu.vendor} ${gpu.model} (${gpu.name.ifEmpty { "unnamed" }}), Android API ${Build.VERSION.SDK_INT}," +

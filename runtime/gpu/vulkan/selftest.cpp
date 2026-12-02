@@ -47,6 +47,9 @@ namespace
     constexpr uint32_t kSize = 64;
     // Where the two textures sit in the set: far apart, as the renderer's do.
     constexpr uint32_t kCompressedImage = 40000, kPlainImage = 3;
+    // Where the compressed one sits in the smaller set (Variant::images): as far from the other.
+    constexpr uint32_t kSmallerCompressedImage = 30000;
+    static_assert(kSmallerCompressedImage < vk::bindings::kSmallerImageCount);
     constexpr uint32_t kNearest = 4000;
     constexpr uint32_t kComputeValues = 64;
 
@@ -81,6 +84,8 @@ namespace
         // A textured draw of the frame came out wrong (Draw), and whether the variants are being drawn (DrawVariants).
         bool texturedWrong = false;
         bool quiet = false;
+        // The first variant drawn right that the renderer can draw as (Variant::form), or "".
+        std::string form;
 
         bool Fail(const char* format, ...) __attribute__((format(printf, 2, 3)))
         {
@@ -286,8 +291,9 @@ namespace
 
     // One way of drawing the frame. The first is the frame as the renderer draws it; the others change one
     // thing each, and are drawn only after a textured draw has come out wrong (DrawVariants), so that the
-    // next log from such a phone says which thing it was: Mali-G57 and G77 at r32p1 sample zero from the
-    // 65,536-image set (docs/android.md).
+    // log from such a phone says which thing it was. Arm's Mali drivers r32p0 to r34p0 (Mali-G57, G77 and
+    // G610 phones at r32p1) sample zero out of an array of 65,536 images and draw out of one of 32,768:
+    // smaller-set (docs/android.md, Mali).
     struct Variant
     {
         const char* name;
@@ -296,14 +302,19 @@ namespace
         bool uniformIndex;     // the images and samplers are indexed without nonuniformEXT
         uint32_t texels;       // 0: textures of 4x4 and 2x1; else the green one's width and height, and a cutout of that by a quarter
         bool plain;            // two plain combined image samplers in a set of their own, not the 65,536-image set
+        uint32_t images;       // 0: the set's images are the renderer's bindings::kImageCount; else this many
+        // The renderer draws this way where the frame failed and this way passed: the test then passes, says
+        // "form=<name>", and the launcher gives the run MW2_DRIVER_FORM=<name> (vk::pipeline::ImageCount).
+        bool form;
     };
-    constexpr Variant kBase{ "base", false, false, false, 0, false };
+    constexpr Variant kBase{ "base", false, false, false, 0, false, 0, false };
     constexpr Variant kVariants[] = {
-        { "pre-bind", true, false, false, 0, false },
-        { "rebind", false, true, false, 0, false },
-        { "uniform-index", false, false, true, 0, false },
-        { "large-texture", false, false, false, 64, false },
-        { "plain-sampler", true, false, false, 0, true },
+        { "pre-bind", true, false, false, 0, false, 0, false },
+        { "rebind", false, true, false, 0, false, 0, false },
+        { "uniform-index", false, false, true, 0, false, 0, false },
+        { "large-texture", false, false, false, 64, false, 0, false },
+        { "plain-sampler", true, false, false, 0, true, 0, false },
+        { "smaller-set", false, false, false, 0, false, vk::bindings::kSmallerImageCount, true },
     };
 
     // `setprop debug.mw2.selftest_variants 1` draws the variants whatever the frame did, to see them run
@@ -317,6 +328,9 @@ namespace
     bool Draw(Test& t, const Variant& way)
     {
         const bool compressed = vk::pipeline::TextureCompressionBC() && !way.texels;
+        // The set's images, and where the compressed texture is among them.
+        const uint32_t imageCount = way.images ? way.images : vk::bindings::kImageCount;
+        const uint32_t compressedImage = way.images ? kSmallerCompressedImage : kCompressedImage;
         if (!t.quiet) t.report.Line("bc1=%s", compressed ? "sampled by the driver" : "decoded by the runtime (not tested here)");
 
         // ---- the target and what is sampled --------------------------------
@@ -368,7 +382,7 @@ namespace
             // Top left: red, then half-transparent white blended over its corner.
             { -1, -1, 0, 0, 0.5f, 0, 0, 0, { 1, 0, 0, 1 }, false },
             // Top right: the compressed texture.
-            { 0, -1, 1, 0, 0.5f, kCompressedImage, 1, kNearest, { 1, 1, 1, 1 }, false },
+            { 0, -1, 1, 0, 0.5f, compressedImage, 1, kNearest, { 1, 1, 1, 1 }, false },
             // Bottom left: the alpha test, its left half dropped.
             { -1, 0, 0, 1, 0.5f, kPlainImage, 2, kNearest, { 1, 1, 1, 1 }, false },
             // Bottom right: yellow in front, magenta behind it drawn after: the depth test keeps yellow.
@@ -426,7 +440,7 @@ namespace
         VkDescriptorSetLayoutBinding textureBindings[2]{};
         textureBindings[0].binding = vk::bindings::kImages;
         textureBindings[0].descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
-        textureBindings[0].descriptorCount = vk::bindings::kImageCount;
+        textureBindings[0].descriptorCount = imageCount;
         textureBindings[0].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
         textureBindings[1].binding = vk::bindings::kSamplers;
         textureBindings[1].descriptorType = VK_DESCRIPTOR_TYPE_SAMPLER;
@@ -467,7 +481,7 @@ namespace
 
         const VkDescriptorPoolSize sizes[] = {
             { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 2 },
-            { VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, vk::bindings::kImageCount },
+            { VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, imageCount },
             { VK_DESCRIPTOR_TYPE_SAMPLER, vk::bindings::kSamplerCount },
             { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 2 },
         };
@@ -518,7 +532,7 @@ namespace
         // The two images are written after the set is bound, below.
         writes[3].dstSet = sets[1];
         writes[3].dstBinding = vk::bindings::kImages;
-        writes[3].dstArrayElement = kCompressedImage;
+        writes[3].dstArrayElement = compressedImage;
         writes[3].descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
         writes[3].pImageInfo = &greenView;
         writes[4] = writes[3];
@@ -618,6 +632,7 @@ namespace
         const VkShaderModule vertex = Module(t, kSelfTestVertex);
         const VkShaderModule fragment = way.plain ? Module(t, kSelfTestFragmentPlain)
                                       : way.uniformIndex ? Module(t, kSelfTestFragmentUniform)
+                                      : way.images ? Module(t, kSelfTestFragmentSmaller)
                                                          : Module(t, kSelfTestFragment);
         const VkShaderModule compute = Module(t, kSelfTestCompute);
         if (!t.failure.empty()) return false;
@@ -836,6 +851,7 @@ namespace
             if (drawn && t.failure.empty())
             {
                 t.report.Line("variant=%s ok", way.name);
+                if (way.form && t.form.empty()) t.form = way.name;
                 continue;
             }
             // The first thing it got wrong, cut short: "the green texture came out #000000".
@@ -897,6 +913,14 @@ std::string android::driver::SelfTest(const char* reportPath)
     // A textured draw came out wrong: the same frame drawn other ways says which feature it was (Variant).
     // Only then, so that a test that passes is as long as it was.
     if (t.device && ((!ok && t.texturedWrong) || VariantsForced())) DrawVariants(t);
+    // The frame came out wrong and one way the renderer can draw came out right: the driver runs the
+    // game that way, and the launcher says so to the run (DriverSelfTest.Result.form, MW2_DRIVER_FORM).
+    if (!ok && t.texturedWrong && !t.form.empty())
+    {
+        t.report.Line("form=%s", t.form.c_str());
+        ok = true;
+        t.failure.clear();
+    }
     // The last line, and the only one the verdict is read from. Nothing is
     // destroyed: the process ends with the test (DriverTestService).
     if (ok && t.failure.empty()) t.report.Line("result=pass");

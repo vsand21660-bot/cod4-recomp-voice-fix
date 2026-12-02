@@ -112,6 +112,10 @@ namespace vk::pipeline
     // fragment stage and is not a Mali, or as MW2_PIXEL_RECORDS says. Without
     // it each pixel reads its own.
     bool     SubgroupPixelRecords();
+    // The length of set 1's image array: bindings::kImageCount, or
+    // bindings::kSmallerImageCount where the app's self-test found the
+    // driver draws textures only out of a smaller set (MW2_DRIVER_FORM).
+    uint32_t ImageCount();
     // Whether pixel shaders take their float constants as a uniform block the
     // renderer binds at each draw's own (shader::PixelConstants::Uniform, and
     // set 2's third binding): by default where there are no subgroup pixel

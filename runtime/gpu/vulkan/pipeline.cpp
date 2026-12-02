@@ -33,6 +33,7 @@ bool     vk::pipeline::HasExtendedDynamicState() { return false; }
 bool     vk::pipeline::LegacyMode() { return false; }
 bool     vk::pipeline::TextureCompressionBC() { return false; }
 bool     vk::pipeline::SubgroupPixelRecords() { return false; }
+uint32_t vk::pipeline::ImageCount() { return vk::bindings::kImageCount; }
 bool     vk::pipeline::UniformPixelConstants() { return false; }
 bool     vk::pipeline::HostOrderVertices() { return false; }
 bool     vk::pipeline::VertexTexels() { return false; }
@@ -151,6 +152,7 @@ namespace
         bool legacyMode = false;
         bool textureCompressionBC = false;
         bool subgroupPixelRecords = false;
+        uint32_t imageCount = vk::bindings::kImageCount;
         bool uniformPixelConstants = false;
         bool vertexTexels = false;
         bool pixelTexels = false;
@@ -551,15 +553,30 @@ bool vk::pipeline::CreateDevice(void* physicalDevice, uint32_t family,
         properties2.pNext = &limits;
         vkGetPhysicalDeviceProperties2(physical, &properties2);
 
+        // The texture set's length: the most, unless the app's self-test
+        // drew its frame right only with a smaller set
+        // (MW2_DRIVER_FORM=smaller-set, which the launcher sets from that
+        // test; selftest.cpp). Arm's Mali drivers r32p0 to r34p0 sample
+        // zero out of an array of 65,536 images, all of them, and the
+        // game is black (docs/android.md, Mali).
+        const char* form = env::Text("MW2_DRIVER_FORM");
+        g.imageCount = form && std::strcmp(form, "smaller-set") == 0 ? bindings::kSmallerImageCount
+                                                                    : bindings::kImageCount;
+        if (g.imageCount != bindings::kImageCount)
+        {
+            LOGI("vulkan: a texture set of %u images, not %u: the driver's self-test drew no texture out of"
+                 " the larger (MW2_DRIVER_FORM=%s)", g.imageCount, bindings::kImageCount, form);
+            NoteFallback("a texture set of 32,768 images (the driver samples none out of 65,536)");
+        }
         // A layout with an update-after-bind set is held to these limits for
         // every descriptor in it, set 2's included. A stage's resources are
         // what it can reach other than samplers, which that limit leaves out:
         // set 1's images, set 2's two views of the arena, and for the pixel
         // stage the one colour target the renderer draws into. Set 1's pool,
         // samplers and all, counts against what all such pools may hold.
-        constexpr uint32_t kTextures = bindings::kImageCount + bindings::kSamplerCount;
+        const uint32_t kTextures = g.imageCount + bindings::kSamplerCount;
         constexpr uint32_t kArenaViews = 2;
-        constexpr uint32_t kStageResources = bindings::kImageCount + kArenaViews + 1;
+        const uint32_t kStageResources = g.imageCount + kArenaViews + 1;
         const char* missing =
             properties.apiVersion < VK_API_VERSION_1_1 ? "Vulkan 1.1"
             : !indexing.descriptorBindingSampledImageUpdateAfterBind ||
@@ -568,8 +585,8 @@ bool vk::pipeline::CreateDevice(void* physicalDevice, uint32_t family,
             : !supported.shaderSampledImageArrayDynamicIndexing ? "dynamically indexed textures"
             : !drawParameters.shaderDrawParameters ? "shader draw parameters"
             : !indexing.shaderSampledImageArrayNonUniformIndexing ? "non-uniformly indexed textures"
-            : limits.maxPerStageDescriptorUpdateAfterBindSampledImages < bindings::kImageCount ||
-              limits.maxDescriptorSetUpdateAfterBindSampledImages < bindings::kImageCount ||
+            : limits.maxPerStageDescriptorUpdateAfterBindSampledImages < g.imageCount ||
+              limits.maxDescriptorSetUpdateAfterBindSampledImages < g.imageCount ||
               limits.maxPerStageDescriptorUpdateAfterBindSamplers < bindings::kSamplerCount ||
               limits.maxDescriptorSetUpdateAfterBindSamplers < bindings::kSamplerCount ||
               limits.maxPerStageDescriptorUpdateAfterBindStorageBuffers < kArenaViews ||
@@ -657,8 +674,8 @@ bool vk::pipeline::CreateDevice(void* physicalDevice, uint32_t family,
         {
             constexpr uint32_t kTexelViews = 2;
             bool can = properties.limits.maxTexelBufferElements >= (512u << 20) / 16 &&
-                       limits.maxPerStageDescriptorUpdateAfterBindSampledImages >= bindings::kImageCount + kTexelViews &&
-                       limits.maxDescriptorSetUpdateAfterBindSampledImages >= bindings::kImageCount + kTexelViews &&
+                       limits.maxPerStageDescriptorUpdateAfterBindSampledImages >= g.imageCount + kTexelViews &&
+                       limits.maxDescriptorSetUpdateAfterBindSampledImages >= g.imageCount + kTexelViews &&
                        limits.maxPerStageUpdateAfterBindResources >= kStageResources + kTexelViews;
             for (VkFormat format : { VK_FORMAT_R32G32B32A32_SFLOAT, VK_FORMAT_R32G32B32A32_UINT })
             {
@@ -981,7 +998,7 @@ namespace
             textures[i].descriptorType = i == bindings::kSamplers ? VK_DESCRIPTOR_TYPE_SAMPLER
                                                                  : VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
             textures[i].descriptorCount = i == bindings::kSamplers ? bindings::kSamplerCount
-                                                                  : bindings::kImageCount;
+                                                                  : g.imageCount;
             textures[i].stageFlags = both;
             textureFlags[i] = VK_DESCRIPTOR_BINDING_UPDATE_AFTER_BIND_BIT |
                               VK_DESCRIPTOR_BINDING_UPDATE_UNUSED_WHILE_PENDING_BIT |
@@ -1812,6 +1829,7 @@ bool     vk::pipeline::HasExtendedDynamicState() { return g.hasExtendedDynamicSt
 bool     vk::pipeline::LegacyMode() { return g.legacyMode; }
 bool     vk::pipeline::TextureCompressionBC() { return g.textureCompressionBC; }
 bool     vk::pipeline::SubgroupPixelRecords() { return g.subgroupPixelRecords; }
+uint32_t vk::pipeline::ImageCount() { return g.imageCount; }
 bool     vk::pipeline::UniformPixelConstants() { return g.uniformPixelConstants; }
 bool     vk::pipeline::HostOrderVertices()
 {
