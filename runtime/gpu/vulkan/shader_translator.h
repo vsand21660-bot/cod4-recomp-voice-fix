@@ -87,6 +87,10 @@ namespace shader
         uint32_t constantsRead = 0;
         bool addressedConstants = false;
         uint32_t colourMask = 0;            // colour targets a pixel shader writes
+        // The components of each of those it computes, a bit each (x is bit 0), over every export
+        // the program has, literal 0 and 1 not counted: 8 alone is a program that writes an alpha
+        // and no colour.
+        uint8_t colourComponents[4]{};
         bool writesDepth = false;
         // A pixel shader with a kill instruction of its own: it decides which
         // pixels there are even where nothing it computes is kept.

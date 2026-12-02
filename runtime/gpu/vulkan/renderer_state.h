@@ -910,6 +910,8 @@ namespace vk::renderer::detail
         uint64_t keptStale = 0, keptEmptied = 0;
         uint32_t arenaPeak = 0;
         uint64_t vertsTraced = 0, vertsMatched = 0;
+        // Draws made with the title's alpha function though its alpha test was off (AlphaFunction).
+        uint64_t alphaOnlyPrepasses = 0, alphaOnlyDepthWrites = 0, alphaOnlyStencil = 0, alphaOnlyBlended = 0;
         uint64_t passFrames = 0;
         std::vector<std::string> targetSummary;   // the report outlives the images
         uint64_t depthResolves = 0, resolveImagesMade = 0;
@@ -938,6 +940,7 @@ namespace vk::renderer::detail
         // Which mesh: its first vertex buffer and its index buffer, physical.
         uint32_t vertexAddress = 0, indexAddress = 0;
         uint32_t depthControl = 0, blend = 0, colourMask = 0, modeCntl = 0, colourControl = 0;
+        uint32_t colourInfo = 0, alphaRef = 0, edramMode = 0;
         // Fingerprints: the float windows and fetch constants as the register
         // file holds them, a sample of the vertex windows and indices read.
         uint64_t vertexConstants = 0, pixelConstants = 0, fetchConstants = 0;
@@ -951,6 +954,7 @@ namespace vk::renderer::detail
         uint64_t id = 0;
         uint32_t version = 0;      // times its image was staged; 0 for a resolve's
         bool resolved = false;     // a resolve's copy rather than guest memory
+        uint32_t words[6]{};       // the fetch constant as the title set it
     };
     // Null when no flash hunt is keeping frames.
     DrawRecord* BeginDrawRecord(const gpu::RegisterFile& r, uint64_t vertexShader,

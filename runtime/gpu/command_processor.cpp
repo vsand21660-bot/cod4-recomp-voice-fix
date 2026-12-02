@@ -158,6 +158,7 @@ namespace
         std::unordered_set<uint64_t> shadersSeen;
 
         uint64_t swapsParsed = 0;         // PM4_XE_SWAP packets met
+        uint32_t frameDraws = 0;          // draw packets since the last swap (MW2_TRACE_CC)
         // A frame's cost as the consumer sees it, swap to swap: its own CPU
         // time, and the wall clock. A frame over a vertical blank's worth
         // waits for the next one, so the spread says more than the average.
@@ -630,6 +631,47 @@ namespace
                  memory ? "memory" : "register", address, mask, info & 7, reference, current());
     }
 
+    // MW2_TRACE_CC=1: every packet that changes RB_COLORCONTROL in the two frames from
+    // MW2_TRACE_CC_AFTER, with the number of draws before it in the frame.
+    void TraceColourControl(const char* what, uint32_t before, uint32_t header, int depth)
+    {
+        if constexpr (diag::kOn)
+        {
+            static const bool trace = diag::Flag("MW2_TRACE_CC");
+            static const uint64_t after = diag::Number("MW2_TRACE_CC_AFTER", 3000);
+            if (!trace || !what || g.swapsParsed < after || g.swapsParsed >= after + 2) return;
+            const uint32_t now = g.registers[gpu::RB_COLORCONTROL];
+            if (now != before)
+            {
+                std::fprintf(stderr, "cc: frame %llu, %u draws in: %s depth %d header %08X: %08X -> %08X\n",
+                             (unsigned long long)g.swapsParsed, g.frameDraws, what, depth, header, before, now);
+                std::fflush(stderr);
+            }
+        }
+    }
+
+    // MW2_TRACE_REGS=<from>:<to>: every write to a register below the constant windows made
+    // between those draws of the frame MW2_TRACE_CC_AFTER names, as the registers hold it after.
+    void TraceRegisters(const char* what, uint32_t first, uint32_t count, int depth)
+    {
+        if constexpr (diag::kOn)
+        {
+            static const char* window = diag::Text("MW2_TRACE_REGS");
+            static const uint64_t after = diag::Number("MW2_TRACE_CC_AFTER", 3000);
+            if (!window || g.swapsParsed != after) return;
+            static const uint32_t from = uint32_t(std::strtoul(window, nullptr, 10));
+            static const uint32_t to = [&] {
+                const char* colon = std::strchr(window, ':');
+                return colon ? uint32_t(std::strtoul(colon + 1, nullptr, 10)) : 0u;
+            }();
+            if (g.frameDraws < from || g.frameDraws >= to) return;
+            for (uint32_t i = 0; i < count && first + i < 0x4000; i++)
+                std::fprintf(stderr, "reg: draw %u %s depth %d %04X = %08X\n", g.frameDraws, what, depth,
+                             first + i, g.registers[first + i]);
+            std::fflush(stderr);
+        }
+    }
+
     // A type-3 packet. `count` is its payload in dwords.
     void ExecuteType3(Source& s, uint32_t header, uint32_t count, int depth)
     {
@@ -664,6 +706,7 @@ namespace
         // What a handler consumed is measured rather than declared: one that read
         // past its own packet would shift everything after it.
         const uint32_t before = s.remaining;
+        const uint32_t colourControlBefore = g.registers[gpu::RB_COLORCONTROL];
         switch (opcode)
         {
         case PM4_INDIRECT_BUFFER:
@@ -843,6 +886,7 @@ namespace
             const uint32_t kind  = (offsetType >> 16) & 0xFF;
             if (kind >= 5) break;
             WriteRegisters(kConstantWindows[kind] + index, count - 1, s);
+            TraceRegisters("SET_CONSTANT", kConstantWindows[kind] + index, count - 1, depth);
             break;
         }
 
@@ -935,6 +979,10 @@ namespace
         default:
             break;
         }
+        TraceColourControl(opcode == PM4_INDIRECT_BUFFER || opcode == PM4_INDIRECT_BUFFER_PFD ? nullptr : OpcodeName(opcode),
+                           colourControlBefore, header, depth);
+        if (opcode == PM4_DRAW_INDX || opcode == PM4_DRAW_INDX_2) g.frameDraws++;
+        if (opcode == PM4_XE_SWAP) g.frameDraws = 0;
         const uint32_t used = before - s.remaining;
         if (used < count) s.Skip(count - used);
     }
@@ -978,9 +1026,12 @@ namespace
                 // is fed.
                 const uint32_t base = header & 0x7FFF;
                 const bool one = (header & 0x8000) != 0;
+                const uint32_t colourControlBefore = g.registers[gpu::RB_COLORCONTROL];
                 if (!one) WriteRegisters(base, payload, s);
                 else
                     for (uint32_t i = 0; i < payload; i++) WriteRegister(base, s.Next());
+                TraceColourControl("type 0 run", colourControlBefore, header, depth);
+                if (!one) TraceRegisters("type 0 run", base, payload, depth);
                 break;
             }
             case 1:
@@ -988,8 +1039,12 @@ namespace
                 // Two register indices packed into the header.
                 const uint32_t first  = header & 0x7FF;
                 const uint32_t second = (header >> 11) & 0x7FF;
+                const uint32_t colourControlBefore = g.registers[gpu::RB_COLORCONTROL];
                 WriteRegister(first, s.Next());
                 WriteRegister(second, s.Next());
+                TraceColourControl("type 1 pair", colourControlBefore, header, depth);
+                TraceRegisters("type 1", first, 1, depth);
+                TraceRegisters("type 1", second, 1, depth);
                 break;
             }
             case 2:
