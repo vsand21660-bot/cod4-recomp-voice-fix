@@ -695,6 +695,16 @@
 #define T_AimAssist_UpdateInput 82118E40   // (input, output)
 #define T_DATA_AimAssistStatePtr  0x82794428u
 #define T_AIMASSIST_FOV_SCALE     T_AIM_TURN_RATE_SCALE
+// The part of it that turns the view by the right stick, as Advanced
+// Warfare's (the third thing it calls; (input, output), the stick the pitch
+// axis at +12 of the input and the yaw axis at +24, the angles in the output
+// at +0 and +4, the rate it works up left in the aim assist state at +288 and
+// +292). The opening of Loki asks the player for the right stick in a
+// scripted struggle ("Use RS to aim and RT to fire"), which a finger's angle
+// does not answer (C0131). The multiplayer's executable was not looked at.
+#define T_AimAssist_TurnByStick 82117E78   // (input, output)
+#define T_AIM_INPUT_PITCH_AXIS    12u
+#define T_AIM_INPUT_YAW_AXIS      24u
 
 // Not derived for this title: the code that reads each of these checks for zero.
 #define T_DATA_DeviceTable        0u
@@ -2696,6 +2706,15 @@
 #define T_AimAssist_UpdateInput 820C4CF8
 #define T_DATA_AimAssistState     0x82515F90u
 #define T_AIMASSIST_FOV_SCALE     288u
+// The part of it that turns the view by the right stick, as Advanced
+// Warfare's: sub_820C4088, the same shape (the stick the pitch axis at +12
+// of the input and the yaw axis at +24, the angles in the output at +0 and
+// +4, the rate it works up left in the aim assist state at +300 and +304).
+// Hunter Killer's vehicle is turned by the stick, which a finger's angle
+// does not turn (mw3#31).
+#define T_AimAssist_TurnByStick 820C4088   // (input, output)
+#define T_AIM_INPUT_PITCH_AXIS    12u
+#define T_AIM_INPUT_YAW_AXIS      24u
 #define T_CL_ControllerOf       82135AA0
 #define T_Gamepad_Settings      8212E3C8
 // A map pack's animation trees and streamed files, as the multiplayer's
