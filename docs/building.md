@@ -488,13 +488,14 @@ runner has none of it.
     cmake -S tests -B build-tests -G Ninja
     cmake --build build-tests && ctest --test-dir build-tests --output-on-failure
 
-The gate is Linux (WSL on a Windows machine): all 17 tests pass there with
-`cmake -S . -B build-tests -G Ninja -DMW2_TESTS_ONLY=ON` and clang 18. The same
-configure cross-built with `cmake/mingw-w64.cmake` on Windows does not build
-`kernel_memory_test`, `kernel_files_test`, `kernel_input_test` and
-`kernel-input-scripted` (`setenv`, `unsetenv` and other POSIX calls the tests
-use are not in the mingw headers), and its tests need llvm-mingw's
-`libc++.dll`, `libunwind.dll` and `libwinpthread-1.dll` beside them to start.
+The gate is Linux (WSL on a Windows machine), and both entry points build and
+pass on Windows as well, cross-built or native with `cmake/mingw-w64.cmake`
+(llvm-mingw): `-DMW2_TESTS_ONLY=ON` registers 27 tests and `cmake -S tests`
+36, all passing. Every check is linked `-static` there, so none needs
+llvm-mingw's `libc++.dll`, `libunwind.dll` or `libwinpthread-1.dll` beside it
+or on the `PATH`. What the mingw headers lack is the test's own: a `setenv`
+and `unsetenv` over `_putenv_s` in `kernel_input_test`, and the file test's
+`"fd:<n>"` image sources (the phone's) left to the platforms that take them.
 
 Both entry points build the same five targets from `tests/CMakeLists.txt`
 ([.github/workflows/tests.yml](../.github/workflows/tests.yml), which runs them

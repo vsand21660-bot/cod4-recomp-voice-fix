@@ -11,6 +11,12 @@
 #endif
 #include <cassert>
 
+#ifdef _WIN32
+// The mingw headers have neither; _putenv_s with an empty value removes a variable.
+static int setenv(const char* name, const char* value, int) { return _putenv_s(name, value); }
+static int unsetenv(const char* name) { return _putenv_s(name, ""); }
+#endif
+
 PPC_FUNC(__imp__XamInputGetState);
 PPC_FUNC(__imp__XamInputGetCapabilities);
 PPC_FUNC(__imp__XamInputSetState);
