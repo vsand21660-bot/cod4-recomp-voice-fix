@@ -1,7 +1,7 @@
 [![Latest release](https://img.shields.io/github/v/release/yassinsolim/cod4-recomp?label=release)](https://github.com/yassinsolim/cod4-recomp/releases/latest) [![Downloads](https://img.shields.io/github/downloads/yassinsolim/cod4-recomp/total?label=downloads)](https://github.com/yassinsolim/cod4-recomp/releases) [![Join our Discord](https://img.shields.io/badge/Discord-join%20our%20server-5865F2?logo=discord&logoColor=white)](https://yassin.app/discord) **Help, news and requests: [join our Discord](https://yassin.app/discord).**
 
 # CoD4 Recompiled: Call of Duty 4: Modern Warfare on Android
-[![Call of Duty 4 running natively on an AYN Thor: the opening of Crew Expendable](docs/media/cod4-cutscene.webp)](https://github.com/yassinsolim/cod4-recomp/releases/latest)
+[![Call of Duty 4 running natively on an AYN Thor: the opening of Crew Expendable](docs/media/cod4-cutscene.avif)](https://github.com/yassinsolim/cod4-recomp/releases/latest)
 
 *Recorded on an AYN Thor, played from the author's own disc: the opening of Crew Expendable, 119 FPS on average (the app's own counter, top left).*
 
