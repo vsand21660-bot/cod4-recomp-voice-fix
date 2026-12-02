@@ -3,7 +3,7 @@
 # CoD4 Recompiled: Call of Duty 4: Modern Warfare on Android
 [![Call of Duty 4 running natively on an AYN Thor: the opening of Crew Expendable](docs/media/cod4-cutscene.avif)](https://github.com/yassinsolim/cod4-recomp/releases/latest)
 
-*Recorded on an AYN Thor, played from the author's own disc: the opening of Crew Expendable, 119 FPS on average (the app's own counter, top left).*
+*Recorded on an AYN Thor, played from the author's own disc: the opening of Crew Expendable, 120 FPS on average (the app's own counter, top left).*
 
 A native Android port of *Call of Duty 4: Modern Warfare*, recompiled from
 **your own Xbox 360 disc**: the campaign and multiplayer in one app. It is not

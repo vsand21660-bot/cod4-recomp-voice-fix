@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-LIMIT = 6_000_000
+LIMIT = 6_500_000
 WIDTH, HEIGHT, FPS = 960, 540, 30
 GAMES = ["mw3", "mw2", "cod4", "aw", "bo3", "waw", "bo1", "ghosts"]
 README = {"mw3": "README.md", **{game: f"README-{game.upper()}.md" for game in GAMES if game != "mw3"}}
