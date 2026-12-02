@@ -691,3 +691,26 @@ round 1. The Flip 2 was not run again. The Thor was left as found.
      write would be one of the XMsg requests, **not traced**). To do:
      find the write, keep what is earned in the player's folder with the
      date, show a line over the game, and list them in the app.
+7. Looking by touch through the view hook (2 December 2026): not hooked. The
+   same function was found in both executables by the shape that found World at
+   War's (a scan of the recompiled trees, `D:\recomp\WawTouchLook\scratch\find_pattern2.py`,
+   not in the repository; nothing was run on a device): campaign `sub_82139268`,
+   called by `CL_GamepadMove` (`sub_823EBC58`);
+   multiplayer `sub_82167BD8`. Input +4 and +16 are the angles and the local client
+   is at +44 (the default of `mouse_look.cpp`); the aim assist states are 3760 bytes
+   a client, at `8275C260` (campaign) and `827CF260` (multiplayer). What it needs:
+   - the zoom factor's offset: the turn rates (campaign `sub_82137E68`,
+     multiplayer `sub_82166CD0`) multiply by the word at +172 of the state and blend
+     by +180, read from the code, **not verified** (the `look:` line's `zoom` is the check);
+   - a second path: the campaign's `CL_GamepadMove` calls `sub_82138A00` (same input and
+     output; it copies a saved state) instead of `sub_82139268` when a dvar (the value at
+     +24) is not zero and the word at +40 of the client is not 2; what that mode is has
+     to be read, or a finger falls back to the stick there;
+   - the Sensitivity option is a dvar here (`lfs 24(dvar)`, else `sub_823C04A0`'s +12),
+     not +4 of the controller's settings, so `T_Gamepad_Settings` does not fit and the
+     Windows mouse would stay on the stick (a finger on a phone does not need it);
+   - Black Ops has `getnormalizedcameramovement` in its script table: a scene that
+     turns by the stick (as Advanced Warfare's rail guns) may need
+     `T_AimAssist_TurnByStick` (the first function of the turn rates is the candidate);
+   - a run: Black Ops' disc image is 7.3 GB and the Flip 2 has 9.3 GB free, so it
+     takes the disc image alone.
