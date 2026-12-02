@@ -408,8 +408,21 @@
         }
       ],
       "rank": 20,
-      "note": "Experimental; for a Mali whose own driver fails the app's test frame. On a Galaxy A35 (Mali-G68 MC5, Android 17) the phone's own driver (r38p1, Vulkan 1.3.219) failed it (white blended over red came out black) and this one passed it (PanVK 27.0.0-devel, Vulkan 1.4.363). Nobody has played a game on it: the passed test is all that is known (MW2 0.1.14 log, mw2-recomp #2).",
-      "reports": []
+      "note": "Experimental; for a Mali whose own driver fails the app's test frame. On a Galaxy A35 (Mali-G68 MC5, Android 17) the phone's own driver (r38p1, Vulkan 1.3.219) failed it (white blended over red came out black) and this one passed it (PanVK 27.0.0-devel, Vulkan 1.4.363) (MW2 0.1.14 log, mw2-recomp #2). On a Mali-G57 it draws the game grey, without colour (below).",
+      "reports": [
+        {
+          "gpus": [
+            {
+              "vendor": "mali",
+              "from": 57,
+              "to": 57
+            }
+          ],
+          "game": "*",
+          "result": "broken",
+          "source": "the project's K56 (Mali-G57): Advanced Warfare's intro grey without colour where the phone's own driver (r41p0) draws it in colour, 2 Dec 2026; a player's Mali-G57 MC2 drew grey on it too (Discord C0130)"
+        }
+      ]
     }
   ],
   "system": [
