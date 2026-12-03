@@ -1649,9 +1649,21 @@ Measured, the build before against the build after:
   prime core: 1.063 µs a draw and 5.38 ms a frame at the least of 26 passes.
   The app before the cuts was built before the replay existed, so it has no
   figure there.
-- **Windows' time** is not settled: at the least of each build's passes the
-  five windows came out between 3% more and 12% less, as the PC's other work
-  fell, and the last set was taken with a game on the same graphics card.
+- **Windows' time**, on an i9-14900KF, the two builds in adjacent pairs (six a
+  window, the order swapped from pair to pair, eight passes a run after the
+  first, the graphics chip under 10% by `nvidia-smi` before each run). The
+  first set was taken with the PC's other processors 87% busy with builds, so
+  with the thread held to an E-core: on a P-core, whose second thread was
+  never free, a pass took twice its quiet time and varied by a quarter.
+  Modern Warfare 3's Survival: 7.01 ms a frame and 1.386 µs a draw before,
+  6.32 and 1.250 after, 9.6% less by the pairs' median pass (2.4 to 14.6 over
+  the six pairs); its campaign 8.34 and 1.602 to 7.52 and 1.444, 10.0% less
+  (7.1 to 15.0); Advanced Warfare 1.51 and 1.550 to 1.26 and 1.297, 10.5% less
+  (0.8 to 19.4); Black Ops III 2.19 and 2.133 to 2.06 and 2.005, 5.7% less
+  (0.2 to 23.1); World at War 3.04 and 1.815 to 3.10 and 1.850, no change
+  (5.2% less to 5.4% more, the build after lower in two pairs of six). The
+  timings before these were of single runs on a busy PC and said nothing
+  (between 3% more and 12% less).
 
 So a draw costs the thread a tenth less on a phone, not the fifth that was
 aimed at. What is left, in % of the consumer in play on the Thor: the index
