@@ -80,6 +80,9 @@ class MainActivity : AppCompatActivity() {
     /** Whether the guided setup was opened by itself since this launcher started: it is not put in front of a player twice. */
     private var setupOpened = false
 
+    /** The guided setup was asked for by itself in this launcher instance and may be waiting for the graphics check or its screen. */
+    private var setupRequested = false
+
     /** The guided setup (SetupActivity): its last screen's Play comes back here, to the one way a run is started. */
     private val setup = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == RESULT_OK) launch(firstTitle)
@@ -615,33 +618,36 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * The one screen for a phone that cannot run the game: the chip and the driver, the feature that is missing,
-     * that no setting or driver adds it, and what the games need. Continue anyway lets the player on, for a
-     * verdict may be wrong; it is remembered for this app, catalogue and system build.
+     * The one screen for a phone that cannot run the game: what no setting or driver can change and what the games
+     * need, then the chip, the driver and the missing feature. Continue anyway lets the player on, for a verdict may
+     * be wrong; it is remembered for this app, catalogue and system build. The buttons are in the scrolling body and not
+     * in the dialog's own bar: at the largest font in landscape that bar stacks three buttons and cuts two off (K56,
+     * font scale 2.0).
      */
     private fun showGraphicsScreen(found: GraphicsPreflight.Found, next: (() -> Unit)?) {
         if (graphicsDialog?.isShowing == true) return
         DriverAuto.log(this, "first-screen check: the screen is shown (${found.missing})")
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(R.string.graphics_check_title)
-            .setMessage(getString(R.string.graphics_check_message, found.chip, found.driver, found.missing))
-            .setPositiveButton(R.string.graphics_check_continue) { _, _ ->
-                graphicsContinued = true
-                prefs.graphicsCheckContinued = graphicsKey
-                DriverAuto.log(this, "first-screen check: the player continues anyway (${found.missing})")
-                next?.invoke()
-                releaseUpdateNotice()
-            }
-            .setNeutralButton(R.string.share_log, null)
-            .setNegativeButton(R.string.close, null)
+        graphicsDialog = ScrollDialog.show(
+            this,
+            R.string.graphics_check_title,
+            getString(R.string.graphics_check_message, found.chip, found.driver, found.missing),
+            listOf(
+                ScrollDialog.Action(R.string.graphics_check_continue, bold = true) {
+                    graphicsContinued = true
+                    prefs.graphicsCheckContinued = graphicsKey
+                    DriverAuto.log(this, "first-screen check: the player continues anyway (${found.missing})")
+                    next?.invoke()
+                    releaseUpdateNotice()
+                },
+                // Sharing leaves the screen up.
+                ScrollDialog.Action(R.string.share_log, dismisses = false) {
+                    LogShare.share(this, LogSummary.whole(this, safely("") { NativeBridge.nativeLogTail() }))
+                },
+                ScrollDialog.Action(R.string.close),
+            ),
             // Closed without Continue anyway: the launcher is as it was, and says what it is waiting for no more.
-            .setOnDismissListener { refresh() }
-            .show()
-        graphicsDialog = dialog
-        // Sharing leaves the screen up.
-        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-            LogShare.share(this, LogSummary.whole(this, safely("") { NativeBridge.nativeLogTail() }))
-        }
+            onDismiss = { refresh() },
+        )
     }
 
     private var pendingStart: (() -> Unit)? = null
@@ -820,7 +826,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** The guided setup, after the first screen's graphics check has had its say (afterGraphicsCheck): the disc step is the one it spares a player. */
-    private fun openSetup() = afterGraphicsCheck { setup.launch(Intent(this, SetupActivity::class.java)) }
+    private fun openSetup() = afterGraphicsCheck {
+        setupOpened = true
+        setup.launch(Intent(this, SetupActivity::class.java))
+    }
 
     /** The large button's two lines: what it does, and under it, smaller, what that is. */
     private fun largeButton(first: String, second: String) {
@@ -976,8 +985,9 @@ class MainActivity : AppCompatActivity() {
             return true
         }
         showSetup(step)
-        if (!prefs.setupFinished && !setupOpened) {
-            setupOpened = true
+        // Asked for once for each launcher; it is opened (setupOpened, kept across a recreation) when the graphics check lets it.
+        if (!prefs.setupFinished && !setupOpened && !setupRequested) {
+            setupRequested = true
             openSetup()
         }
         return false

@@ -360,16 +360,16 @@ class BuildActivity : AppCompatActivity() {
     private fun showToolsDialog(tools: ToolsHelp.State) {
         val what = if (tools == ToolsHelp.State.STUCK_FAILED) getString(R.string.tools_stuck_failed, ToolchainInstall.refused(this).orEmpty())
         else getString(R.string.tools_stuck_unanswered)
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(R.string.tools_stuck_title)
-            .setMessage(what + "\n\n" + getString(R.string.tools_by_hand_steps))
-            .setPositiveButton(R.string.tools_try_again) { _, _ -> pressTools(ToolsHelp.Button.TRY_AGAIN, tools) }
-            .setNeutralButton(R.string.tools_open_install_settings, null)
-            .setNegativeButton(R.string.tools_install_by_hand, null)
-            .show()
-        toolsDialog = dialog
-        // These two leave the dialog up: the player comes back to it from Settings or the browser.
-        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { pressTools(ToolsHelp.Button.OPEN_SETTINGS, tools) }
-        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener { pressTools(ToolsHelp.Button.BY_HAND, tools) }
+        // The two that leave the dialog up: the player comes back to it from Settings or the browser.
+        toolsDialog = ScrollDialog.show(
+            this,
+            R.string.tools_stuck_title,
+            what + "\n\n" + getString(R.string.tools_by_hand_steps),
+            listOf(
+                ScrollDialog.Action(R.string.tools_try_again, bold = true) { pressTools(ToolsHelp.Button.TRY_AGAIN, tools) },
+                ScrollDialog.Action(R.string.tools_open_install_settings, dismisses = false) { pressTools(ToolsHelp.Button.OPEN_SETTINGS, tools) },
+                ScrollDialog.Action(R.string.tools_install_by_hand, dismisses = false) { pressTools(ToolsHelp.Button.BY_HAND, tools) },
+            ),
+        )
     }
 }
