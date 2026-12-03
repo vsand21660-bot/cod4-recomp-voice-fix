@@ -330,14 +330,16 @@ object DriverSelfTest {
             } catch (_: Throwable) {
                 null
             }
-            if (record != null) {
+            val timeUp = SystemClock.elapsedRealtime() >= until
+            // A record the system has not yet put a reason to is waited for like one that is not there.
+            if (record != null && (timeUp || record.reason != ApplicationExitInfo.REASON_UNKNOWN)) {
                 val end = endOf(record.reason, record.status)
                 // A record written before the low-memory killer's word of it reads "killed by a signal, signal 9".
                 val status = if (record.reason == ApplicationExitInfo.REASON_SIGNALED) ", signal ${record.status}" else ""
                 return end to "the system's record: ${DeviceInfo.reason(record.reason)}$status" +
                     (record.description?.let { ", \"$it\"" } ?: "")
             }
-            if (SystemClock.elapsedRealtime() >= until) return null
+            if (timeUp) return null
             Thread.sleep(100)
         }
     }
