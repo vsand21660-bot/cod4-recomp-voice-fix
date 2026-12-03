@@ -384,8 +384,21 @@
         }
       ],
       "rank": 10,
-      "note": "Experimental; never run by this project on a Mali. On a Galaxy A35 (Mali-G68, Android 17) it passed the app's test frame, then could not make a swapchain for the screen (MW2 0.1.14 log, mw2-recomp #2).",
-      "reports": []
+      "note": "Experimental. It passes the app's test frame, then cannot make a swapchain for the screen (vkCreateSwapchainKHR failed -1000072003): on the project's K56 (Mali-G57, r41p0), a Galaxy A35 (Mali-G68, mw2-recomp #2) and players' Mali-G52, G76 and G77 (below). The driver self-test now makes a swapchain too and fails such a driver.",
+      "reports": [
+        {
+          "gpus": [
+            {
+              "vendor": "mali",
+              "from": 52,
+              "to": 77
+            }
+          ],
+          "game": "*",
+          "result": "broken",
+          "source": "the project's K56 (Mali-G57, r41p0): MW3 0.1.7, self-test passed, then `vkCreateSwapchainKHR failed (-1000072003)`, 2 Dec 2026; a Galaxy A35 (Mali-G68 r38p1, mw2-recomp #2), Mali-G52 (mw3 #44), G76 (aw #25, Discord C0208) and G77 (waw #4) players' logs, the same line"
+        }
+      ]
     },
     {
       "id": "panvk-kbase-27.0.0-r10-jimvulkan",

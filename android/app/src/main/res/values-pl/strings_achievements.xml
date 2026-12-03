@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Polish, translated from values/strings_achievements.xml: the same format placeholders and escapes (LocaleResourcesTest checks them). -->
+<resources>
+    <string name="entry_achievements">Osiągnięcia</string>
+    <string name="achievements_title">Osiągnięcia</string>
+    <string name="achievements_detail">Które osiągnięcia gry zdobyłeś, kiedy i co zostało. Są zapisywane na tym urządzeniu, w folderze achievements w folderze gry.</string>
+    <string name="achievements_summary">%1$d z %2$d · %3$d z %4$d G</string>
+    <string name="achievements_none">Uruchom grę raz, aby wyświetlić listę jej osiągnięć.</string>
+    <string name="achievements_empty">Ta gra nie ma osiągnięć.</string>
+    <string name="achievement_secret">Tajne osiągnięcie</string>
+    <string name="achievement_secret_hint">Graj dalej, aby dowiedzieć się, jak je zdobyć.</string>
+    <string name="achievement_earned">Zdobyte</string>
+    <string name="achievement_earned_on">Zdobyte: %1$s</string>
+    <string name="achievement_unlocked">Osiągnięcie odblokowane</string>
+    <string name="achievement_popups">Powiadomienia o osiągnięciach</string>
+    <string name="achievement_popups_hint">Ramka u góry obrazu gry na kilka sekund za każdym razem, gdy gra przyzna ci osiągnięcie. Osiągnięcia są zapisywane niezależnie od tego, czy ramka jest pokazywana.</string>
+    <string name="achievement_sound">Dźwięk osiągnięć</string>
+    <string name="achievement_sound_hint">Krótki dzwonek po zdobyciu osiągnięcia. Rozbrzmiewa także przy wyłączonych powiadomieniach.</string>
+</resources>

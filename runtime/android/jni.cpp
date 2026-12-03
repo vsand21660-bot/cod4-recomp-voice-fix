@@ -27,6 +27,8 @@
 #include "../gpu/vulkan/renderer.h"
 #include "../gpu/vulkan/renderer_state.h"
 #include "../console.h"
+#include "../achievements.h"
+#include "../toast.h"
 #include "../adaptive.h"
 #include "../frame_rate.h"
 #include "../live_options.h"
@@ -50,6 +52,8 @@
 #include <cstdio>
 #include <cstring>
 #include <mutex>
+#include <thread>
+#include <utility>
 #include <string>
 #include <vector>
 
@@ -77,6 +81,7 @@ namespace
     jmethodID g_onStatus = nullptr;
     jmethodID g_onNextTitle = nullptr;
     jmethodID g_onNotice = nullptr;
+    jmethodID g_onAchievement = nullptr;
 
     android::Paths g_paths;
     std::atomic<bool> g_started{ false };
@@ -172,6 +177,40 @@ namespace
     // ---- the game thread ---------------------------------------------------
     struct Launch { std::string image, gameRoot; };
 
+    // MW2_ACH_TEST=<id>@<seconds>[,<id>@<seconds>...]: a test harness for the
+    // app's side of the achievements (the popup, the chime, the files the
+    // Achievements screen reads): at that second of the run the title is
+    // taken to have written achievement <id>, as its XGI message does
+    // (kernel/xam.cpp -> achievements::Earned). Switches reach a run only
+    // through a debug build's options.txt, so a player's app never has it.
+    void StartAchievementTest()
+    {
+        const char* spec = env::Text("MW2_ACH_TEST");
+        if (!spec) return;
+        std::vector<std::pair<uint32_t, unsigned>> steps;
+        for (const char* at = spec; *at;)
+        {
+            char* end = nullptr;
+            const unsigned long id = std::strtoul(at, &end, 10);
+            if (end == at || *end != '@') break;
+            const unsigned long seconds = std::strtoul(end + 1, &end, 10);
+            if (id) steps.emplace_back(uint32_t(id), unsigned(seconds));
+            if (*end != ',') break;
+            at = end + 1;
+        }
+        if (steps.empty()) return;
+        std::thread([steps] {
+            unsigned now = 0;
+            for (const auto& [id, seconds] : steps)
+            {
+                if (seconds > now) std::this_thread::sleep_for(std::chrono::seconds(seconds - now));
+                now = std::max(now, seconds);
+                LOGI("android: MW2_ACH_TEST gives achievement %u", id);
+                achievements::Earned(0, id);
+            }
+        }).detach();
+    }
+
     void* GameThread(void* argument)
     {
         std::unique_ptr<Launch> launch(static_cast<Launch*>(argument));
@@ -186,6 +225,7 @@ namespace
         std::snprintf(root, sizeof root, "%s", launch->gameRoot.c_str());
         char* argv[] = { program, image, root, nullptr };
 
+        StartAchievementTest();
         LOGI("android: starting the game from %s", image);
         const int result = mw2::Run(3, argv);
         LOGI("android: the run ended with %d", result);
@@ -260,6 +300,7 @@ MW2_NATIVE(jboolean, nativeInit)(JNIEnv* env, jobject, jstring filesDir, jstring
         g_onStatus = env->GetMethodID(type, "onStatus", "(Ljava/lang/String;)V");
         g_onNextTitle = env->GetMethodID(type, "onNextTitle", "(Ljava/lang/String;Ljava/lang/String;)V");
         g_onNotice = env->GetMethodID(type, "onNotice", "(Ljava/lang/String;)V");
+        g_onAchievement = env->GetMethodID(type, "onAchievement", "(ILjava/lang/String;I)V");
         if (env->ExceptionCheck()) env->ExceptionClear();
         env->DeleteLocalRef(type);
     }
@@ -373,11 +414,15 @@ MW2_NATIVE(jstring, nativeDriverDescription)(JNIEnv* env, jobject)
 }
 
 // The driver self-test (gpu/vulkan/selftest.cpp), in the process the app
-// starts for it: "" when the selected driver drew the test frame right, or
-// what went wrong. `report` is the file its steps are written to.
-MW2_NATIVE(jstring, nativeDriverSelfTest)(JNIEnv* env, jobject, jstring report)
+// starts for it: "" when the selected driver drew the test frame right and
+// made a swapchain on `surface`, or what went wrong. `report` is the file its
+// steps are written to; no surface, no swapchain.
+MW2_NATIVE(jstring, nativeDriverSelfTest)(JNIEnv* env, jobject, jstring report, jobject surface)
 {
-    return FromString(env, android::driver::SelfTest(ToString(env, report).c_str()));
+    ANativeWindow* window = surface ? ANativeWindow_fromSurface(env, surface) : nullptr;
+    const std::string said = android::driver::SelfTest(ToString(env, report).c_str(), window);
+    if (window) ANativeWindow_release(window);
+    return FromString(env, said);
 }
 
 // What the last frame looked at looked like (picture_probe.h): how many have
@@ -930,6 +975,20 @@ MW2_NATIVE(void, nativeRunConsoleCommand)(JNIEnv* env, jobject, jstring command)
     }
 }
 
+// The achievement popup's picture, drawn by the app (AchievementToast.kt) as
+// android::Achievement asked: ARGB in an int each, which in this byte order
+// is the BGRA toast.h takes, straight alpha as Bitmap.getPixels gives it.
+MW2_NATIVE(void, nativeShowToast)(JNIEnv* env, jobject, jintArray pixels, jint width, jint height)
+{
+    if (!pixels || width <= 0 || height <= 0 || env->GetArrayLength(pixels) != jsize(width) * jsize(height)) return;
+    toast::Picture picture;
+    picture.width = uint32_t(width);
+    picture.height = uint32_t(height);
+    picture.pixels.resize(size_t(width) * size_t(height) * 4);
+    env->GetIntArrayRegion(pixels, 0, jsize(width) * jsize(height), reinterpret_cast<jint*>(picture.pixels.data()));
+    toast::Show(std::move(picture));
+}
+
 // ---- the layer's own state ---------------------------------------------------
 
 namespace
@@ -974,6 +1033,17 @@ void android::Notice(const std::string& text)
     if (!env) return;
     jstring said = FromString(env, text);
     env->CallVoidMethod(g_listener, g_onNotice, said);
+    if (env->ExceptionCheck()) env->ExceptionClear();
+    env->DeleteLocalRef(said);
+}
+
+void android::Achievement(uint32_t id, const std::string& name, uint32_t gamerscore)
+{
+    if (!g_listener || !g_onAchievement) return;
+    JNIEnv* env = Env();
+    if (!env) return;
+    jstring said = FromString(env, name);
+    env->CallVoidMethod(g_listener, g_onAchievement, jint(id), said, jint(gamerscore));
     if (env->ExceptionCheck()) env->ExceptionClear();
     env->DeleteLocalRef(said);
 }

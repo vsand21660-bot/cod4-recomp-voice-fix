@@ -153,6 +153,16 @@ class Prefs(context: Context) {
         get() = store.getBoolean(KEY_SHOW_STATS, true)
         set(value) = store.edit().putBoolean(KEY_SHOW_STATS, value).apply()
 
+    /** The popup an achievement earned in the game shows over its picture (AchievementToast). */
+    var achievementPopups: Boolean
+        get() = store.getBoolean(KEY_ACHIEVEMENT_POPUPS, true)
+        set(value) = store.edit().putBoolean(KEY_ACHIEVEMENT_POPUPS, value).apply()
+
+    /** The short chime that goes with it (AchievementChime). */
+    var achievementSound: Boolean
+        get() = store.getBoolean(KEY_ACHIEVEMENT_SOUND, true)
+        set(value) = store.edit().putBoolean(KEY_ACHIEVEMENT_SOUND, value).apply()
+
     /**
      * Stretch the picture to fill the whole screen (no black bars).
      * The surface is made 16:9 and the display scales it up.
@@ -1120,6 +1130,8 @@ class Prefs(context: Context) {
         val DETAIL_BIASES = intArrayOf(1, 2, 4)
         private const val KEY_TEXTURE_MB = "textureBudgetMB"
         private const val KEY_SHOW_STATS = "showStats"
+        private const val KEY_ACHIEVEMENT_POPUPS = "achievementPopups"
+        private const val KEY_ACHIEVEMENT_SOUND = "achievementSound"
         private const val KEY_FILL_SCREEN = "fillScreen"
         private const val KEY_PICTURE_SHAPE = "pictureShape"
         private const val KEY_60HZ = "prefer60Hz"

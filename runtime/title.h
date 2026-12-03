@@ -1509,6 +1509,17 @@
 #define T_AIM_STATE_ACTIVE        76u
 #define T_AIM_TURN_RATE_SCALE     172u
 
+// The view turned by an angle (mouse_look.cpp), as the campaign's block below
+// has it. AimAssist_UpdateGamePadInput is sub_82167BD8, called by
+// CL_GamepadMove (sub_8224A648), the one path to the view's angles here; the
+// aim assist's states and the turn rate scale are the field of view's above.
+// The Sensitivity option is a dvar in this engine, not the +4 of the
+// controller's settings, so T_Gamepad_Settings is not defined and the Windows
+// mouse is an angle only under MW2_TOUCH_LOOK=1.
+#define T_AimAssist_UpdateInput 82167BD8   // (input, output)
+#define T_DATA_AimAssistState     T_DATA_AimStates
+#define T_AIMASSIST_FOV_SCALE     T_AIM_TURN_RATE_SCALE
+
 // Not derived for this title: the code that reads each of these checks for zero.
 #define T_DATA_DeviceTable        0u
 #define T_DATA_ClientStates       0u
@@ -1668,6 +1679,26 @@
 #define T_AIM_STATE_STRIDE        3760u
 #define T_AIM_STATE_ACTIVE        76u
 #define T_AIM_TURN_RATE_SCALE     172u
+
+// ---- the view turned by an angle (mouse_look.cpp) ----
+// AimAssist_UpdateGamePadInput is sub_82139268, called by CL_GamepadMove
+// (sub_823EBC58): the input has the angles at +4 and +16, the stick's two
+// axes at +8 (pitch) and +20 (yaw), each with its limit after it (+12, +24),
+// and the local client at +44 (mouse_look.cpp's default); the output is the
+// pitch at +0 and the yaw at +4. When a dvar is set and the word at +40 of the
+// client is not 2, CL_GamepadMove calls sub_82138A00 instead, with the same
+// input and output, which turns the view by the stick alone (sub_82138770).
+// Dead Ops Arcade's script reads the right stick (getnormalizedcameramovement,
+// sub_8226FF20) as the usercmd's two signed bytes, so a finger's turn is on
+// the stick as well (T_AimAssist_TurnByStick): the first call of the aim
+// assist, sub_82137E68, is the turn rates, which turn the output by the stick.
+#define T_AimAssist_UpdateInput 82139268   // (input, output)
+#define T_AimAssist_UpdateInputAlt 82138A00   // (input, output)
+#define T_DATA_AimAssistState     T_DATA_AimStates
+#define T_AIMASSIST_FOV_SCALE     T_AIM_TURN_RATE_SCALE
+#define T_AimAssist_TurnByStick 82137E68   // (input, output)
+#define T_AIM_INPUT_PITCH_AXIS    8u
+#define T_AIM_INPUT_YAW_AXIS      20u
 
 // Not derived for this title: the code that reads each of these checks for zero.
 #define T_DATA_DeviceTable        0u
@@ -2747,6 +2778,15 @@
 #define T_AimAssist_TurnByStick 820C4088   // (input, output)
 #define T_AIM_INPUT_PITCH_AXIS    12u
 #define T_AIM_INPUT_YAW_AXIS      24u
+// Hunter Killer's underwater vehicle holds the view to its own nose
+// (vehCam_yawClamp and vehCam_pitchClamp 0.1) and turns by the stick alone:
+// with vehSubmarineControls 2 its controls (sub_82387E78) are the usercmd's
+// pitch and yaw bytes at +0x20 and +0x21, which CL_GamepadMove fills from
+// the right stick before it asks the aim assist for the view. An angle
+// added to the view there is taken back the frame after, so what a scene
+// takes back of a turn is owed to the stick until the scene has turned by
+// it (mouse_look.h, OwedStick; mw3#31).
+#define T_AIM_TURN_OWED           1
 #define T_CL_ControllerOf       82135AA0
 #define T_Gamepad_Settings      8212E3C8
 // A map pack's animation trees and streamed files, as the multiplayer's
@@ -3164,11 +3204,6 @@
 #define T_CLIENT_ORIGIN           437312u       // x, y, z
 #define T_CLIENT_ANGLES           453512u       // pitch, yaw, roll
 
-// The title's SPA, its XEX resource named after the title id, as the image
-// holds it: the presence strings (presence.cpp).
-#define T_DATA_Spa                0x83DA0000u
-#define T_DATA_SpaSize            644933u
-
 #elif !defined(MW2_VERSION_TU0)
 
 #define MW2_TITLE_NAME  "MW2 campaign"
@@ -3260,11 +3295,6 @@
 #define T_CLIENT_ORIGIN           133188u       // x, y, z
 #define T_CLIENT_ANGLES           149388u       // pitch, yaw, roll
 
-// The title's SPA, its XEX resource named after the title id, as the image
-// holds it: the presence strings (presence.cpp).
-#define T_DATA_Spa                0x83E60000u
-#define T_DATA_SpaSize            644933u
-
 #elif defined(MW2_TITLE_MP)
 
 #define MW2_TITLE_NAME  "MW2 multiplayer, disc version"
@@ -3314,10 +3344,6 @@
 #define T_CLIENT_ORIGIN           437312u
 #define T_CLIENT_ANGLES           453512u
 
-// The title's SPA, its XEX resource named after the title id, as the image
-// holds it: the presence strings (presence.cpp).
-#define T_DATA_Spa                0x83D40000u
-#define T_DATA_SpaSize            625298u
 // The first local client's key catchers (Key_SetCatcher, sub_82181B20): bit
 // 0x10 while a menu has the controller (kernel/input.cpp).
 #define T_DATA_KeyCatchers        0x825A1D48u
@@ -3498,10 +3524,6 @@
 #define T_CLIENT_ORIGIN           133188u
 #define T_CLIENT_ANGLES           149388u
 
-// The title's SPA, its XEX resource named after the title id, as the image
-// holds it: the presence strings (presence.cpp).
-#define T_DATA_Spa                0x83E60000u
-#define T_DATA_SpaSize            625298u
 // The key catchers (Key_SetCatcher, sub_8212FA88): bit 0x10 while a menu has
 // the controller (kernel/input.cpp).
 #define T_DATA_KeyCatchers        0x82648ABCu

@@ -691,26 +691,62 @@ round 1. The Flip 2 was not run again. The Thor was left as found.
      write would be one of the XMsg requests, **not traced**). To do:
      find the write, keep what is earned in the player's folder with the
      date, show a line over the game, and list them in the app.
-7. Looking by touch through the view hook (2 December 2026): not hooked. The
-   same function was found in both executables by the shape that found World at
-   War's (a scan of the recompiled trees, `D:\recomp\WawTouchLook\scratch\find_pattern2.py`,
-   not in the repository; nothing was run on a device): campaign `sub_82139268`,
-   called by `CL_GamepadMove` (`sub_823EBC58`);
-   multiplayer `sub_82167BD8`. Input +4 and +16 are the angles and the local client
-   is at +44 (the default of `mouse_look.cpp`); the aim assist states are 3760 bytes
-   a client, at `8275C260` (campaign) and `827CF260` (multiplayer). What it needs:
-   - the zoom factor's offset: the turn rates (campaign `sub_82137E68`,
-     multiplayer `sub_82166CD0`) multiply by the word at +172 of the state and blend
-     by +180, read from the code, **not verified** (the `look:` line's `zoom` is the check);
-   - a second path: the campaign's `CL_GamepadMove` calls `sub_82138A00` (same input and
-     output; it copies a saved state) instead of `sub_82139268` when a dvar (the value at
-     +24) is not zero and the word at +40 of the client is not 2; what that mode is has
-     to be read, or a finger falls back to the stick there;
-   - the Sensitivity option is a dvar here (`lfs 24(dvar)`, else `sub_823C04A0`'s +12),
-     not +4 of the controller's settings, so `T_Gamepad_Settings` does not fit and the
-     Windows mouse would stay on the stick (a finger on a phone does not need it);
-   - Black Ops has `getnormalizedcameramovement` in its script table: a scene that
-     turns by the stick (as Advanced Warfare's rail guns) may need
-     `T_AimAssist_TurnByStick` (the first function of the turn rates is the candidate);
-   - a run: Black Ops' disc image is 7.3 GB and the Flip 2 has 9.3 GB free, so it
-     takes the disc image alone.
+7. Looking by touch through the view hook: **done** (2 December 2026, branch
+   `bo1-touch-look`; bo1-recomp#2, "Camera swipe"). A finger's swipe turns the view by
+   its own angle, as in the other ports.
+   - **The functions**, found by the shape that found World at War's (a scan of the
+     recompiled trees, `D:\recomp\WawTouchLook\scratch\find_pattern2.py`, not in the
+     repository): campaign `sub_82139268`, called by `CL_GamepadMove` (`sub_823EBC58`);
+     multiplayer `sub_82167BD8` (`sub_8224A648`, its one caller). Input +4 and +16 are the
+     angles and +44 the local client (the default of `mouse_look.cpp`); the output is the
+     pitch at +0 and the yaw at +4; the aim states are 3760 bytes a client, at `8275C260`
+     (campaign) and `827CF260` (multiplayer), and the sight's zoom factor is the word at +172
+     (the field of view's `T_AIM_TURN_RATE_SCALE`).
+   - **The second path.** `CL_GamepadMove` calls `sub_82138A00` (same input and output;
+     the stick alone turns the view, through `sub_82138770`) instead of `sub_82139268`
+     when an int dvar is not 0 and the client's word at +40 is not 2 (with a value of 2 or
+     more it also wants the stick past a threshold). Dead Ops Arcade (`zombietron`) takes
+     it, from its start and with no input at all (the one-time log line `look: the title's
+     simple turn (T_AimAssist_UpdateInputAlt) is taking the view`); Operation 40 and Kino
+     der Toten never did in the runs. It is hooked as the first is, and handed the stick
+     (input +8 and +20) at rest while the stick is a finger's turn: Dead Ops Arcade's view
+     turned 143.0000 degrees for 142.9994 added.
+   - **`T_AimAssist_TurnByStick`** is `sub_82137E68` (the turn rates, the first call of the
+     aim assist; the stick's axes are at input +8 for the pitch and +20 for the yaw, each
+     with its limit after it). `getnormalizedcameramovement` (script table `82028A04`,
+     `sub_8226FF20`) hands the script two signed bytes at +6734 and +6735 of the player's
+     client, from the usercmd, which `CL_GamepadMove` does not read back out of the input
+     after the aim assist: the stick is not changed for it.
+   - **The Windows mouse** has no angle of its own: the Sensitivity option is a dvar here
+     (`lfs 24(dvar)`, else `sub_823C04A0`'s +12), not +4 of the controller's settings, so
+     `T_Gamepad_Settings` does not fit and the mouse stays on the stick. `MW2_TOUCH_LOOK=1`
+     (in every hooked executable now) turns the view by the mouse's counts as a finger does.
+   - **Seen on the Thor** (Adreno 740, `tools/touch_look.py`, `com.bo1.recomp.wtl`, own
+     package; evidence `D:\recomp\WawTouchLook\ev\thor-bo1-*`): Operation 40, Kino der
+     Toten and a Nuketown match with six bots: a 2 cm swipe turned 26.04 degrees of the
+     26.04 asked in 2 s, 0.3 s and 0.06 s, both ways, in all three; 1 cm 12.98; 0.1 cm
+     1.34; the first swipe of a run 6.53 asked and 6.53, 6.32 and 6.14 turned; ten there
+     and back left over 0.000 in the campaign and Zombies and 0.811 right, 0.243 down in
+     the match [INFERENCE: something of the title's own, a hit or a respawn]; ten seconds
+     untouched -0.064, 0.000 and 0.000. A fire-held drag of 2 cm left and 1 cm down turned
+     24.46 and 12.19, 24.54 and 12.23, 24.39 and 12.15 (the table's asked values are
+     26.04 and 12.98).
+   - **Seen on Windows** (`MW2_TOUCH_LOOK=1 MW2_LOG_ALL=1`, scripted `turn<dx>/<dy>`;
+     evidence `ev\pc\camp2`, `zomb2`, `bots2`, `doa2`): Operation 40 in play: 1000 counts
+     turned 109.9999 degrees, 300 counts 33.0001, nothing of the title's own added; in a
+     sight (the `zoom` of the log's lines 0.5713) 62.8454 and 18.8533 degrees (the zoom
+     offset +172 is right in the campaign); Kino der Toten: 110.0000, 33.0000, pitch
+     +-33.0000 and a 0.05 s flick of -110.0001; the multiplayer's five scripted turns
+     added 176.0007 for a view that turned 176.0000, the pitch back at 0. TurnByStick
+     was on in the campaign and Zombies runs (the stick's turn put back, `own` 0.0000).
+   - **Open.** (1) The zoom factor while aiming in Zombies and the multiplayer: the
+     scripted left trigger did not zoom (`zoom 1.0000` on Windows and on the Thor, the
+     pistol at the hip in Windows' Kino frames), so the +172 offset is verified in the
+     campaign only; the multiplayer's is the field of view's, not seen in play here. The
+     Thor's campaign aiming rows were not read either (no `look:` line, then 28.40 and
+     8.45 degrees in a scene that moves the view). (2) Dead Ops Arcade: the first three
+     results of `getnormalizedcameramovement` were 0, 0, and none of 105 s of scripted
+     mouse turns made it nonzero, with a finger's path or with the mouse as the stick
+     (a temporary trace, not kept; the frames of a run with no input at all show the same
+     shooting), so whether a finger drives the arcade's aim through that call is **not
+     shown**; what the arcade reads is to be found (`getnormalizedmovement`, the buttons).

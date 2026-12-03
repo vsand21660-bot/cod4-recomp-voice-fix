@@ -96,6 +96,10 @@ namespace android
     // A sentence the player is to read during the run, which the app shows
     // over the game for a few seconds: a mode that cannot go online (signin.h).
     void Notice(const std::string& text);
+    // An achievement just earned (achievements.h): the app draws its popup in
+    // the player's language, hands the picture back (nativeShowToast, toast.h)
+    // and plays its chime. `name` is the title's own, the app's fallback.
+    void Achievement(uint32_t id, const std::string& name, uint32_t gamerscore);
     // The renderer cannot show the game -- no driver opened, the device
     // lacks something the renderer needs, no swapchain: the status above,
     // and the app is told at once (GameActivity.onRendererFailed), which
@@ -253,11 +257,14 @@ namespace android::driver
     // can tell the player instead of silently running on the system's.
     bool CustomDriverFailed();
     // Whether the selected driver can run the renderer (gpu/vulkan/selftest.cpp):
-    // the device made as a run makes it and one frame drawn off screen and
-    // read back. "" when every pixel checked is right, or what went wrong;
-    // each step is written to `reportPath` as it starts. For a process of its
-    // own, which a driver that crashes takes with it.
-    std::string SelfTest(const char* reportPath);
+    // the device made as a run makes it, one frame drawn off screen and
+    // read back, and then a swapchain made on `window` (a window the caller
+    // keeps, one the compositor takes frames from) as the presenter makes
+    // it: a driver that draws and cannot present shows nothing. No window,
+    // no swapchain check. "" when every pixel checked is right, or what went
+    // wrong; each step is written to `reportPath` as it starts. For a
+    // process of its own, which a driver that crashes takes with it.
+    std::string SelfTest(const char* reportPath, ANativeWindow* window);
 }
 
 // ---- performance ----------------------------------------------------------

@@ -243,6 +243,8 @@ class SettingsActivity : AppCompatActivity() {
         })
 
         switch(R.id.stats, prefs.showStats) { prefs.showStats = it }
+        switch(R.id.achievement_popups, prefs.achievementPopups) { prefs.achievementPopups = it }
+        switch(R.id.achievement_sound, prefs.achievementSound) { prefs.achievementSound = it }
         switch(R.id.fill_screen, prefs.fillScreen) { prefs.fillScreen = it }
 
         val textureLabel: TextView = findViewById(R.id.texture_label)

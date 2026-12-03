@@ -204,10 +204,11 @@ object NativeBridge {
 
     /**
      * The driver self-test, on the driver selected, in the process started
-     * for it (DriverSelfTest.kt): "" when the test frame came out right, or
+     * for it (DriverSelfTest.kt): "" when the test frame came out right and a
+     * swapchain could be made on [surface] (null: that is not tried), or
      * what went wrong. Every step is written to the file at [report].
      */
-    external fun nativeDriverSelfTest(report: String): String
+    external fun nativeDriverSelfTest(report: String, surface: android.view.Surface?): String
 
     /**
      * The runtime's last look at a frame of the run (FrameWatch.kt), into
@@ -298,6 +299,13 @@ object NativeBridge {
     /** Feeds a console command into IW4 Cbuf_AddText queue (god, give all, map, etc.) */
     external fun nativeRunConsoleCommand(command: String)
 
+    /**
+     * The achievement popup's picture (AchievementToast.compose, pixels as
+     * AchievementToast.pixels gives them), which the runtime lays over the
+     * game for a few seconds, one at a time. Any thread.
+     */
+    external fun nativeShowToast(pixels: IntArray, width: Int, height: Int)
+
     // ---- the button bits the guest expects ----------------------------------
     // XINPUT_GAMEPAD_*, as runtime/kernel/input.cpp reads them.
     const val UP = 0x0001
@@ -336,6 +344,13 @@ interface NativeListener {
 
     /** A sentence the player is to read during the run: a mode that cannot go online. */
     fun onNotice(text: String)
+
+    /**
+     * The title earned achievement [id] (runtime/achievements.cpp): the app
+     * draws its popup and plays its chime. [name] is the game's own, the
+     * run's language's, for when the app has not the achievement's texts.
+     */
+    fun onAchievement(id: Int, name: String, gamerscore: Int)
 
     /**
      * The title asked for its other executable, by its name on the disc, with

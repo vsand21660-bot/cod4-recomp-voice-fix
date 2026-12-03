@@ -59,6 +59,21 @@ class GameMenu(context: Context, private val host: FrameLayout, private val onCl
         val set: (Int) -> Unit,
     ) : Row
 
+    /**
+     * A line that only tells (the achievements): [label] over [detail], with
+     * [trailing] at its end and a picture at its start when [hasIcon] (the
+     * file in [icon], a grey square where there is none or it is hidden).
+     * Pads and fingers pass over it; it does nothing when taken.
+     */
+    class Info(
+        override val label: String,
+        val detail: String = "",
+        val trailing: String = "",
+        val hasIcon: Boolean = false,
+        val icon: java.io.File? = null,
+        val dimmed: Boolean = false,
+    ) : Row
+
     /** A list of lines under a heading, with a sentence below them when there is one to say. */
     class Page(val title: String, val rows: List<Row>, val note: String = "")
 
@@ -193,7 +208,9 @@ class GameMenu(context: Context, private val host: FrameLayout, private val onCl
                     if (row is Entry) row.run()
                 }
             }
-            line.addView(
+            if (row is Info) {
+                addInfo(line, row)
+            } else line.addView(
                 TextView(context).apply {
                     text = if (row is Choice && row.afterRestart) row.label + " *" else row.label
                     setTextColor(ink)
@@ -219,6 +236,58 @@ class GameMenu(context: Context, private val host: FrameLayout, private val onCl
             list.addView(line, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         select(select)
+    }
+
+    /**
+     * An [Info] row: its picture at the start when it has one, the label
+     * over the detail, and what trails them at the end. A dimmed one is
+     * faint, as a list's locked entries are.
+     */
+    private fun addInfo(line: LinearLayout, row: Info) {
+        val context = host.context
+        val faded = if (row.dimmed) 0.5f else 1f
+        if (row.hasIcon) {
+            val picture = row.icon?.takeIf { it.isFile }?.let { android.graphics.BitmapFactory.decodeFile(it.path) }
+            line.addView(
+                android.widget.ImageView(context).apply {
+                    if (picture != null) setImageBitmap(picture)
+                    else setBackgroundColor(Color.argb(90, 120, 128, 140))
+                    scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+                    alpha = faded
+                },
+                LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(10) },
+            )
+        }
+        val texts = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        texts.addView(TextView(context).apply {
+            text = row.label
+            setTextColor(ink)
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            alpha = faded
+        })
+        if (row.detail.isNotEmpty()) {
+            texts.addView(TextView(context).apply {
+                text = row.detail
+                setTextColor(faint)
+                textSize = 12.5f
+                alpha = faded
+            })
+        }
+        line.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        if (row.trailing.isNotEmpty()) {
+            line.addView(
+                TextView(context).apply {
+                    text = row.trailing
+                    setTextColor(accent)
+                    textSize = 14f
+                    typeface = Typeface.DEFAULT_BOLD
+                    gravity = Gravity.END
+                    alpha = faded
+                },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8); marginEnd = dp(6) },
+            )
+        }
     }
 
     private fun arrow(glyph: String, onClick: () -> Unit): TextView = TextView(host.context).apply {
@@ -277,7 +346,7 @@ class GameMenu(context: Context, private val host: FrameLayout, private val onCl
             is Entry -> row.run()
             // A switch of two values turns over; a longer row has its arrows.
             is Choice -> if (row.values.size == 2) step(row, if (row.index == 0) 1 else -1)
-            null -> Unit
+            is Info, null -> Unit
         }
     }
 
