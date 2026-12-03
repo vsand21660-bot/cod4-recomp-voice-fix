@@ -712,8 +712,8 @@ class GameActivity : AppCompatActivity(), NativeListener {
     }
 
     /**
-     * A minute of one colour from a title whose main thread has not come
-     * round for half of it (FrameWatch.Verdict.STOPPED): the game's own code
+     * A minute of one colour from a title that gave no sign of life for half
+     * of it (FrameWatch.Verdict.STOPPED): the game's own code
      * stopped while starting, which no driver mends. Nothing is written
      * against the driver; the player may start the run again, go on waiting
      * or send the log.
@@ -721,7 +721,7 @@ class GameActivity : AppCompatActivity(), NativeListener {
     private fun showTitleStopped() {
         failureShown = true
         val quiet = pictureLook[7]
-        NativeBridge.nativeLog(true, "title: the game's own code stopped while starting: its main thread has not come round for $quiet s" +
+        NativeBridge.nativeLog(true, "title: the game's own code stopped while starting: it has asked for no controller and read no file for $quiet s" +
             " and what its renderer presents was one colour for 60 s (${frameWatch.counts()}; ${pictureLook[6]} draws);" +
             " not held against the driver [$runDriverId]")
         val dialog = AlertDialog.Builder(this)

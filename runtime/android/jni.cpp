@@ -430,7 +430,7 @@ MW2_NATIVE(jstring, nativeDriverSelfTest)(JNIEnv* env, jobject, jstring report, 
 // been looked at, whether it was one colour, per thousand the samples unlike
 // their neighbours, those of the ground's colour and those unlike their
 // neighbours as at the look before, the brightness, the frame's draws; and
-// the seconds since the title's main thread last came round (title_pulse.h).
+// the seconds since the title's last sign of life (title_pulse.h).
 MW2_NATIVE(void, nativePictureProbe)(JNIEnv* env, jobject, jintArray out)
 {
     if (!out || env->GetArrayLength(out) < 8) return;

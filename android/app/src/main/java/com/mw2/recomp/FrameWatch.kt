@@ -18,9 +18,9 @@ package com.mw2.recomp
  *          and four in five were speckle.
  *   FLAT   [FLAT_LOOKS] looks were judged and every one was a single colour
  *          the game had drawn on.
- *   STOPPED  FLAT's looks from a title whose main thread has not come round
- *          for [STOPPED_SECONDS] seconds or more (the runtime's
- *          title_pulse.h): the game's own code stopped, and its renderer's
+ *   STOPPED  FLAT's looks from a title that has given no sign of life for
+ *          [STOPPED_SECONDS] seconds or more, neither asked for a controller
+ *          nor read a file (the runtime's title_pulse.h): its renderer's
  *          thread goes on presenting the black it was last told to draw. No
  *          driver mends that, so it is put to the player as the game's
  *          (GameActivity.showTitleStopped) and nothing is written against
@@ -75,8 +75,8 @@ class FrameWatch {
     /**
      * One look, as NativeBridge.nativePictureProbe hands it over: [serial]
      * counts the frames looked at (the same serial twice is the same look,
-     * and 0 is none yet); [quiet] is the seconds since the title's main
-     * thread last came round. Returns the verdict so far.
+     * and 0 is none yet); [quiet] is the seconds since the title last asked
+     * for a controller or read a file. Returns the verdict so far.
      */
     fun look(serial: Int, flat: Boolean, isolated: Int, ground: Int, stable: Int, draws: Int, quiet: Int = 0): Verdict {
         if (verdict == Verdict.GOOD || serial <= 0 || serial == lastSerial) return verdict
@@ -109,9 +109,9 @@ class FrameWatch {
         /** A minute of looks. */
         const val FLAT_LOOKS = 120
         /**
-         * Seconds without the title's main thread coming round from which a minute of one colour
-         * is the title's doing: half the minute. A title in play, in a menu or under a film comes
-         * round every frame; one that is loading may not for some seconds.
+         * Seconds without a sign of life from the title from which a minute of one colour is the
+         * title's doing: half the minute. A title in play, in a menu or under a film asks for the
+         * controllers every frame, and one that is loading reads its files.
          */
         const val STOPPED_SECONDS = 30
         /** Per thousand samples unlike all four neighbours. */

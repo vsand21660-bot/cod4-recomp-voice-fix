@@ -216,7 +216,7 @@ object NativeBridge {
      * colour, per thousand the samples unlike all their neighbours, those of
      * the ground's colour and those unlike their neighbours as they were at
      * the look before, the brightness, the frame's draws, and the seconds
-     * since the title's main thread last came round.
+     * since the title last asked for a controller or read a file.
      */
     external fun nativePictureProbe(out: IntArray)
 

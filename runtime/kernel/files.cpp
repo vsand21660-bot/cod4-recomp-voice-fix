@@ -20,6 +20,7 @@
 #include "../env.h"
 #include "../log.h"
 #include "../movie_trace.h"
+#include "../title_pulse.h"
 
 #include <algorithm>
 #include <atomic>
@@ -784,6 +785,9 @@ PPC_FUNC(__imp__NtOpenFile)
 
 PPC_FUNC(__imp__NtReadFile)
 {
+    // A title that reads its files is alive, whatever its main thread is
+    // waiting for (title_pulse.h).
+    title_pulse::Read();
     auto file = std::dynamic_pointer_cast<FileObject>(LookupHandle(ctx.r3.u32));
     auto event = LookupHandleAs<Event>(ctx.r4.u32);
     auto* iosb = GuestPtr<XIoStatusBlock>(ctx.r7.u32);

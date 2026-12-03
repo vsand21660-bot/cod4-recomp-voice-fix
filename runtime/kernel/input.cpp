@@ -780,7 +780,9 @@ PPC_FUNC(__imp__XamInputGetState)
     // The title polls input once a frame from its main thread, which makes this
     // the cheapest place to hand the engine a scripted console command, and
     // what says its main thread still comes round (title_pulse.h).
-    title_pulse::Beat();
+    if (const title_pulse::Round round = title_pulse::Beat(); round.seconds >= title_pulse::kWorthSaying)
+        LOGI("title: its main thread came round after %d s; within that, %d s at the most without a file read",
+             round.seconds, round.still);
     online::Frame();
     console::Pump(ctx, base);
 
