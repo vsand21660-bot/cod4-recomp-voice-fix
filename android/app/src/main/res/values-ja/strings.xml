@@ -702,6 +702,13 @@
     <string name="setup_build_download">ビルドツールをダウンロードできませんでした。インターネット接続を確認してから「再試行」をタップしてください。</string>
     <string name="setup_build_tools_refused">ビルドツールがインストールされていません。「再試行」をタップしてください。Androidから求められたら「設定」をタップし、必要なら「この提供元のアプリを許可」をオンにしてここに戻り、「インストール」をタップしてください。</string>
     <string name="setup_retry">再試行</string>
+    <string name="tools_stuck_title">ビルドツールがインストールされていません</string>
+    <string name="tools_stuck_failed">Androidがビルドツールをインストールしませんでした（%1$s）。端末によっては、インストールの確認が表示されなかったり、答えられなかったりします。ディスクやファイルに問題はありません。</string>
+    <string name="tools_stuck_unanswered">ビルドツールのインストールについてのAndroidの確認が、しばらく回答を待っています。端末によっては、表示されなかったり、答えられなかったりします。ディスクやファイルに問題はありません。</string>
+    <string name="tools_try_again">再試行</string>
+    <string name="tools_open_install_settings">インストール設定を開く</string>
+    <string name="tools_install_by_hand">手動でインストール</string>
+    <string name="tools_by_hand_steps">1. 「手動でインストール」をタップすると、ブラウザーが recomp-toolchain.apk をダウンロードします。\n2. ダウンロードしたファイルを開いて「インストール」をタップし、ここに戻ってください。ビルドは自動で再開します。</string>
     <string name="setup_share_log">ログを共有</string>
     <string name="build_notice_title">ゲームをビルド中</string>
     <string name="build_done_notice">ゲームのビルドが完了しました。タップしてプレイ。</string>
@@ -795,4 +802,7 @@
     <string name="driver_gate_message">アプリがこの端末のグラフィックドライバーで小さなテスト画像を描画しましたが、結果が正しくありませんでした（%1$s）。\n\nゲームは、真っ黒な画面になるか、画面の一部しか表示されない可能性が高いです。原因は端末のグラフィックチップのドライバーで、あなたの操作のせいではありません（%2$s）。\n\n「ログを共有」をタップして私たちに送ってください。このチップでゲームが動くようにするために役立ちます。このままゲームを試すこともできます。</string>
     <string name="driver_gate_try">それでも試す</string>
     <string name="driver_checking">この端末のグラフィックドライバーを確認しています…</string>
+    <string name="graphics_check_title">この端末ではゲームを実行できません</string>
+    <string name="graphics_check_message">どの設定でも、別のグラフィックドライバーでも、ゲームのレンダラーが必要とするものは補えません。ゲームの動作にはSnapdragon 865以上、またはMali-G57以降が必要です。\n\nグラフィックチップ：%1$s\nドライバー：%2$s\n不足：%3$s\n\n判定が誤りだと思う場合は「そのまま続ける」をタップしてください。</string>
+    <string name="graphics_check_continue">そのまま続ける</string>
 </resources>

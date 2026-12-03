@@ -704,6 +704,13 @@
     <string name="setup_build_download">No se pudieron descargar las herramientas de compilación. Revisa tu conexión a internet y luego toca Reintentar.</string>
     <string name="setup_build_tools_refused">Las herramientas de compilación no se instalaron. Toca Reintentar. Cuando Android te lo pida, toca Ajustes y activa Permitir de esta fuente si lo solicita, vuelve aquí y toca Instalar.</string>
     <string name="setup_retry">REINTENTAR</string>
+    <string name="tools_stuck_title">Las herramientas de compilación no están instaladas</string>
+    <string name="tools_stuck_failed">Android no instaló las herramientas de compilación (%1$s). En algunos teléfonos su pregunta de instalación nunca aparece o no se puede responder. No hay ningún problema con tu disco ni con tus archivos.</string>
+    <string name="tools_stuck_unanswered">La pregunta de Android sobre instalar las herramientas de compilación lleva un rato esperando tu respuesta. En algunos teléfonos nunca aparece o no se puede responder. No hay ningún problema con tu disco ni con tus archivos.</string>
+    <string name="tools_try_again">REINTENTAR</string>
+    <string name="tools_open_install_settings">Abrir ajustes de instalación</string>
+    <string name="tools_install_by_hand">Instalar a mano</string>
+    <string name="tools_by_hand_steps">1. Toca Instalar a mano: tu navegador descarga recomp-toolchain.apk.\n2. Abre el archivo descargado y toca Instalar; luego vuelve aquí: la compilación sigue sola.</string>
     <string name="setup_share_log">Compartir registro</string>
     <string name="build_notice_title">Compilando el juego</string>
     <string name="build_done_notice">El juego está compilado. Toca para jugar.</string>
@@ -797,4 +804,7 @@
     <string name="driver_gate_message">La app dibujó una pequeña imagen de prueba con el controlador gráfico de este teléfono y el resultado fue incorrecto (%1$s).\n\nLo más probable es que el juego muestre una pantalla negra, o solo una parte de su imagen. Es el controlador del chip gráfico del teléfono, no algo que hayas hecho tú (%2$s).\n\nToca Compartir registro y envíanoslo para que el juego pueda funcionar en este chip. Aun así, puedes probar el juego tal como está.</string>
     <string name="driver_gate_try">Probar de todos modos</string>
     <string name="driver_checking">Comprobando el controlador gráfico de este teléfono…</string>
+    <string name="graphics_check_title">Este teléfono no puede ejecutar el juego</string>
+    <string name="graphics_check_message">Ningún ajuste ni otro controlador gráfico puede añadir lo que el renderizador del juego necesita aquí. Los juegos necesitan un Snapdragon 865 o superior, o una Mali-G57 o más reciente.\n\nChip gráfico: %1$s\nControlador: %2$s\nFalta: %3$s\n\nSi crees que esto es un error, toca Continuar de todos modos.</string>
+    <string name="graphics_check_continue">Continuar de todos modos</string>
 </resources>

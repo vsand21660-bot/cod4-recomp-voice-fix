@@ -703,6 +703,13 @@
     <string name="setup_build_download">Derleme araçları indirilemedi. İnternet bağlantını kontrol et, sonra Tekrar dene\'ye dokun.</string>
     <string name="setup_build_tools_refused">Derleme araçları yüklenmedi. Tekrar dene\'ye dokun. Android sorarsa Ayarlar\'a dokun, isterse Bu kaynaktan izin ver\'i aç, buraya geri dön ve Yükle\'ye dokun.</string>
     <string name="setup_retry">TEKRAR DENE</string>
+    <string name="tools_stuck_title">Derleme araçları yüklü değil</string>
+    <string name="tools_stuck_failed">Android derleme araçlarını yüklemedi (%1$s). Bazı telefonlarda yükleme sorusu hiç görünmez ya da yanıtlanamaz. Diskinde ve dosyalarında bir sorun yok.</string>
+    <string name="tools_stuck_unanswered">Android\'in derleme araçlarının yüklenmesiyle ilgili sorusu bir süredir yanıtını bekliyor. Bazı telefonlarda hiç görünmez ya da yanıtlanamaz. Diskinde ve dosyalarında bir sorun yok.</string>
+    <string name="tools_try_again">TEKRAR DENE</string>
+    <string name="tools_open_install_settings">Yükleme ayarlarını aç</string>
+    <string name="tools_install_by_hand">Elle yükle</string>
+    <string name="tools_by_hand_steps">1. Elle yükle\'ye dokun: tarayıcın recomp-toolchain.apk dosyasını indirir.\n2. İndirilen dosyayı aç ve Yükle\'ye dokun, sonra buraya dön: derleme kendiliğinden devam eder.</string>
     <string name="setup_share_log">Günlüğü paylaş</string>
     <string name="build_notice_title">Oyun derleniyor</string>
     <string name="build_done_notice">Oyun derlendi. Oynamak için dokun.</string>
@@ -796,4 +803,7 @@
     <string name="driver_gate_message">Uygulama, bu telefonun grafik sürücüsüyle küçük bir test resmi çizdi ve sonuç yanlış çıktı (%1$s).\n\nOyun büyük olasılıkla siyah bir ekran ya da görüntünün yalnızca bir kısmını gösterir. Sorun telefonun grafik çipinin sürücüsünde, senin yaptığın bir şeyde değil (%2$s).\n\n“Günlüğü paylaş”a dokunup bize gönder; böylece oyun bu çipte çalışacak hale getirilebilir. Oyunu yine de olduğu gibi deneyebilirsin.</string>
     <string name="driver_gate_try">Yine de dene</string>
     <string name="driver_checking">Bu telefonun grafik sürücüsü denetleniyor…</string>
+    <string name="graphics_check_title">Bu telefon oyunu çalıştıramıyor</string>
+    <string name="graphics_check_message">Hiçbir ayar ya da başka bir grafik sürücüsü, oyunun işleyicisinin burada ihtiyaç duyduğunu ekleyemez. Oyunlar Snapdragon 865 veya daha iyisini ya da Mali-G57 veya daha yenisini gerektirir.\n\nGrafik çipi: %1$s\nSürücü: %2$s\nEksik: %3$s\n\nBunun yanlış olduğunu düşünüyorsan Yine de devam et\'e dokun.</string>
+    <string name="graphics_check_continue">Yine de devam et</string>
 </resources>

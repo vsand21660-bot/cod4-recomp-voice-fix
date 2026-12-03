@@ -702,6 +702,13 @@
     <string name="setup_build_download">Alat build tidak dapat diunduh. Periksa koneksi internet Anda, lalu ketuk Coba lagi.</string>
     <string name="setup_build_tools_refused">Alat build belum terpasang. Ketuk Coba lagi. Saat Android meminta, ketuk Pengaturan dan aktifkan Izinkan dari sumber ini jika diminta, kembali ke sini, lalu ketuk Pasang.</string>
     <string name="setup_retry">COBA LAGI</string>
+    <string name="tools_stuck_title">Alat build belum terpasang</string>
+    <string name="tools_stuck_failed">Android tidak memasang alat build (%1$s). Di sebagian ponsel, pertanyaan pemasangannya tidak pernah muncul atau tidak bisa dijawab. Tidak ada masalah pada disc atau file Anda.</string>
+    <string name="tools_stuck_unanswered">Pertanyaan Android tentang pemasangan alat build sudah cukup lama menunggu jawaban Anda. Di sebagian ponsel pertanyaan itu tidak pernah muncul atau tidak bisa dijawab. Tidak ada masalah pada disc atau file Anda.</string>
+    <string name="tools_try_again">COBA LAGI</string>
+    <string name="tools_open_install_settings">Buka pengaturan pemasangan</string>
+    <string name="tools_install_by_hand">Pasang manual</string>
+    <string name="tools_by_hand_steps">1. Ketuk Pasang manual: browser Anda mengunduh recomp-toolchain.apk.\n2. Buka file yang diunduh dan ketuk Pasang, lalu kembali ke sini: proses build berlanjut sendiri.</string>
     <string name="setup_share_log">Bagikan log</string>
     <string name="build_notice_title">Membangun game</string>
     <string name="build_done_notice">Game sudah di-build. Ketuk untuk main.</string>
@@ -795,4 +802,7 @@
     <string name="driver_gate_message">Aplikasi menggambar gambar uji kecil dengan driver grafis ponsel ini dan hasilnya salah (%1$s).\n\nGame kemungkinan besar akan menampilkan layar hitam, atau hanya sebagian gambarnya. Ini masalah driver chip grafis ponsel, bukan kesalahanmu (%2$s).\n\nKetuk Bagikan log dan kirimkan ke kami, supaya game bisa dibuat berjalan di chip ini. Kamu tetap bisa mencoba game apa adanya.</string>
     <string name="driver_gate_try">Coba saja</string>
     <string name="driver_checking">Memeriksa driver grafis ponsel ini…</string>
+    <string name="graphics_check_title">Ponsel ini tidak bisa menjalankan game</string>
+    <string name="graphics_check_message">Tidak ada pengaturan atau driver grafis lain yang bisa menambahkan apa yang dibutuhkan renderer game di sini. Game ini membutuhkan Snapdragon 865 atau lebih baik, atau Mali-G57 atau lebih baru.\n\nChip grafis: %1$s\nDriver: %2$s\nTidak ada: %3$s\n\nJika Anda merasa ini keliru, ketuk Lanjutkan saja.</string>
+    <string name="graphics_check_continue">Lanjutkan saja</string>
 </resources>
