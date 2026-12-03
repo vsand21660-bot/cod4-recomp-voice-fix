@@ -524,6 +524,9 @@
     <string name="picture_wrong_title">Is the picture wrong?</string>
     <string name="picture_noise">The game is running, but for 20 seconds its picture has looked like noise.</string>
     <string name="picture_flat">The game is running, but for a minute the screen has been a single colour.</string>
+    <string name="title_stopped_title">The game has stopped</string>
+    <string name="title_stopped_message">The game stopped while it was starting: for a minute the screen has been a single colour, and the game itself has not moved on for %1$d seconds. This is not the graphics driver, and another driver will not help.\n\nStart the game again. If it stops again, send the log.\n\nShare log sends what a bug report needs.</string>
+    <string name="title_stopped_restart">Start again</string>
     <string name="picture_fine">The picture is fine</string>
     <string name="driver_share_label">Import as graphics driver</string>
     <string name="import_driver_link">Import from a link</string>

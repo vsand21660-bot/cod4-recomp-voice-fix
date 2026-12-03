@@ -18,8 +18,15 @@ package com.mw2.recomp
  *          and four in five were speckle.
  *   FLAT   [FLAT_LOOKS] looks were judged and every one was a single colour
  *          the game had drawn on.
+ *   STOPPED  FLAT's looks from a title that has given no sign of life for
+ *          [STOPPED_SECONDS] seconds or more, neither asked for a controller
+ *          nor read a file (the runtime's title_pulse.h): its renderer's
+ *          thread goes on presenting the black it was last told to draw. No
+ *          driver mends that, so it is put to the player as the game's
+ *          (GameActivity.showTitleStopped) and nothing is written against
+ *          the driver.
  *
- * Both are slow on purpose, and for either the app only asks the player
+ * NOISE and FLAT are slow on purpose, and for either the app only asks the player
  * (GameActivity.showPictureWrong): a wrong switch in the middle of a game
  * would be worse than what it mends.
  *
@@ -51,7 +58,7 @@ package com.mw2.recomp
  *    9 looks judged.
  */
 class FrameWatch {
-    enum class Verdict { WATCHING, GOOD, NOISE, FLAT }
+    enum class Verdict { WATCHING, GOOD, NOISE, FLAT, STOPPED }
 
     /** What one look was. IDLE: one colour that nothing was drawn on, which says nothing. */
     enum class Kind { IDLE, FLAT, SPECKLE, PICTURE }
@@ -68,9 +75,10 @@ class FrameWatch {
     /**
      * One look, as NativeBridge.nativePictureProbe hands it over: [serial]
      * counts the frames looked at (the same serial twice is the same look,
-     * and 0 is none yet). Returns the verdict so far.
+     * and 0 is none yet); [quiet] is the seconds since the title last asked
+     * for a controller or read a file. Returns the verdict so far.
      */
-    fun look(serial: Int, flat: Boolean, isolated: Int, ground: Int, stable: Int, draws: Int): Verdict {
+    fun look(serial: Int, flat: Boolean, isolated: Int, ground: Int, stable: Int, draws: Int, quiet: Int = 0): Verdict {
         if (verdict == Verdict.GOOD || serial <= 0 || serial == lastSerial) return verdict
         lastSerial = serial
         when (kind(flat, isolated, ground, stable, draws)) {
@@ -84,7 +92,7 @@ class FrameWatch {
             // A run whose looks are mostly one colour has not shown a picture by six in a row.
             pictureRun >= GOOD_LOOKS && flatLooks * 2 <= judged -> Verdict.GOOD
             judged >= NOISE_LOOKS && speckleLooks * 5 >= judged * 4 -> Verdict.NOISE
-            judged >= FLAT_LOOKS && flatLooks == judged -> Verdict.FLAT
+            judged >= FLAT_LOOKS && flatLooks == judged -> if (quiet >= STOPPED_SECONDS) Verdict.STOPPED else Verdict.FLAT
             else -> Verdict.WATCHING
         }
         return verdict
@@ -100,6 +108,12 @@ class FrameWatch {
         const val NOISE_LOOKS = 40
         /** A minute of looks. */
         const val FLAT_LOOKS = 120
+        /**
+         * Seconds without a sign of life from the title from which a minute of one colour is the
+         * title's doing: half the minute. A title in play, in a menu or under a film asks for the
+         * controllers every frame, and one that is loading reads its files.
+         */
+        const val STOPPED_SECONDS = 30
         /** Per thousand samples unlike all four neighbours. */
         const val SPECKLE = 80
         /** Per thousand samples of the frame's middle colour. */

@@ -11,6 +11,7 @@
 #include "../../platform.h"
 #include "../../report.h"
 #include "../../said_once.h"
+#include "../../title_pulse.h"
 #include "pipeline.h"
 
 #include <bit>
@@ -530,6 +531,9 @@ namespace vk::renderer::detail
             }
         }
         if (made) *made = true;
+        // A draw of the title's asks for something new: its frames have not
+        // stopped, however long the driver takes over this (title_pulse.h).
+        if (!t_warmupThread) title_pulse::Sign();
         LOGI("renderer: pipeline miss for %016llX/%016llX (c=%d, d=%d, topo=%u, blend=%08X, mask=%X, depth=%08X, mode=%08X)",
              (unsigned long long)key.vertexShader, (unsigned long long)key.pixelShader,
              key.colourFormat, key.depthFormat, key.topology,
