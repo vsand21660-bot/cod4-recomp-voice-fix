@@ -261,7 +261,8 @@ class DriverActivity : AppCompatActivity() {
                 }
                 else -> AlertDialog.Builder(this)
                     .setTitle(driver.name)
-                    .setMessage(getString(R.string.driver_test_failed, result.reason))
+                    // A test that was interrupted says nothing of the driver, and the player is told that and not "failed".
+                    .setMessage(getString(if (result.verdict) R.string.driver_test_failed else R.string.driver_test_no_verdict, result.reason))
                     .setPositiveButton(R.string.close, null)
                     .setNeutralButton(R.string.driver_use_anyway) { _, _ -> choose(driver) }
                     .show()

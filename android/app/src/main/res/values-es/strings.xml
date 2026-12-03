@@ -492,6 +492,7 @@
     <string name="driver_testing">Probando %1$s\u2026</string>
     <string name="driver_test_passed">%1$s superó la prueba en este teléfono y está en uso.</string>
     <string name="driver_test_failed">Este driver no superó la prueba en este teléfono y no se ha seleccionado:\n\n%1$s</string>
+    <string name="driver_test_no_verdict">La prueba de este driver no terminó en este teléfono, lo que no dice nada sobre el driver, y no se ha seleccionado:\n\n%1$s\n\nPruébalo de nuevo o úsalo de todos modos.</string>
     <string name="driver_use_anyway">Usar de todos modos</string>
     <string name="driver_status_good">Mostró el juego en este teléfono</string>
     <string name="driver_status_ok">Superó la prueba en este teléfono</string>

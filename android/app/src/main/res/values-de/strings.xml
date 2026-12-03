@@ -491,6 +491,7 @@
     <string name="driver_testing">%1$s wird getestet\u2026</string>
     <string name="driver_test_passed">%1$s hat den Test auf diesem Handy bestanden und wird verwendet.</string>
     <string name="driver_test_failed">Dieser Treiber hat den Test auf diesem Handy nicht bestanden und wurde nicht ausgewählt:\n\n%1$s</string>
+    <string name="driver_test_no_verdict">Der Test dieses Treibers wurde auf diesem Handy nicht abgeschlossen. Das sagt nichts über den Treiber aus, und er wurde nicht ausgewählt:\n\n%1$s\n\nNoch einmal testen oder trotzdem verwenden.</string>
     <string name="driver_use_anyway">Trotzdem verwenden</string>
     <string name="driver_status_good">Hat das Spiel auf diesem Handy dargestellt</string>
     <string name="driver_status_ok">Hat den Test auf diesem Handy bestanden</string>

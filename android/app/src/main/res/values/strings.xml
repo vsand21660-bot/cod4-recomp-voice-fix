@@ -537,6 +537,7 @@
     <string name="driver_testing">Testing %1$s\u2026</string>
     <string name="driver_test_passed">%1$s passed the test on this phone and is in use.</string>
     <string name="driver_test_failed">This driver failed the test on this phone and was not selected:\n\n%1$s</string>
+    <string name="driver_test_no_verdict">The test of this driver did not finish on this phone, which says nothing about the driver, and it was not selected:\n\n%1$s\n\nTest it again, or use it anyway.</string>
     <string name="driver_use_anyway">Use anyway</string>
     <string name="driver_status_good">Ran the game on this phone</string>
     <string name="driver_status_ok">Passed the test on this phone</string>
