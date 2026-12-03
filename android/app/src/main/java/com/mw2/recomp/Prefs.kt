@@ -397,7 +397,7 @@ class Prefs(context: Context) {
         edit.putBoolean(KEY_DRIVER_CHOICE_MADE, false).putString(KEY_DRIVER_DIR, "").putString(KEY_DRIVER_LIB, "")
         // And the app chooses again, with what failed before forgotten (DriverAuto.run).
         edit.remove(KEY_DRIVER_AUTO_KEY).remove(KEY_DRIVER_PICKED).remove(KEY_DRIVER_VERDICTS).remove(KEY_DRIVER_FORMS)
-            .remove(KEY_DRIVER_ACCEPTED)
+            .remove(KEY_DRIVER_ACCEPTED).remove(KEY_DRIVER_UNSETTLED)
         edit.commit()
         // The driver the build carries is the default on the chips it is
         // for, and the phone's own elsewhere.
@@ -669,6 +669,16 @@ class Prefs(context: Context) {
     fun noteDriverForm(id: String, form: String) {
         driverForms = if (form.isEmpty()) driverForms - id else driverForms + (id to form)
     }
+
+    /**
+     * The starts in a row at which a driver's self-test ended without a verdict (DriverSelfTest.Result.verdict:
+     * its process was ended from outside, or never began), by the names [driverVerdicts] uses; forgotten
+     * with them, and when the driver gets a verdict. Such a driver stays the choice and is tested again
+     * at the next start, DriverSelfTest.UNSETTLED_STARTS starts at the most (DriverAuto.run).
+     */
+    var driverUnsettled: Map<String, Int>
+        get() = readMap(KEY_DRIVER_UNSETTLED).mapNotNull { (id, starts) -> starts.toIntOrNull()?.let { id to it } }.toMap()
+        set(value) = writeMap(KEY_DRIVER_UNSETTLED, value.mapValues { it.value.toString() })
 
     private fun readMap(key: String): Map<String, String> =
         (store.getString(key, "") ?: "").lineSequence().mapNotNull { line ->
@@ -1165,6 +1175,7 @@ class Prefs(context: Context) {
         private const val KEY_DRIVER_PICKED = "driverPicked"
         private const val KEY_DRIVER_VERDICTS = "driverVerdicts"
         private const val KEY_DRIVER_FORMS = "driverForms"
+        private const val KEY_DRIVER_UNSETTLED = "driverUnsettled"
         private const val KEY_DRIVER_ACCEPTED = "driverAccepted"
         private const val KEY_DRIVER_VERDICTS_KEY = "driverVerdictsKey"
         private const val KEY_DRIVER_NOTICE = "driverNotice"
