@@ -36,6 +36,12 @@
 //      answers it and the class menu as a client does, with the `mr <server id>
 //      <menu> <response>` client command; the menu's number is its place in the
 //      configstrings, read at run time.
+//   5. Call of Duty 4 only: in an online game (Xbox LIVE's private match) the
+//      stock script kicks a client whose stats are empty, which a test client's
+//      always are, unless the script that adds the title's own test clients has
+//      marked it. This file adds its bots itself, so the script's `kick` is the
+//      third hook, at the end: it leaves out the kick of one of this file's
+//      bots (bot_slot.h) and lets every other through.
 //
 // The think (every server frame, 50 ms): the nearest enemy inside the view cone
 // that SV_SightTrace reaches becomes the target; the bot turns to it at a capped
@@ -46,11 +52,12 @@
 // tries a jump and another way when it has made no progress. Multiplayer maps
 // carry no path data, so that is all the route finding there is.
 //
-// Everything runs on the server's thread inside the two hooks. A console line
-// or a setting only stores a number, which the next server frame reads.
+// Everything runs on the server's thread inside the hooks. A console line or a
+// setting only stores a number, which the next server frame reads.
 #include <ppc_recomp_shared.h>
 #include "title.h"
 #include "bots.h"
+#include "bot_slot.h"
 #include "diagnostics.h"
 #include "env.h"
 #include "log.h"
@@ -290,6 +297,12 @@ namespace
         uint32_t State(int slot) const { return U32(Client(slot)); }
         bool IsBot(int slot) const { return U32(Client(slot) + T_SVCLIENT_ADDRESS) == 0; }
         uint16_t Port(int slot) const { return PPC_LOAD_U16(Client(slot) + T_SVCLIENT_ADDRESS + 8); }
+        // A bot this file added, whatever slot a script names (bot_slot.h).
+        bool OwnBot(int slot) const
+        {
+            return slot >= 0 && slot < count && State(slot) >= kConnected
+                && bots::IsOurs(U32(Client(slot) + T_SVCLIENT_ADDRESS), Port(slot), g_bots[slot].port);
+        }
         uint32_t Entity(int slot) const { return U32(Client(slot) + T_SVCLIENT_GENTITY); }
         uint32_t GameClient(int slot) const
         {
@@ -1071,5 +1084,32 @@ GUEST_HOOK(T_SV_DirectConnect)
     }
     GUEST_ORIG(T_SV_DirectConnect)(ctx, base);
 }
+
+#ifdef T_GScr_Kick
+// The script's kick (title.h, "What a bot meets in an online game"). In an
+// online game the stock script kicks a client that has no stats and is not
+// marked as a test client, which a bot added here is both. The kick of one of
+// this file's bots is left out, whatever the script's reason. Any other client
+// is kicked as ever, a remote player included, and so is a call that names
+// none of the bots, one with no parameter, and every call in a run that has
+// asked for no bot.
+GUEST_HOOK(T_GScr_Kick)
+{
+    if (g_engaged && PPC_LOAD_U32(T_DATA_ScrParamCount) != 0) {
+        const PPCContext saved = ctx;
+        Server server(ctx, base);
+        ctx.r3.u64 = 0;
+        GUEST_FUNC(T_Scr_GetInt)(ctx, base);
+        const int slot = int(int32_t(ctx.r3.u32));
+        const bool ours = server.Read() && server.OwnBot(slot);
+        if (ours)
+            LOGI("bots: the script's kick of %s in slot %d is left out: a bot has no stats of its own, which the script takes for a blank profile",
+                 server.Name(slot), slot);
+        ctx = saved;
+        if (ours) return;
+    }
+    GUEST_ORIG(T_GScr_Kick)(ctx, base);
+}
+#endif
 
 #endif

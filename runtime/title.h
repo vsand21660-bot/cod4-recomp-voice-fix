@@ -1883,6 +1883,24 @@
 // not invited (82204D4C; a dvar pointer, the integer at +12).
 #define T_DATA_FirstPublicSlotDvar 0x82EE1D74u
 #define T_DVAR_CURRENT            12u
+// What a bot meets in an online game (the dvar onlinegame is 1: an Xbox LIVE
+// party's match, private or not; a System Link game has it 0). The end of
+// Callback_PlayerConnect, in the script maps/mp/gametypes/_globallogic.gsc,
+// leaves a client with pers["isBot"] set alone (the script that adds the
+// title's own test clients sets it, right after addtestclient returns) and
+// kicks any other whose getstat of 205, 215, 225, 235 or 245 is 0: the first
+// perk of each of the five classes a new profile is given (mp/stats_init.cfg),
+// so a profile with none is blank or tampered with (the file calls the check
+// a stand-in for a checksum the code does not have). A test client's
+// stats are 8 KB of zeros: SV_SendClientGameState (822052B0) clears them at
+// client+0xA0C04 and marks them received, for a client with the flag above.
+// The kick is the script's `kick` (the function table's entry at 823A3384),
+// which queues "tempBanClient %i\n" (82067A94) for the client number in its
+// first parameter, and does nothing when it has none. Scr_GetInt reads that
+// parameter, as the script's getstat (82257DD8) does its own.
+#define T_GScr_Kick               82255130
+#define T_Scr_GetInt              8220D970   // (index) -> the integer
+#define T_DATA_ScrParamCount      0x82E399C4u   // the word the script's kick tests first (the script machine's, 82E399A8 + 28)
 // A gentity (0x274 bytes, the array at 8287C660): +0x15C the gclient, +0x1A0
 // health (the script's entity field table, 82046D88). A gclient (0x31B0
 // bytes): the player state first, then what the script's client fields read
