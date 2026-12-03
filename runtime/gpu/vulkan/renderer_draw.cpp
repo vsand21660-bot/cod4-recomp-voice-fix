@@ -77,7 +77,9 @@ namespace vk::renderer::detail
     {
         uint64_t h = 0;
         for (uint32_t word : fetch) h = (h ^ word) * 0x9E3779B97F4A7C15ull;
-        return uint32_t(h >> 58);
+        static_assert(sizeof(State::recentTextures) / sizeof(State::TextureSlot) == size_t(1) << 10,
+                      "the place is the hash's top ten bits");
+        return uint32_t(h >> 54);
     }
 
     // What the draw's record holds for each slot a shader samples
@@ -136,25 +138,42 @@ namespace vk::renderer::detail
             // program reads it: an answer for a program that undoes the
             // curve in the slot is none for one that does not.
             const bool undoes = pixel.readBack >> slot & 1;
-            const auto answers = [&](const State::TextureSlot& entry) {
-                return entry.valid && entry.epoch == epoch && entry.resolveEpoch == g.resolveEpoch &&
-                       std::memcmp(entry.fetch, fetch.d, sizeof entry.fetch) == 0 &&
-                       (!entry.readBack || entry.piecewise == undoes);
+            // How an entry stands for this fetch: 2, as it is; 1, once its
+            // image is bound again (below); 0, not at all.
+            const auto answers = [&](const State::TextureSlot& entry) -> uint32_t {
+                if (!entry.valid || std::memcmp(entry.fetch, fetch.d, sizeof entry.fetch) != 0 ||
+                    (entry.readBack && entry.piecewise != undoes))
+                    return 0;
+                if (entry.epoch == epoch && entry.resolveEpoch == g.resolveEpoch) return 2;
+                return entry.plain && entry.named == vk::textures::NameOf(entry.id) &&
+                       entry.destinations == g.resolveDestinations ? 1 : 0;
             };
-            bool known = false;
+            uint32_t known = 0;
             if (!g.drawRecord)
             {
-                if (answers(kept)) known = true;
-                else if (const State::TextureSlot& recent = g.recentTextures[RecentTexture(fetch.d)];
-                         answers(recent))
-                {
-                    kept = recent;
-                    known = true;
-                }
+                known = answers(kept);
+                if (!known)
+                    if (const State::TextureSlot& recent = g.recentTextures[RecentTexture(fetch.d)];
+                        (known = answers(recent)) != 0)
+                        kept = recent;
+            }
+            if (known == 1)
+            {
+                // An epoch has moved -- a new segment or frame, a write to
+                // guest memory, a resolve, another image let go -- but this
+                // image has not lost its names since, so the fetch is still
+                // its, and no resolve has gone to a new address, so there
+                // is still no copy at this one: what the lookup below would
+                // do is bind the image again, and that is done without it.
+                vk::textures::Rebind(kept.id);
+                kept.epoch = epoch;
+                kept.resolveEpoch = g.resolveEpoch;
+                g.recentTextures[RecentTexture(fetch.d)] = kept;
+                g.textureSlotsBoundAgain++;
             }
             if (known)
             {
-                g.textureSlotsKept++;
+                if (known == 2) g.textureSlotsKept++;
                 ids[slot] = kept.id;
                 note(slot, kept.copyScale, kept.readBack, kept.piecewise);
                 if constexpr (diag::kOn)
@@ -163,7 +182,7 @@ namespace vk::renderer::detail
                 continue;
             }
             g.textureSlotsLookedUp++;
-            const auto keep = [&](uint64_t id, uint32_t copyScale, bool readBack, bool undone) {
+            const auto keep = [&](uint64_t id, uint32_t copyScale, bool readBack, bool undone, bool plain) {
                 std::memcpy(kept.fetch, fetch.d, sizeof kept.fetch);
                 kept.id = id;
                 kept.copyScale = copyScale;
@@ -172,10 +191,17 @@ namespace vk::renderer::detail
                 kept.epoch = epoch;
                 kept.resolveEpoch = g.resolveEpoch;
                 kept.valid = true;
+                kept.plain = plain;
+                kept.named = vk::textures::NameOf(id);
+                kept.destinations = g.resolveDestinations;
                 g.recentTextures[RecentTexture(fetch.d)] = kept;
             };
 
-            const ResolveRing* const ring = ResolvedAt(fetch);
+            // Where no resolve has gone to the fetch's page there is no copy
+            // to find, and two hash tables are not asked for one.
+            const uint32_t page = (fetch.BaseAddress() >> 12) & ((1u << 17) - 1);
+            const ResolveRing* const ring =
+                g.resolvedPages[page >> 6] >> (page & 63) & 1 ? ResolvedAt(fetch) : nullptr;
             const Resolved* newest = ring ? &ring->copies[ring->newest] : nullptr;
             if (newest && newest->view)
             {
@@ -237,13 +263,13 @@ namespace vk::renderer::detail
                 if (ids[slot])
                 {
                     note(slot, newest->scale, readBack, undone);
-                    keep(ids[slot], newest->scale, readBack, undone);
+                    keep(ids[slot], newest->scale, readBack, undone, false);
                     if (g.drawRecord) NoteDrawTexture(slot, fetch, ids[slot], true);
                     continue;
                 }
             }
             ids[slot] = vk::textures::Upload(fetch, nullptr);
-            keep(ids[slot], 0, false, false);
+            keep(ids[slot], 0, false, false, ring == nullptr);
             // MW2_MARK_EMPTY: the world pass is the multisampled one; the
             // interface and the post chain are not. A texture read from an empty
             // block matters when a draw into the world binds it.
