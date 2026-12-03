@@ -1556,6 +1556,193 @@ Nothing else in the pictures changed: the level, the weapon, the effects
 and the HUD are the same, and the characters' meshes are whole (no torn or
 faceted skinning, no black or speckled normals).
 
+## Timing the ring consumer
+
+Every draw of a frame is decoded and issued by one thread, the ring consumer,
+and what a draw costs it is what a weak phone's frame rate hangs on
+(mw3-recomp#23: 11.9 ms a frame against a 90 limit on a Snapdragon 8 Elite; on
+an AYN Thor the same scene, Modern Warfare 3's Survival on Resistance, 5.7 ms
+a frame and 1.1 microseconds a draw). Its timers (`MW2_TIME_RENDER`) add half
+again to the thread, so it is measured by sampling, and two builds are compared
+on a recorded stream (`runtime/gpu/stream.{h,cpp}`, diagnostics builds).
+
+**Recording** (`MW2_RECORD_STREAM=<file>`: from `MW2_RECORD_STREAM_AFTER`
+seconds into the run, `MW2_RECORD_STREAM_FRAMES` swaps, and the run ends). A
+run of the title is never the same twice, so the file holds what the consumer
+was given. First the command processor's state (the register file, the
+shaders loaded, the bin select and mask, the display's colour table), the live
+blocks of the physical arena and of the general heap, which
+`kernel::FromPhysical` answers from, and guest memory as it stood: the register
+aperture, the image, the bank up to its high water mark, and the blocks of the
+general heap that `FromPhysical` has answered with since the run began. Then,
+for every batch of the ring as the consumer took it: the 4 KB pages that
+differ from the recorder's copy, the heaps' blocks where they have changed,
+the copies the image pool asked for (`runtime/image_move.cpp`), and the batch's
+place in the ring. The ring and the indirect buffers are guest memory like the
+rest. The title has what a batch reads in place before it moves the write
+pointer past the batch, and the pages are looked at after the pointer is read,
+so they are at least as new as the batch needs. All of the bank is compared at
+every batch, which slows the title while it lasts (13 frames a second below).
+
+**Replay** (`MW2_REPLAY_STREAM=<file>`). The runtime starts as ever and loads
+the same executable, but the title is not entered and no blank is raised: the
+ring consumer writes the memory, installs the heaps' blocks and the
+processor's state, and executes the batches, `MW2_REPLAY_PASSES` times over
+(3). The pages go in through `gpu::watch::WillWrite`, so the texture cache,
+the kept vertex windows and the shader loads hear of them as they hear of the
+title's writes. Before each pass after the first, only the pages a pass wrote
+go back to what they were: memory the title did not write in the recording is
+not written in a replay either, and what the renderer keeps of it stays kept,
+as in play. A `WAIT_REG_MEM` nobody is there to satisfy is not waited for, and
+no interrupt is raised. Each pass says the consumer's thread's processor time
+inside the batches (its cycles on Windows, where a thread's time is counted in
+15.6 ms ticks), a frame and a draw; the first pass compiles and uploads.
+`MW2_REPLAY_CPU=<n>` holds the thread to one processor.
+
+**The same frames** (`MW2_FRAME_HASHES=<file>`, any run): a line for every
+finished frame with what the presented image's pixels sign as. Each frame is
+read back and waited for, so a timed run is made without it.
+
+Measured on Windows (an RTX 5080, `MW2_NO_SHADOW=1`, which sends vertex data
+the way a phone's goes): Modern Warfare 3, Survival on Resistance, 150 frames
+from 110 s into a scripted run, 589,588 draws in 193 batches; 477 MB of memory
+as it stood and 152,565 changed pages, a file of 1,005 MB, recorded in 11.5 s.
+Two replays by one build signed all 300 frames of two passes the same; 9 of a
+first pass's 150 frames differ from the second pass's, so builds are compared
+pass for pass. A pass after the first took the consumer 4.08 ms a frame, 1.04
+microseconds a draw at the least of three, and from 3.7 to 6.3 ms a frame
+across three runs with the PC's other threads busy: two builds are compared by
+the least of many passes, run in turn.
+
+What a replay is not. The recording is of a slowed title, its frames further
+apart in game time than in play. The changed pages are written by the
+consumer's own thread: that time is not counted, but it leaves the pages in
+the consumer's cache, where the title's writes come from another core. And the
+batches come back to back, with no limiter and no wait for the title.
+
+### What a draw costs, and what was cut
+
+Where the time went, from the scripted run sampled on Windows (the consumer's
+instruction pointer 2,000 times a second for 25 s; 31% of the samples were in
+`ntdll.dll`, taken for the thread asleep between batches) and from simpleperf
+on the Thor, which rank alike: `WriteIndices` first (9.8% of the thread on
+both), then the constants (`WriteConstants`, 7.7% on Windows), `DrawInSlot`
+(5.2%), the packet decode (`Execute` 4.3%, `WriteRegisters` 3.1%), and the
+textures of a draw (`TexturesFor` 3.5%, the look-up of a fetch constant's
+image 2.6%, `Upload` 2.1%). A frame of that scene copies 10 MB of indices,
+4.7 MB of vertex data and 4.4 MB of constants into the arena (4,942 draws),
+and no index is reused: each is rewritten with its draw's table entry in its
+high half (`EncodeIndices16`), which is what lets a run of draws be one
+hardware draw. By the processor's counters on the Thor a draw is some 9,000
+instructions and 4,000 cycles of the thread, with a frame's other work in it.
+
+Cut in December 2026 (mw3-recomp#23), every frame the same bit for bit:
+
+- **The small tables in front of the maps a draw asks** were sized for a
+  scene of a few dozen shaders and textures. Survival goes round 670 shaders,
+  some five hundred pipelines and a few hundred textures at a time, and most
+  askings fell through to a lock and a walk through a hash map: the shaders
+  of a draw (`lastShader`, 64 places a stage, now 1,024), its pipeline
+  (`recentPipelines`, 128 to 1,024), the answers for a texture slot
+  (`recentTextures`, 64 to 1,024, and the texture cache's `recentFetches`,
+  1,024 to 4,096) and the shader loads (`recentLoads`, 256 to 2,048; a load's
+  own record says whether its hash has been counted, where every load asked a
+  set). The hash maps' own code was 200 ns of a draw's 1.7 µs on the Thor and
+  is 34.
+- **Textures bound again without a lookup** once a segment, a pool copy or a
+  resolve has moved the epoch, and not looked for among the resolves' copies
+  where no resolve has gone ([textures.md](textures.md#read-when-the-draw-would-execute)).
+  An image let go no longer makes every fetch constant be looked up again.
+- **The texture cache's walks over a range of memory** ask the images at the
+  range and not every image ([textures.md](textures.md)), and what a bind
+  reads and writes of an image is together in it.
+- **A kept vertex window** is looked for first in the range the last window
+  from the same megabyte was in (`KeptWindow`), before the search.
+- **The decode** asks once a packet whether a trace is on, where two traces
+  were each asked through two guards, and takes the packet's name from a
+  table.
+- **The first 512 bytes of a draw's indices** are asked of memory when its
+  packet is decoded, ahead of the copy (`MW2_INDEX_PREFETCH`): 1 to 2% of the
+  thread in the Thor's replay, 1.5% at the least of 52 passes on Windows.
+
+Tried and taken out: a table of `kernel::FromPhysical`'s answers by address.
+Its 64 KB were read at random, four or five times a draw, and it cost 2.3% of
+the consumer on the Thor against the 1.5% the look at the two heaps costs; the
+Thor's replay is 2% faster without it.
+
+Measured, the build before against the build after:
+
+- **The same frames.** Five recorded windows on Windows, two passes each by
+  both builds, every frame signed the same: Modern Warfare 3's Survival (300
+  frames signed, 758,910 draws a pass) and campaign (200, 520,364; recorded
+  again on 3 December, 286,559 draws a pass, and the same again), World at
+  War's Semper Fi (200, 167,366), Black Ops III's bots on `mp_sector` (200,
+  102,859) and Advanced Warfare's Seoul (200, 97,298). On the Thor a replay
+  does not sign the same frames twice (half of a pass's frames differ from
+  the pass before by the same build: the app's scene follows the load), so
+  the phone's proof is the visualqa pass of Modern Warfare 3's three
+  scenarios, which both builds have.
+- **The Thor in play** (Survival at a 90 limit, 70% resolution, six runs of
+  each, 200 s each; five of the six after had the address table still in):
+  91.2 to 91.3 frames a second and a 1% low of 75 to 78 before and after. By
+  the runtime's count the consumer took 5.4 to 5.8 ms a frame before and 4.8
+  to 5.4 after, and in seconds of the same number of draws 8.6 to 9.4% less
+  (three sets of runs; 11.8% in the one run without the table); in the tenth
+  of seconds with most draws (6,100 a frame) 7.3 to 7.6 ms before and 6.6 to
+  6.9 after. By the processor's counters over 100 s of each of three runs,
+  16.5 million cycles a frame at 4,117 draws before and 14.6 million at 3,738
+  after (14.0 million at 3,747 without the table): 6% fewer at the same draws
+  by the line through the runs. simpleperf's 25 s windows say what a function
+  costs but not this: a draw came out at 1.60 to 1.81 µs before and 1.38 to
+  1.56 after, as the seconds sampled happened to be.
+- **The Thor's replay** of the Survival window, the consumer held to the
+  prime core: 1.063 µs a draw and 5.38 ms a frame at the least of 26 passes.
+  The app before the cuts was built before the replay existed, so it has no
+  figure there.
+- **Windows' time**, on an i9-14900KF, the two builds in adjacent pairs (six a
+  window, the order swapped from pair to pair, eight passes a run after the
+  first, the graphics chip under 10% by `nvidia-smi` before each run), by the
+  pairs' median pass. With the PC quiet and the thread held to a P-core:
+  Modern Warfare 3's Survival 2.95 ms a frame and 0.583 µs a draw before, 2.66
+  and 0.525 after, 9.8% less (8.7 to 10.5 over the six pairs); its campaign
+  1.70 and 0.595 to 1.56 and 0.545, 9.3% less; Advanced Warfare 0.73 and 0.750
+  to 0.65 and 0.669, 10.0% less; Black Ops III 0.89 and 0.868 to 0.80 and
+  0.776, 5.6% less; World at War 1.21 and 0.725 to 1.12 and 0.668, 4.7% less.
+  A set an hour before, with the other processors 87% busy with builds and
+  the thread on an E-core (a P-core's second thread was never free, and a
+  pass there took twice its quiet time and varied by a quarter), said the
+  same but for World at War: 9.6, 10.0, 10.5 and 5.7% less, and World at War
+  unchanged. The timings before these were of single runs on a busy PC and
+  said nothing (between 3% more and 12% less).
+- **After android's look-ahead reader** (`MW2_MISS_LOOKAHEAD`, merged into
+  this work at 021dfed2 on 3 December 2026; both had changed the command
+  processor's shader loads): the merged builds sign the five windows' 1,100
+  frames as the builds before the merge did, and so does android with the
+  recorder alone in Modern Warfare 3's two. Against that build the merged
+  one costs Survival's draw 8.7% less (7.5 to 9.3; 1.05 µs a draw to 0.96,
+  5.29 ms a frame to 4.82 by the lowest run of each, the thread on an
+  E-core): that is what the pairs say that other work on the PC left alone
+  on both sides, four of twelve. The twelve pairs' median says 12.2% (the
+  merged build lower in eleven) and is not the figure: other builds came in
+  bursts of a minute, and with the order swapped pair by pair a burst covers
+  two runs of one build; three fell on android's (1.29 to 1.36 µs a draw,
+  and 1.14 in the merged build's run after one of them) and a lighter one
+  on a run of the merged build alone (1.07).
+
+So a draw costs the thread a tenth less on a phone, not the fifth that was
+aimed at. What is left, in % of the consumer in play on the Thor: the index
+stream (`EncodeIndices16` 7; it waits for memory, and every draw's indices
+are written again); `DrawInSlot`'s own code (5, spread over all of it: state
+it derives again that has not changed); the vertex data copied (`CopyVertices`
+4.6, `KeptWindow` and `Unwritten` 3); what the image pool's copies bring (the
+textures signed, read and uploaded again: `SignatureOf` 3.6, `SwapWords` 1.4,
+the driver 2.6); the memory watch's protection changes (4,000 a second, 20 ms
+of each second, most of the kernel's 6.6); the register writes (`WriteRun`
+3.2) and the rest of the decode (4); the constants (4.5); a texture slot's
+binding (`TexturesFor` 2.6, `Rebind` 1.8 for the image's first line, `Handle`
+and `RefreshIfChanged` 2); `kernel::FromPhysical` (1.5, most of it the
+thread-local it keeps its answers in).
+
 ## Not implemented
 
 - Resolve write-back: the CPU cannot read resolved pixels from guest memory.
