@@ -117,6 +117,9 @@
     <string name="dlc_check_unneeded_update">%1$s ist ein Titel-Update. Dieses Spiel braucht keines: Es nutzt die Disc, wie sie ist. Lass das Update weg.</string>
     <string name="dlc_check_not_a_package">%1$s ist kein Paket von der Festplatte einer Konsole.</string>
     <string name="dlc_check_twice">%1$s ist doppelt vorhanden; die neuere Kopie wird verwendet.</string>
+    <string name="dlc_unusable">%1$s ist aufgeführt, konnte aber nicht verwendet werden: %2$s. Kopiere es erneut von deiner Konsole.</string>
+    <string name="dlc_unusable_table">seine Dateitabelle kann nicht gelesen werden</string>
+    <string name="dlc_unusable_file">%1$s reicht über das Ende des Pakets hinaus</string>
     <string name="aw_install_disc_needed">Die Spieldisc ist eingerichtet. Wähle jetzt das Image der zweiten Disc, der Installationsdisc: Das Spiel braucht auch deren Dateien.</string>
     <string name="aw_game_disc_needed">Die Installationsdisc ist eingerichtet. Wähle jetzt das Image der Spieldisc.</string>
     <string name="install_failed">Die Installation wurde nicht abgeschlossen:\n%1$s</string>
@@ -491,6 +494,7 @@
     <string name="driver_testing">%1$s wird getestet\u2026</string>
     <string name="driver_test_passed">%1$s hat den Test auf diesem Handy bestanden und wird verwendet.</string>
     <string name="driver_test_failed">Dieser Treiber hat den Test auf diesem Handy nicht bestanden und wurde nicht ausgewählt:\n\n%1$s</string>
+    <string name="driver_test_no_verdict">Der Test dieses Treibers wurde auf diesem Handy nicht abgeschlossen. Das sagt nichts über den Treiber aus, und er wurde nicht ausgewählt:\n\n%1$s\n\nNoch einmal testen oder trotzdem verwenden.</string>
     <string name="driver_use_anyway">Trotzdem verwenden</string>
     <string name="driver_status_good">Hat das Spiel auf diesem Handy dargestellt</string>
     <string name="driver_status_ok">Hat den Test auf diesem Handy bestanden</string>

@@ -117,6 +117,9 @@
     <string name="dlc_check_unneeded_update">%1$s è un aggiornamento del titolo. Questo gioco non ne richiede nessuno: usa il disco così com\'è, quindi lascia fuori l\'aggiornamento.</string>
     <string name="dlc_check_not_a_package">%1$s non è un pacchetto proveniente dal disco rigido di una console.</string>
     <string name="dlc_check_twice">%1$s è presente due volte; viene usata la copia più recente.</string>
+    <string name="dlc_unusable">%1$s è nell\'elenco, ma non è stato possibile usarlo: %2$s. Copialo di nuovo dalla console.</string>
+    <string name="dlc_unusable_table">la sua tabella dei file non è leggibile</string>
+    <string name="dlc_unusable_file">%1$s termina oltre la fine del pacchetto</string>
     <string name="aw_install_disc_needed">Il disco di gioco è pronto. Ora scegli l\'immagine del secondo disco, quello di installazione: anche i suoi file servono al gioco.</string>
     <string name="aw_game_disc_needed">Il disco di installazione è pronto. Ora scegli l\'immagine del disco di gioco.</string>
     <string name="install_failed">L\'installazione non è terminata:\n%1$s</string>
@@ -492,6 +495,7 @@
     <string name="driver_testing">Test di %1$s\u2026</string>
     <string name="driver_test_passed">%1$s ha superato il test su questo telefono ed è in uso.</string>
     <string name="driver_test_failed">Questo driver non ha superato il test su questo telefono e non è stato selezionato:\n\n%1$s</string>
+    <string name="driver_test_no_verdict">Il test di questo driver non è terminato su questo telefono, il che non dice nulla sul driver, e non è stato selezionato:\n\n%1$s\n\nRipeti il test o usalo comunque.</string>
     <string name="driver_use_anyway">Usa comunque</string>
     <string name="driver_status_good">Ha mostrato il gioco su questo telefono</string>
     <string name="driver_status_ok">Ha superato il test su questo telefono</string>

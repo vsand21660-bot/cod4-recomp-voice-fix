@@ -255,8 +255,9 @@ object DeviceInfo {
             (record.description?.let { ", \"$it\"" } ?: "")
     }
 
+    /** The system's word for how a process ended (ApplicationExitInfo's reason), in the log's English. */
     @RequiresApi(Build.VERSION_CODES.R)
-    private fun reason(reason: Int): String = when (reason) {
+    fun reason(reason: Int): String = when (reason) {
         ApplicationExitInfo.REASON_EXIT_SELF -> "exited by itself"
         ApplicationExitInfo.REASON_SIGNALED -> "killed by a signal"
         ApplicationExitInfo.REASON_LOW_MEMORY -> "killed for memory"

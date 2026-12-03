@@ -107,6 +107,10 @@ object DriverFetch {
  * catalog's -- and then proven: the self-test (DriverSelfTest) has to draw
  * its frame right on this phone before the driver is selected. One that
  * fails is written down and the next is tried, down to the phone's own.
+ * A test that says nothing of the driver -- its process was ended from
+ * outside, or never began -- is not a failure: it is made again at once,
+ * and if that says nothing either the driver stays the choice, untested,
+ * and is tested again at the next start (DriverSelfTest.Result.verdict).
  *
  * A player who has chosen a driver keeps it (Prefs.driverChoiceMade): it is
  * tested once, they are told if it fails, and where it does not run the game
@@ -226,22 +230,47 @@ object DriverAuto {
 
     class HashMismatch(message: String) : IOException(message)
 
-    /** Runs the self-test on [driver] (null: the phone's own) and writes down what it said under [id]. Blocks. */
+    /**
+     * Runs the self-test on [driver] (null: the phone's own) and writes down what it said under [id]. Blocks.
+     * A test that ended with nothing said of the driver, or with its process dead and nothing to say whose
+     * doing that was, is made once more at once (DriverSelfTest.again, DriverSelfTest.confirm); what still
+     * is no verdict is in the log and the checks' lines and nowhere else.
+     */
     fun test(context: Context, prefs: Prefs, driver: DriverStore.Driver?, id: String): DriverSelfTest.Result {
-        val result = DriverSelfTest.run(context, driver)
         val name = driver?.name ?: "the phone's own driver"
+        var result = DriverSelfTest.run(context, driver)
         log(context, "self-test of $name [$id]: ${result.line()}")
-        // A test that could not be run says nothing of the driver.
-        if (result.passed || !result.reason.startsWith(NOT_STARTED)) {
+        if (DriverSelfTest.again(result)) {
+            val second = DriverSelfTest.run(context, driver)
+            log(context, "self-test of $name [$id], made again: ${second.line()}")
+            result = DriverSelfTest.confirm(result, second)
+            if (result != second) log(context, "self-test of $name [$id], the two together: ${result.line()}")
+        }
+        // A test that says nothing of the driver is not written down against it.
+        if (result.verdict) {
             val before = prefs.driverVerdicts[id]
             // A run that showed a picture is not undone by a later pass.
             if (!(result.passed && before == "good")) prefs.noteDriverVerdict(id, if (result.passed) "ok" else "fail: ${result.reason}")
             // The way the game is to draw on it: the usual one unless the test passed only drawn another way.
             prefs.noteDriverForm(id, result.form)
+            if (id in prefs.driverUnsettled) prefs.driverUnsettled = prefs.driverUnsettled - id
         }
         val checks = prefs.driverChecks.lineSequence().filter { it.isNotEmpty() && !it.startsWith("$id: ") }.toList()
         prefs.driverChecks = (checks + "$id: ${result.line()}").takeLast(8).joinToString("\n")
         return result
+    }
+
+    /**
+     * [id]'s test gave no verdict at this start either: counted, and true while it is to be tested again at
+     * the next start (DriverSelfTest.UNSETTLED_STARTS). The driver stays in use meanwhile and after.
+     */
+    private fun unsettled(context: Context, prefs: Prefs, id: String): Boolean {
+        val starts = (prefs.driverUnsettled[id] ?: 0) + 1
+        prefs.driverUnsettled = prefs.driverUnsettled + (id to starts)
+        val again = DriverSelfTest.testedAgainAfter(starts)
+        log(context, "$id stays in use untested: its test gave no verdict ($starts of ${DriverSelfTest.UNSETTLED_STARTS} starts in a row); " +
+            if (again) "it is tested again at the next start" else "it is not tested again until the app, the catalog or the system changes")
+        return again
     }
 
     /** Selecting is not choosing: Prefs.driverChoiceMade is left alone. */
@@ -281,6 +310,7 @@ object DriverAuto {
         if (prefs.driverVerdictsKey != key) {
             prefs.driverVerdicts = emptyMap()
             prefs.driverForms = emptyMap()
+            prefs.driverUnsettled = emptyMap()
             prefs.driverVerdictsKey = key
         }
         log(app, "choosing for ${gpu.vendor} ${gpu.model} (${gpu.name.ifEmpty { "unnamed" }}), Android API ${Build.VERSION.SDK_INT}," +
@@ -290,6 +320,11 @@ object DriverAuto {
             val result = test(app, prefs, selected, selectedId)
             // Not started (the app went out of sight): asked again at the next start.
             if (result.reason.startsWith(NOT_STARTED)) return Outcome(null, null)
+            // No verdict (the test's process was ended from outside): the choice stands, and is asked about again.
+            if (!result.verdict) {
+                if (!unsettled(app, prefs, selectedId)) prefs.driverAutoKey = key
+                return Outcome(null, null)
+            }
             prefs.driverAutoKey = key
             val name = selected?.name ?: app.getString(R.string.driver_system)
             return Outcome(if (result.passed) null else app.getString(R.string.driver_choice_failed, name, result.reason), null)
@@ -321,6 +356,20 @@ object DriverAuto {
             val result = test(app, prefs, driver, choice.id)
             if (!result.passed) {
                 if (result.reason.startsWith(NOT_STARTED)) return Outcome(null, null)
+                if (!result.verdict) {
+                    // Nothing is known against it: it is the choice all the same, and the ones ranked after it
+                    // are not tried in its place. A killed test is not a broken driver (the AYN Thor, 3 December
+                    // 2026: six drivers' tests ended for memory in a row and the seventh, ranked last, was selected).
+                    val before = prefs.driverPicked
+                    select(prefs, driver, choice.id)
+                    log(app, "selected ${choice.id}, untested" + if (before.isNotEmpty() && before != choice.id) " in place of $before" else "")
+                    if (!unsettled(app, prefs, choice.id) && wants == null && !unfinished) prefs.driverAutoKey = key
+                    val name = entry?.name ?: app.getString(R.string.driver_system)
+                    val message = firstFailure?.let {
+                        app.getString(R.string.driver_auto_switched, it.substringBefore(": "), it.substringAfter(": "), name)
+                    }
+                    return Outcome(message, wants)
+                }
                 if (firstFailure == null) firstFailure = "${entry?.name ?: app.getString(R.string.driver_system)}: ${result.reason}"
                 continue
             }

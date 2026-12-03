@@ -117,6 +117,9 @@
     <string name="dlc_check_unneeded_update">%1$s 是游戏更新。本游戏不需要任何更新：它直接使用光盘，请不要添加该更新。</string>
     <string name="dlc_check_not_a_package">%1$s 不是来自主机硬盘的数据包。</string>
     <string name="dlc_check_twice">%1$s 有两份，将使用较新的那份。</string>
+    <string name="dlc_unusable">%1$s 已列出，但无法使用：%2$s。请从主机重新复制。</string>
+    <string name="dlc_unusable_table">无法读取其文件表</string>
+    <string name="dlc_unusable_file">%1$s 超出了数据包的末尾</string>
     <string name="aw_install_disc_needed">游戏光盘已设置好。现在请选择第二张光盘（安装光盘）的镜像：游戏也需要它的文件。</string>
     <string name="aw_game_disc_needed">安装光盘已设置好。现在请选择游戏光盘的镜像。</string>
     <string name="install_failed">安装未完成：\n%1$s</string>
@@ -490,6 +493,7 @@
     <string name="driver_testing">正在测试 %1$s\u2026</string>
     <string name="driver_test_passed">%1$s 已在这部手机上通过测试，正在使用。</string>
     <string name="driver_test_failed">这个驱动在这部手机上未通过测试，没有被选用：\n\n%1$s</string>
+    <string name="driver_test_no_verdict">这个驱动的测试在这部手机上没有完成，这并不能说明驱动的好坏，它没有被选用：\n\n%1$s\n\n可以再测试一次，或者仍然使用。</string>
     <string name="driver_use_anyway">仍然使用</string>
     <string name="driver_status_good">已在这部手机上显示出游戏画面</string>
     <string name="driver_status_ok">已在这部手机上通过测试</string>
