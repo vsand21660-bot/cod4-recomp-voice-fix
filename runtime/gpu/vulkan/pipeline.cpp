@@ -88,6 +88,7 @@ void vk::pipeline::OnDeviceLost(void (*)(const char*)) {}
 #include <shared_mutex>
 #include <string>
 #include <system_error>
+#include <thread>
 #include <vector>
 #include <unordered_set>
 #ifdef MW2_ANDROID
@@ -753,7 +754,6 @@ bool vk::pipeline::CreateDevice(void* physicalDevice, uint32_t family,
         g.fastLinking = linking.graphicsPipelineLibraryFastLinking;
     }
     else libraries.graphicsPipelineLibrary = VK_FALSE;
-#ifdef MW2_ANDROID
     // A phone's driver is given one creation at a time unless it is known to
     // take several. No Mali release is: a Mali-G68 MC4's compiler hung with
     // two under way (11bcf04, no driver version kept), and elsewhere a
@@ -763,9 +763,15 @@ bool vk::pipeline::CreateDevice(void* physicalDevice, uint32_t family,
     // them (CompileThreads in renderer_pipelines.cpp has the measurements),
     // and a first visit to a level, hundreds of pipelines nobody has
     // compiled, is over in a third of the time on three threads.
-    // MW2_ONE_PIPELINE_CREATION=1 or 0 says otherwise, either way.
-    g.oneCreation = env::Text("MW2_ONE_PIPELINE_CREATION") ? env::Flag("MW2_ONE_PIPELINE_CREATION") : !turnip;
+    // MW2_ONE_PIPELINE_CREATION=1 or 0 says otherwise, either way, and on
+    // any machine (one creation at a time on a PC is a phone's first visit
+    // tried there, with MW2_PIPELINE_DELAY_MS).
+#ifdef MW2_ANDROID
+    const bool oneByDefault = !turnip;
+#else
+    const bool oneByDefault = false;
 #endif
+    g.oneCreation = env::Text("MW2_ONE_PIPELINE_CREATION") ? env::Flag("MW2_ONE_PIPELINE_CREATION") : oneByDefault;
 
     void* chain = features;
     if (g.pipelineLibraries)
@@ -1904,6 +1910,12 @@ int vk::pipeline::CreateGraphicsPipeline(const void* createInfo, void* pipeline,
         if (fromCache) *fromCache = 0;
         info.flags = flags;
     }
+    // MW2_PIPELINE_DELAY_MS=<n>: a creation the driver compiles takes that
+    // much longer, inside the creations' lock as the compile is: a first
+    // visit on a driver that takes a tenth of a second for a pipeline, tried
+    // on a machine whose driver takes a thousandth.
+    static const uint32_t delay = uint32_t(env::Number("MW2_PIPELINE_DELAY_MS"));
+    if (delay && compiles) std::this_thread::sleep_for(std::chrono::milliseconds(delay));
     return vkCreateGraphicsPipelines(g.device, g.cache, 1, &info, nullptr, made);
 }
 
