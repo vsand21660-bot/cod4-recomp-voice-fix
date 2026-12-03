@@ -116,6 +116,69 @@ object StfsPackage {
         emptyList()
     }
 
+    /**
+     * What stops the runtime from opening a package that its header calls
+     * whole (runtime/kernel/volume.cpp, OpenPackage): [file] is the name of
+     * a file in it whose blocks leave the package's end, or empty where the
+     * file table itself cannot be read.
+     */
+    class Unreadable(val file: String)
+
+    /**
+     * Walks the file table and each file's chain of blocks as the runtime
+     * does, and says what it would refuse; null where it would not. The hash
+     * tables are each read once: a pack of two gigabytes has 470,000 blocks.
+     */
+    fun unreadable(file: File): Unreadable? = try {
+        RandomAccessFile(file, "r").use { input ->
+            val bytes = object : Bytes(input.length()) {
+                override fun read(at: Long, into: ByteArray, offset: Int, length: Int) {
+                    input.seek(at)
+                    input.readFully(into, offset, length)
+                }
+            }
+            val table = table(bytes)
+            if (table == null) {
+                Unreadable("")
+            } else {
+                val hashes = HashMap<Int, ByteArray>()
+                var found: Unreadable? = null
+                var at = 0
+                while (found == null && at + ENTRY <= table.size && table[at].toInt() != 0) {
+                    val flags = table[at + 0x28].toInt() and 0xFF
+                    val blocks = (big(table, at + 0x34, 4).toLong() and 0xFFFFFFFFL).let { (it + BLOCK - 1) / BLOCK }
+                    if (flags and 0x80 == 0 && blocks > 0 && !reaches(bytes, little(table, at + 0x2F, 3), blocks, hashes)) {
+                        found = Unreadable(String(table, at, flags and 0x3F, Charsets.ISO_8859_1))
+                    }
+                    at += ENTRY
+                }
+                found
+            }
+        }
+    } catch (_: IOException) {
+        Unreadable("")
+    }
+
+    /** Whether [count] blocks from [start] are all inside [bytes], each named by the hash table of its group. */
+    private fun reaches(bytes: Bytes, start: Int, count: Long, hashes: HashMap<Int, ByteArray>): Boolean {
+        var block = start
+        var seen = 0L
+        while (true) {
+            if (offset(block) + BLOCK > bytes.size) return false
+            if (++seen == count) return true
+            val group = block - block % PER_TABLE
+            var hash = hashes[group]
+            if (hash == null) {
+                val at = offset(group) - BLOCK
+                if (at + BLOCK > bytes.size) return false
+                hash = ByteArray(BLOCK)
+                bytes.read(at, hash, 0, BLOCK)
+                hashes[group] = hash
+            }
+            block = big(hash, (block % PER_TABLE) * 0x18 + 0x15, 3)
+        }
+    }
+
     /** The package's file table, or null: not a read-only package, or cut short. */
     private fun table(bytes: Bytes): ByteArray? {
         if (bytes.size < FIRST_BLOCK) return null

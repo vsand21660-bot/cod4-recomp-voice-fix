@@ -117,6 +117,9 @@
     <string name="dlc_check_unneeded_update">%1$s 是游戏更新。本游戏不需要任何更新：它直接使用光盘，请不要添加该更新。</string>
     <string name="dlc_check_not_a_package">%1$s 不是来自主机硬盘的数据包。</string>
     <string name="dlc_check_twice">%1$s 有两份，将使用较新的那份。</string>
+    <string name="dlc_unusable">%1$s 已列出，但无法使用：%2$s。请从主机重新复制。</string>
+    <string name="dlc_unusable_table">无法读取其文件表</string>
+    <string name="dlc_unusable_file">%1$s 超出了数据包的末尾</string>
     <string name="aw_install_disc_needed">游戏光盘已设置好。现在请选择第二张光盘（安装光盘）的镜像：游戏也需要它的文件。</string>
     <string name="aw_game_disc_needed">安装光盘已设置好。现在请选择游戏光盘的镜像。</string>
     <string name="install_failed">安装未完成：\n%1$s</string>

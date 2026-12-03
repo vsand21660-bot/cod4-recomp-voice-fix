@@ -114,6 +114,36 @@ object Dlc {
     private fun candidates(context: Context): List<File> =
         folder(context).listFiles().orEmpty().filter { it.isFile && it.name !in installDisc && !it.name.endsWith(".part") }
 
+    private val unreadableCache = HashMap<String, StfsPackage.Unreadable?>()
+
+    /**
+     * What the runtime would refuse of a package whose header is whole
+     * (StfsPackage.unreadable), looked for once for each file as it is: the
+     * walk reads the hash tables of a pack of two gigabytes.
+     */
+    private fun unreadable(file: File): StfsPackage.Unreadable? = synchronized(unreadableCache) {
+        val key = "${file.path}:${file.length()}:${file.lastModified()}"
+        if (unreadableCache.containsKey(key)) unreadableCache[key] else StfsPackage.unreadable(file).also { unreadableCache[key] = it }
+    }
+
+    /** Why a package that [Add DLC] lists cannot be used, in English as the log is. */
+    private fun reason(found: StfsPackage.Unreadable): String =
+        if (found.file.isEmpty()) "its file table cannot be read" else "${found.file} ends past the end of the package"
+
+    /**
+     * A package that is listed, and whose header and blocks are whole, that
+     * the game still cannot use: the runtime opens it as it opens each one
+     * at every start and passes it over. The game's own notice for a pack it
+     * was not given is that required content was added to its downloads, so
+     * this says which pack and why.
+     */
+    private fun unusable(context: Context, name: String, found: StfsPackage.Unreadable): String =
+        context.getString(
+            R.string.dlc_unusable, name,
+            if (found.file.isEmpty()) context.getString(R.string.dlc_unusable_table)
+            else context.getString(R.string.dlc_unusable_file, found.file),
+        )
+
     /**
      * What in the dlc folder the game is not given, each with its sentence:
      * a file put there by hand or by a copy that broke, which the game
@@ -127,6 +157,11 @@ object Dlc {
             val found = check(file)
             if (found.problem != null) {
                 said.add(sentence(context, file.name, found))
+                continue
+            }
+            val passedOver = unreadable(file)
+            if (passedOver != null) {
+                said.add(unusable(context, found.name.ifEmpty { file.name }, passedOver))
                 continue
             }
             if (found.update) continue
@@ -171,7 +206,9 @@ object Dlc {
      */
     fun missingCompatibilityPacks(packages: List<Package>): List<Int> {
         if (!takesUpdate) return emptyList()
-        val markers = packages.filterNot { it.header.update }.flatMapTo(HashSet<String>()) { StfsPackage.rootFiles(it.file) }
+        // Those the runtime can open: a pack it passes over is not one the game is given.
+        val markers = packages.filterNot { it.header.update || unreadable(it.file) != null }
+            .flatMapTo(HashSet<String>()) { StfsPackage.rootFiles(it.file) }
         return (1..COMPATIBILITY_PACKS).filter { "dlccompat$it.id" !in markers }
     }
 
@@ -184,12 +221,15 @@ object Dlc {
         val packages = installed(context)
         if (packages.isEmpty()) return "none"
         val count = "${packages.count { !it.header.update }} packages"
+        // The packages the runtime passes over, whatever the game: the log says which and why.
+        val passed = packages.mapNotNull { item -> unreadable(item.file)?.let { "${item.header.name.ifEmpty { item.file.name }} (${reason(it)})" } }
+            .let { if (it.isEmpty()) "" else "; unusable: " + it.joinToString(", ") }
         // Only Advanced Warfare's packs are for an updated game.
-        if (!takesUpdate) return count
+        if (!takesUpdate) return count + passed
         val missing = missingCompatibilityPacks(packages)
         return "$count and " +
             (if (packages.any { it.header.update }) "the title update" else "no title update") +
-            if (missing.isEmpty()) "" else "; not here: " + missing.joinToString(", ") { "Compatibility Pack $it" }
+            (if (missing.isEmpty()) "" else "; not here: " + missing.joinToString(", ") { "Compatibility Pack $it" }) + passed
     }
 
     /** One document the player chose: where it is, its name and its size. */

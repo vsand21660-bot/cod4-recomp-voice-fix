@@ -117,6 +117,9 @@
     <string name="dlc_check_unneeded_update">%1$s هو تحديث للعبة. هذه اللعبة لا تحتاج إلى أي تحديث: فهي تعمل بالقرص كما هو، فلا تضف التحديث.</string>
     <string name="dlc_check_not_a_package">%1$s ليس حزمة من القرص الصلب لجهاز ألعاب.</string>
     <string name="dlc_check_twice">‏%1$s موجود مرتين؛ سيتم استخدام النسخة الأحدث.</string>
+    <string name="dlc_unusable">‏%1$s مدرج في القائمة لكن تعذّر استخدامه: %2$s. انسخه مجددًا من جهازك.</string>
+    <string name="dlc_unusable_table">تعذّرت قراءة جدول ملفاته</string>
+    <string name="dlc_unusable_file">‏%1$s ينتهي بعد نهاية الحزمة</string>
     <string name="aw_install_disc_needed">تم إعداد قرص اللعبة. اختر الآن صورة القرص الثاني، قرص التثبيت: فاللعبة تحتاج ملفاته أيضًا.</string>
     <string name="aw_game_disc_needed">تم إعداد قرص التثبيت. اختر الآن صورة قرص اللعبة.</string>
     <string name="install_failed">لم يكتمل التثبيت:\n%1$s</string>

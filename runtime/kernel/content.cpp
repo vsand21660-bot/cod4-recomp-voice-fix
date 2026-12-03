@@ -26,6 +26,7 @@
 #include "objects.h"
 #include "volume.h"
 #include "content_route.h"
+#include "content_names.h"
 #include "../guest.h"
 #include "../log.h"
 #include "../env.h"
@@ -71,17 +72,7 @@ namespace
     }
 
     // The name goes on the host filesystem, so it may only be a name.
-    std::string SafeName(const std::string& in)
-    {
-        std::string out;
-        for (char c : in)
-        {
-            const bool ok = std::isalnum(uint8_t(c)) || c == '_' || c == '-' || c == '.';
-            out += ok ? c : '_';
-        }
-        while (!out.empty() && out.front() == '.') out.erase(out.begin());
-        return out;
-    }
+    using content::SafeName;
 
 
     // Memcard_InitializeSystem keeps the device each controller saved to in a
@@ -152,6 +143,12 @@ namespace
     struct Packages
     {
         std::vector<Downloaded> content;
+        // The names the packages are listed under (content_names.h), and
+        // what was found in the folders and not used, one sentence each: a
+        // pack the title needs that is not among `content` is accounted for
+        // from these (ReportRequiredPacks).
+        content::Names names;
+        std::vector<std::string> refused;
         // The title update's packages, for a build of its executable, and
         // which of them is in use: a console has one, a copied folder may
         // have several (one a pressing of the disc), and the one that fits
@@ -187,6 +184,7 @@ namespace
             const bool spoiled = error.compare(0, 10, "is damaged") == 0 || error.compare(0, 13, "is incomplete") == 0;
             LOGW("content: %s %s; it is not used%s", where.c_str(), error.c_str(),
                  spoiled ? ". Copy it again from your console." : "");
+            packages.refused.push_back(host + " " + error);
             return;
         }
         const ReadVolume::Package& header = volume->Header();
@@ -199,6 +197,7 @@ namespace
         {
             LOGW("content: %s is for another game (title %08X), not this one (%08X); it is not used",
                  Described(*volume, where).c_str(), header.titleId, unsigned(T_TITLE_ID));
+            packages.refused.push_back(host + " is for another game");
             return;
         }
         if (header.contentType == kTitleUpdate)
@@ -215,14 +214,17 @@ namespace
         {
             LOGW("content: %s is neither downloadable content nor a title update (content type %08X); it is not used",
                  Described(*volume, where).c_str(), header.contentType);
+            packages.refused.push_back(host + " is neither downloadable content nor a title update");
             return;
         }
-        std::vector<Downloaded>& found = packages.content;
-        const std::string name = SafeName(host).substr(0, kContentFileMax - 1);
-        bool listed = false;
-        for (const Downloaded& other : found) listed = listed || other.name == name;
-        if (listed || name.empty()) return;
-        found.push_back({ name, volume });
+        bool renamed = false;
+        const std::string name = packages.names.Take(host, &renamed);
+        if (name.empty()) return;      // the file of that name, found again
+        if (renamed)
+            LOGI("content: %s is listed to the title as %s: its name is longer than the %zu characters the title keeps"
+                 " and another package's begins the same", Described(*volume, where).c_str(), name.c_str(),
+                 content::kNameMax);
+        packages.content.push_back({ name, volume });
     }
 
     // Every package of this title's downloadable content under `folder`, which
@@ -466,12 +468,47 @@ namespace
         return listed;
     }
 #else
+#if defined(BO3_TITLE)
+    // Black Ops III's updated game needs Compatibility Packs 1 and 2 (Dlc.kt,
+    // COMPATIBILITY_PACKS): with one not given to it the multiplayer says that
+    // required content was added to the console's downloads and nothing more,
+    // and nothing downloads here. So what the title is told is checked
+    // against what it needs, and the log says which pack is not there and
+    // why, which the title does not.
+    constexpr uint32_t kRequiredCompatibilityPacks = 2;
+
+    void ReportRequiredPacks(const std::vector<Listed>& listed)
+    {
+        for (uint32_t pack = 1; pack <= kRequiredCompatibilityPacks; pack++)
+        {
+            bool given = false;
+            for (const Listed& one : listed)
+            {
+                const content::Pack found = content::PackOf(one.package->volume->RootFiles());
+                given = given || (found.kind == content::Kind::CompatibilityPack && found.number == pack);
+            }
+            if (given) continue;
+            std::string reason = "no package in the dlc folder has dlccompat" + std::to_string(pack) + ".id at its root";
+            const std::vector<std::string>& refused = InstalledPackages().refused;
+            if (!refused.empty())
+            {
+                reason = "the files that were refused are";
+                for (const std::string& one : refused) reason += (&one == &refused.front() ? " " : "; ") + one;
+            }
+            LOGE("content: Compatibility Pack %u could not be used: %s. The title will say that required content was"
+                 " added to its downloads", pack, reason.c_str());
+        }
+    }
+#endif
     const std::vector<Listed>& ListedContent()
     {
         static const std::vector<Listed> listed = []
         {
             std::vector<Listed> all;
             for (const Downloaded& package : DownloadedContent()) all.push_back({ &package });
+#if defined(BO3_TITLE)
+            ReportRequiredPacks(all);
+#endif
             return all;
         }();
         return listed;

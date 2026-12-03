@@ -117,6 +117,9 @@
     <string name="dlc_check_unneeded_update">%1$s — это обновление игры. Этой игре оно не нужно: она работает с диском как есть, так что обновление не добавляйте.</string>
     <string name="dlc_check_not_a_package">%1$s — это не пакет с жёсткого диска консоли.</string>
     <string name="dlc_check_twice">%1$s найден дважды; используется более новая копия.</string>
+    <string name="dlc_unusable">%1$s есть в списке, но использовать его не удалось: %2$s. Скопируйте его с консоли ещё раз.</string>
+    <string name="dlc_unusable_table">не удаётся прочитать его таблицу файлов</string>
+    <string name="dlc_unusable_file">%1$s выходит за конец пакета</string>
     <string name="aw_install_disc_needed">Игровой диск настроен. Теперь выберите образ второго, установочного диска: игре нужны и его файлы.</string>
     <string name="aw_game_disc_needed">Установочный диск настроен. Теперь выберите образ игрового диска.</string>
     <string name="install_failed">Установка не завершилась:\n%1$s</string>
