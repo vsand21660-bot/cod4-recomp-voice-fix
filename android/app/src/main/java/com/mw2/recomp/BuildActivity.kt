@@ -310,7 +310,21 @@ class BuildActivity : AppCompatActivity() {
         // A failure is said when it happens, or when the player comes back
         // to this screen after one that happened while they were elsewhere.
         val error = state.error
-        if (!now.running && error.isNotEmpty()) {
+        val tools = ToolsHelp.stateNow(this)
+        if (!ToolsHelp.stuck(tools)) {
+            // Got through (installed by hand, or asked again and answered): the dialog is no longer true.
+            toolsDialog?.takeIf { it.isShowing }?.dismiss()
+            toolsShown = null
+            tryAgainPresses = 0
+        }
+        if (ToolsHelp.stuck(tools)) {
+            // Said by the dialog of the build tools, not as a failure of the build (the screen offers a way on).
+            if (!now.running) state.error = ""
+            if (toolsShown != tools && toolsDialog?.isShowing != true) {
+                toolsShown = tools
+                showToolsDialog(tools)
+            }
+        } else if (!now.running && error.isNotEmpty()) {
             state.error = ""
             AlertDialog.Builder(this)
                 .setTitle(R.string.build_failed)
@@ -328,5 +342,34 @@ class BuildActivity : AppCompatActivity() {
                 .setCancelable(false)
                 .show()
         }
+    }
+
+    // ---- the build tools' install question that Android did not show or nobody answered (ToolsHelp) ----
+
+    private var toolsShown: ToolsHelp.State? = null
+    private var toolsDialog: AlertDialog? = null
+    private var tryAgainPresses = 0
+
+    private fun pressTools(button: ToolsHelp.Button, tools: ToolsHelp.State) {
+        val effect = ToolsHelp.press(tools, button, tryAgainPresses) ?: return
+        if (button == ToolsHelp.Button.TRY_AGAIN) tryAgainPresses++
+        ToolsHelp.apply(this, effect)
+    }
+
+    /** What happened, the two lines for installing by hand, and the three ways on: said once for each time the build gets stuck there. */
+    private fun showToolsDialog(tools: ToolsHelp.State) {
+        val what = if (tools == ToolsHelp.State.STUCK_FAILED) getString(R.string.tools_stuck_failed, ToolchainInstall.refused(this).orEmpty())
+        else getString(R.string.tools_stuck_unanswered)
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.tools_stuck_title)
+            .setMessage(what + "\n\n" + getString(R.string.tools_by_hand_steps))
+            .setPositiveButton(R.string.tools_try_again) { _, _ -> pressTools(ToolsHelp.Button.TRY_AGAIN, tools) }
+            .setNeutralButton(R.string.tools_open_install_settings, null)
+            .setNegativeButton(R.string.tools_install_by_hand, null)
+            .show()
+        toolsDialog = dialog
+        // These two leave the dialog up: the player comes back to it from Settings or the browser.
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { pressTools(ToolsHelp.Button.OPEN_SETTINGS, tools) }
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener { pressTools(ToolsHelp.Button.BY_HAND, tools) }
     }
 }

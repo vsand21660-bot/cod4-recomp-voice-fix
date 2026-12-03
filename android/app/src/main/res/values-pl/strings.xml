@@ -701,6 +701,13 @@
     <string name="setup_build_download">Nie udało się pobrać narzędzi do budowania. Sprawdź połączenie z internetem, potem dotknij Ponów.</string>
     <string name="setup_build_tools_refused">Narzędzia do budowania nie zostały zainstalowane. Stuknij Ponów. Gdy Android poprosi, stuknij Ustawienia i włącz Zezwalaj z tego źródła, jeśli tego wymaga, wróć tutaj i stuknij Zainstaluj.</string>
     <string name="setup_retry">PONÓW</string>
+    <string name="tools_stuck_title">Narzędzia do budowania nie są zainstalowane</string>
+    <string name="tools_stuck_failed">Android nie zainstalował narzędzi do budowania (%1$s). Na niektórych telefonach pytanie o instalację nigdy się nie pojawia albo nie da się na nie odpowiedzieć. Z płytą i plikami wszystko jest w porządku.</string>
+    <string name="tools_stuck_unanswered">Pytanie Androida o instalację narzędzi do budowania czeka już jakiś czas na twoją odpowiedź. Na niektórych telefonach nigdy się nie pojawia albo nie da się na nie odpowiedzieć. Z płytą i plikami wszystko jest w porządku.</string>
+    <string name="tools_try_again">PONÓW</string>
+    <string name="tools_open_install_settings">Otwórz ustawienia instalacji</string>
+    <string name="tools_install_by_hand">Zainstaluj ręcznie</string>
+    <string name="tools_by_hand_steps">1. Dotknij Zainstaluj ręcznie: przeglądarka pobierze recomp-toolchain.apk.\n2. Otwórz pobrany plik i dotknij Zainstaluj, potem wróć tutaj: budowanie ruszy dalej samo.</string>
     <string name="setup_share_log">Udostępnij log</string>
     <string name="build_notice_title">Budowanie gry</string>
     <string name="build_done_notice">Gra jest zbudowana. Stuknij, aby grać.</string>
@@ -794,4 +801,7 @@
     <string name="driver_gate_message">Aplikacja narysowała mały obraz testowy za pomocą sterownika grafiki tego telefonu, ale wynik był błędny (%1$s).\n\nGra najprawdopodobniej pokaże czarny ekran albo tylko część obrazu. To wina sterownika układu graficznego telefonu, a nie twoich działań (%2$s).\n\nStuknij Udostępnij log i wyślij go nam, aby można było sprawić, że gra zadziała na tym układzie. Nadal możesz spróbować uruchomić grę tak, jak jest.</string>
     <string name="driver_gate_try">Spróbuj mimo to</string>
     <string name="driver_checking">Sprawdzanie sterownika grafiki tego telefonu…</string>
+    <string name="graphics_check_title">Ten telefon nie uruchomi gry</string>
+    <string name="graphics_check_message">Aplikacja przetestowała sterownik grafiki tego telefonu, zanim skopiujesz jakiekolwiek pliki.\n\nUkład graficzny: %1$s\nSterownik: %2$s\nBrakuje: %3$s – tego potrzebuje renderer gry.\n\nŻadne ustawienie ani inny sterownik grafiki tego nie doda: brakuje tego samemu układowi. Gry wymagają Snapdragona 865 lub lepszego albo Mali-G57 lub nowszego.\n\nJeśli uważasz, że to błąd, dotknij Kontynuuj mimo to.</string>
+    <string name="graphics_check_continue">Kontynuuj mimo to</string>
 </resources>

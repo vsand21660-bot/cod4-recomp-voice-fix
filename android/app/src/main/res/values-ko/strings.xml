@@ -698,6 +698,13 @@
     <string name="setup_build_download">빌드 도구를 다운로드할 수 없어요. 인터넷 연결을 확인한 다음 다시 시도를 누르세요.</string>
     <string name="setup_build_tools_refused">빌드 도구가 설치되지 않았어요. 다시 시도를 탭하세요. Android에서 요청하면 설정을 탭하고 필요한 경우 이 출처 허용을 켠 다음, 여기로 돌아와 설치를 탭하세요.</string>
     <string name="setup_retry">다시 시도</string>
+    <string name="tools_stuck_title">빌드 도구가 설치되지 않았어요</string>
+    <string name="tools_stuck_failed">Android가 빌드 도구를 설치하지 않았어요(%1$s). 일부 휴대폰에서는 설치 확인 창이 나타나지 않거나 답할 수 없어요. 디스크나 파일에는 문제가 없어요.</string>
+    <string name="tools_stuck_unanswered">빌드 도구 설치에 대한 Android의 확인 창이 한동안 답을 기다리고 있어요. 일부 휴대폰에서는 나타나지 않거나 답할 수 없어요. 디스크나 파일에는 문제가 없어요.</string>
+    <string name="tools_try_again">다시 시도</string>
+    <string name="tools_open_install_settings">설치 설정 열기</string>
+    <string name="tools_install_by_hand">직접 설치</string>
+    <string name="tools_by_hand_steps">1. 직접 설치를 탭하면 브라우저가 recomp-toolchain.apk를 내려받아요.\n2. 내려받은 파일을 열고 설치를 탭한 다음 여기로 돌아오세요. 빌드가 저절로 이어져요.</string>
     <string name="setup_share_log">로그 공유</string>
     <string name="build_notice_title">게임 빌드 중</string>
     <string name="build_done_notice">게임 빌드가 완료됐어요. 탭해서 플레이하세요.</string>
@@ -791,4 +798,7 @@
     <string name="driver_gate_message">앱이 이 휴대폰의 그래픽 드라이버로 작은 테스트 그림을 그렸는데 결과가 올바르지 않았어요(%1$s).\n\n게임에는 검은 화면이 나오거나 화면 일부만 보일 가능성이 높아요. 원인은 휴대폰 그래픽 칩의 드라이버이며, 사용자가 잘못한 게 아니에요(%2$s).\n\n‘로그 공유’를 눌러 저희에게 보내 주세요. 이 칩에서 게임이 작동하도록 만드는 데 도움이 돼요. 그래도 지금 상태로 게임을 시도해 볼 수 있어요.</string>
     <string name="driver_gate_try">그래도 시도</string>
     <string name="driver_checking">이 휴대폰의 그래픽 드라이버를 확인하는 중…</string>
+    <string name="graphics_check_title">이 휴대폰에서는 게임을 실행할 수 없어요</string>
+    <string name="graphics_check_message">파일을 복사하기 전에 앱이 이 휴대폰의 그래픽 드라이버를 테스트했어요.\n\n그래픽 칩: %1$s\n드라이버: %2$s\n없는 기능: %3$s (게임 렌더러에 필요해요)\n\n어떤 설정이나 다른 그래픽 드라이버로도 추가할 수 없어요. 칩 자체에 없는 기능이에요. 이 게임들은 Snapdragon 865 이상 또는 Mali-G57 이상이 필요해요.\n\n판정이 틀렸다고 생각되면 그래도 계속을 탭하세요.</string>
+    <string name="graphics_check_continue">그래도 계속</string>
 </resources>

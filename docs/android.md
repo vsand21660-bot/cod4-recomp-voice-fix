@@ -126,6 +126,49 @@ In the order the runtime checks them; `tools/check_device_report.py` is the same
 | Formats | D24S8 or D32S8 as a depth attachment; RGBA8 and A2B10G10R10 drawn into, blended and sampled; RGBA8 as a storage image and blitted; each texture format of [textures.md](textures.md) sampled | 2x or 4x samples with a first-sample depth resolve (else 1x; off on Android unless asked) |
 | Not used | push constants in the pipeline layout (the backdrop's own layout has 64 bytes), timeline semaphores, 64-bit integers or atomics in shaders, tessellation, geometry shaders | |
 
+
+#### The first screen's check (`GraphicsPreflight.kt`)
+
+A phone whose own driver lacks a required feature used to find out after the
+player had copied an 8.7 GB disc image and built the game code (seven or more
+players with a Mali-G52 or G76: C0226, C0208, C0213, C0215, aw#25, bo3#5,
+mw3#44; the log said `refused: it lacks descriptor indexing`). The launcher
+now runs the driver self-test on the phone's own driver when the app first
+opens, before the guided setup's disc step (or an older app's install screen)
+can be entered, and shows **one screen** when no driver can run the game:
+
+> **This phone can't run the game.** The app tested this phone's graphics driver
+> before you copy any files. Graphics chip: Mali-G52 MC2. Driver: Mali-G52 MC2
+> v1.r26p0-..., Vulkan 1.1.131. Missing: descriptor indexing, which the game's
+> renderer needs. No setting and no other graphics driver can add it: the chip
+> itself lacks it. The games need a Snapdragon 865 or better, or a Mali-G57 or
+> newer. If you think this is wrong, tap Continue anyway.
+
+with **Continue anyway** (nothing is hard-blocked on a wrong verdict; it is
+remembered for this app, catalogue and system build), **Share log** and **Close**.
+The rule (`GraphicsPreflight.decide`):
+
+- no driver of the app's own choosing applies to the chip: `DriverCatalog.ranked` with `auto` entries only has nothing but the phone's own (every Adreno 6xx and 7xx has Turnip, from Android 10; no Mali entry is `auto`, so none has one); and
+- the test of the phone's own driver gave a verdict, and it is a failure whose reason is `this graphics chip or its driver lacks <feature>, which the renderer needs` (`vk::pipeline::CreateDevice`'s list in the table above: Vulkan 1.1, descriptor indexing, dynamically indexed textures, shader draw parameters, non-uniformly indexed textures, room for every texture in one set, seventeen interpolators).
+
+Not for a feature in the preferred column (the renderer falls back), not for a
+frame that came out wrong (the driver choice and the gate deal with that), and
+not where the test says nothing of the driver: its process killed, timed out or
+never started. Those endings never read "lacks": the native test writes that
+line only after the driver has answered (`DriverSelfTest.parse` turns every end
+without a result line into "crashed", "hung" or "ended", and on
+`selftest-no-verdict` into a result with `verdict` false), and a test with no
+verdict is asked again at the next start, `GraphicsPreflight.MAX_TRIES` times.
+The verdict is in the launcher's log: `driver self-test of the phone's own
+driver [system]: ...` (the same line the driver choice writes) and `first-screen
+check: UNSUPPORTED: ...`, `... continues anyway`, or `... has every feature`.
+
+To see the screen on a phone that has everything: a debug build reads
+`options.txt` in the app's external files folder in the self-test's process too
+(`DebugOptions`), so `MW2_TEST_REFUSE_DEVICE=1` there refuses the device as one
+without descriptor indexing is, and the screen says `descriptor indexing
+(MW2_TEST_REFUSE_DEVICE)`. Remove the file afterwards: the game reads it too.
+
 ---
 
 ## 3. SoC Tuning & Performance Optimization
@@ -946,6 +989,35 @@ through. It is numbered screens, each one sentence and one large button:
    with the same line, and a tap on it comes back to where the player was. A
    failure is one sentence (no room, no network, the build tools refused, or
    "The build stopped"), **RETRY** and **Share log** under it.
+
+   **When Android's install question never comes or is never answered**
+   (`ToolsHelp.kt`, `ToolchainInstall.kt`). Some phones never put up the
+   question about the build tools (a Poco X8 Pro on HyperOS, aw#16, which also
+   ends the app when the install permission changes: `SetupResume`; a TECNO KM7
+   on Android 15, bo3#3, "Android did not answer the install" after 444 s;
+   aw#17), or put it where nobody can answer it. Players who installed
+   `recomp-toolchain.apk` by hand (the release `toolchain-v3` of
+   `yassinsolim/mw3-recomp`, `setup/toolchain.json`) got through. The screen
+   (the guided setup's build step, and Repair / rebuild's dialog) tells
+   `ToolsHelp.stateOf` from facts that outlive the process:
+
+   | state | when | the screen |
+   |---|---|---|
+   | stuck, failed | `ToolchainInstall.refused` is set: the installer refused, or nothing answered in 3 minutes (a download that did not come is not this: it keeps its own sentence about the connection) | "Android did not install the build tools (<Android's words>). On some phones its install question never appears, or it can't be answered. Nothing is wrong with your disc or your files." |
+   | stuck, unanswered | Android's question has waited 90 s (`ToolsHelp.PATIENCE_MS`) for the player | the same, from "Android's question about installing the build tools has waited a while for your answer" |
+   | carry on | the package is installed and a refusal or a question is left over | none: the leftovers are dropped (`ToolchainInstall.reset`) and the build starts again |
+
+   In the two stuck states three buttons stand under it, with two lines of steps
+   ("1. Tap Install by hand: your browser downloads recomp-toolchain.apk. 2.
+   Open the downloaded file and tap Install, then come back here: the build
+   carries on by itself."): **TRY AGAIN** (shows Android's question again; where
+   that was already done once, a new session and so a new question, or after a
+   refusal the build again), **Open install settings** (this app's own "install
+   unknown apps" switch, `ACTION_MANAGE_UNKNOWN_APP_SOURCES`) and **Install by
+   hand** (the release's file in the browser). Whenever a screen of the app comes
+   to the front, and twice a second on the setup's, `ToolsHelp.carryOnIfInstalled`
+   looks for the package and carries on. The HyperOS resume (`SetupResume`) is
+   unchanged. `ToolsHelpTest` has the states and the buttons.
 3. **Optional: add your DLC**, once, with **CONTINUE WITHOUT DLC**.
 
 Then **PLAY**. Nothing of this is kept apart from the facts on the device

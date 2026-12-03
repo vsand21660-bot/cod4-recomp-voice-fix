@@ -700,6 +700,13 @@
     <string name="setup_build_download">Não foi possível baixar as ferramentas de compilação. Verifique sua conexão com a internet e toque em Tentar de novo.</string>
     <string name="setup_build_tools_refused">As ferramentas de compilação não foram instaladas. Toque em Tentar de novo. Quando o Android pedir, toque em Configurações e ative Permitir desta fonte, se ele pedir isso, volte aqui e toque em Instalar.</string>
     <string name="setup_retry">TENTAR DE NOVO</string>
+    <string name="tools_stuck_title">As ferramentas de compilação não estão instaladas</string>
+    <string name="tools_stuck_failed">O Android não instalou as ferramentas de compilação (%1$s). Em alguns celulares, a pergunta de instalação nunca aparece ou não dá para respondê-la. Não há nada de errado com o seu disco ou os seus arquivos.</string>
+    <string name="tools_stuck_unanswered">A pergunta do Android sobre instalar as ferramentas de compilação está esperando sua resposta há algum tempo. Em alguns celulares ela nunca aparece ou não dá para respondê-la. Não há nada de errado com o seu disco ou os seus arquivos.</string>
+    <string name="tools_try_again">TENTAR DE NOVO</string>
+    <string name="tools_open_install_settings">Abrir configurações de instalação</string>
+    <string name="tools_install_by_hand">Instalar manualmente</string>
+    <string name="tools_by_hand_steps">1. Toque em Instalar manualmente: o navegador baixa o recomp-toolchain.apk.\n2. Abra o arquivo baixado e toque em Instalar; depois volte aqui: a compilação continua sozinha.</string>
     <string name="setup_share_log">Compartilhar log</string>
     <string name="build_notice_title">Compilando o jogo</string>
     <string name="build_done_notice">O jogo foi compilado. Toque para jogar.</string>
@@ -793,4 +800,7 @@
     <string name="driver_gate_message">O app desenhou uma pequena imagem de teste com o driver gráfico deste celular e o resultado saiu errado (%1$s).\n\nO jogo provavelmente mostraria uma tela preta, ou só parte da imagem. O problema é do driver do chip gráfico do celular, não algo que você fez (%2$s).\n\nToque em Compartilhar log e envie para nós, para que o jogo possa funcionar neste chip. Você ainda pode tentar o jogo como está.</string>
     <string name="driver_gate_try">Tentar mesmo assim</string>
     <string name="driver_checking">Verificando o driver gráfico deste celular…</string>
+    <string name="graphics_check_title">Este celular não consegue executar o jogo</string>
+    <string name="graphics_check_message">O app testou o driver gráfico deste celular antes de você copiar qualquer arquivo.\n\nChip gráfico: %1$s\nDriver: %2$s\nFalta: %3$s, que o renderizador do jogo exige.\n\nNenhuma configuração nem outro driver gráfico pode acrescentar isso: é o próprio chip que não tem. Os jogos exigem um Snapdragon 865 ou melhor, ou uma Mali-G57 ou mais recente.\n\nSe você acha que isso é um engano, toque em Continuar mesmo assim.</string>
+    <string name="graphics_check_continue">Continuar mesmo assim</string>
 </resources>

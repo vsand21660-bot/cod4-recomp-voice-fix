@@ -700,6 +700,13 @@
     <string name="setup_build_download">Impossible de télécharger les outils de compilation. Vérifiez votre connexion Internet, puis appuyez sur Réessayer.</string>
     <string name="setup_build_tools_refused">Les outils de compilation n\'ont pas été installés. Touchez Réessayer. Quand Android le demande, touchez Paramètres et activez Autoriser cette source si nécessaire, revenez ici, puis touchez Installer.</string>
     <string name="setup_retry">RÉESSAYER</string>
+    <string name="tools_stuck_title">Les outils de compilation ne sont pas installés</string>
+    <string name="tools_stuck_failed">Android n\'a pas installé les outils de compilation (%1$s). Sur certains téléphones, sa question d\'installation n\'apparaît jamais ou ne peut pas recevoir de réponse. Votre disque et vos fichiers n\'y sont pour rien.</string>
+    <string name="tools_stuck_unanswered">La question d\'Android sur l\'installation des outils de compilation attend votre réponse depuis un moment. Sur certains téléphones, elle n\'apparaît jamais ou ne peut pas recevoir de réponse. Votre disque et vos fichiers n\'y sont pour rien.</string>
+    <string name="tools_try_again">RÉESSAYER</string>
+    <string name="tools_open_install_settings">Ouvrir les réglages d\'installation</string>
+    <string name="tools_install_by_hand">Installer à la main</string>
+    <string name="tools_by_hand_steps">1. Appuyez sur Installer à la main : votre navigateur télécharge recomp-toolchain.apk.\n2. Ouvrez le fichier téléchargé et appuyez sur Installer, puis revenez ici : la compilation reprend toute seule.</string>
     <string name="setup_share_log">Partager le journal</string>
     <string name="build_notice_title">Création du jeu</string>
     <string name="build_done_notice">Le jeu est compilé. Touchez pour jouer.</string>
@@ -793,4 +800,7 @@
     <string name="driver_gate_message">L’app a dessiné une petite image de test avec le pilote graphique de ce téléphone, et le résultat est faux (%1$s).\n\nLe jeu afficherait très probablement un écran noir, ou une partie seulement de son image. C’est le pilote de la puce graphique du téléphone qui est en cause, pas quelque chose que vous avez fait (%2$s).\n\nTouchez Partager le journal et envoyez-le-nous, pour que le jeu puisse fonctionner sur cette puce. Vous pouvez quand même essayer le jeu tel quel.</string>
     <string name="driver_gate_try">Essayer quand même</string>
     <string name="driver_checking">Vérification du pilote graphique de ce téléphone…</string>
+    <string name="graphics_check_title">Ce téléphone ne peut pas faire tourner le jeu</string>
+    <string name="graphics_check_message">L\'appli a testé le pilote graphique de ce téléphone avant que vous ne copiiez le moindre fichier.\n\nPuce graphique : %1$s\nPilote : %2$s\nManquant : %3$s, dont le moteur de rendu du jeu a besoin.\n\nAucun réglage ni aucun autre pilote graphique ne peut l\'ajouter : c\'est la puce elle-même qui ne l\'a pas. Les jeux demandent un Snapdragon 865 ou mieux, ou un Mali-G57 ou plus récent.\n\nSi vous pensez que c\'est une erreur, appuyez sur Continuer quand même.</string>
+    <string name="graphics_check_continue">Continuer quand même</string>
 </resources>
