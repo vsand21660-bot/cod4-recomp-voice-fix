@@ -447,6 +447,16 @@ add_executable(copy-lock-test
 target_include_directories(copy-lock-test PRIVATE "${MW2_RUNTIME}")
 add_test(NAME copy-lock COMMAND copy-lock-test)
 
+# ---- whose a slot is, in a match with bots ----------------------------------
+# The test the title's own kick is overruled by (runtime/bot_slot.h, bots.cpp):
+# Call of Duty 4's script kicks a client with no stats in an online game, which
+# a bot has none of. A bot this copy added is left alone, and nobody else is: a
+# remote player, the host's own client and a slot no bot of ours holds never are.
+add_executable(bot-slot-test
+    "${CMAKE_CURRENT_SOURCE_DIR}/bot_slot_test.cpp")
+target_include_directories(bot-slot-test PRIVATE "${MW2_RUNTIME}")
+add_test(NAME bot-slot COMMAND bot-slot-test)
+
 # ---- a game left in the background ------------------------------------------
 # The gate the frame loop and the mixer stop at while the app is not in front
 # (runtime/pause_gate.h): Modern Warfare 3's multiplayer went on at 240% of

@@ -832,9 +832,51 @@ executable has the whole of the test clients too.
 - **Ammunition.** The script's `giveMaxAmmo` reads the rounds outside the
   clip and the weapon's model out of the player state itself, so the top-up
   does too.
+- **An Xbox LIVE match.** PLAY ONLINE's private match, and a Find Match this
+  copy hosts, runs with the dvar `onlinegame` 1; System Link has it 0. The
+  title's script has a check there that the later games do not keep: the end
+  of `Callback_PlayerConnect` (`maps/mp/gametypes/_globallogic.gsc`) leaves a
+  client with `pers["isBot"]` set alone and kicks any other whose `getstat` of
+  205, 215, 225, 235 or 245 (the first perk of each of the five classes a new
+  profile is given) is 0, in the file's own words a stand-in for a checksum the
+  code does not have yet. A test client's stats are 8 KB of zeros
+  (`SV_SendClientGameState`, `sub_822052B0`, clears them for a client with the
+  flag), and the script that adds the title's own test clients (`scr_testclients`,
+  `_dev.gsc`) sets the marker as `addtestclient` returns, so those pass. The
+  bots `bots.cpp` adds do not come through that script, so each was kicked as
+  it entered the match (`tempBanClient 17` in `MW2_TRACE_CBUF`, then
+  `EXE_PLAYERKICKED`), the next one joining 250 ms later to the same end: none
+  ever stayed. The check looks at no xuid and no party. The
+  script's `kick` (`sub_82255130`, the function table's entry at 823A3384) is
+  hooked: a kick of a slot whose client has a bot's address (type 0) and the
+  port the table of bots keeps for it is left out, with a line in the log
+  (`the script's kick of Bot Rook in slot 17 is left out`); any other client is
+  kicked as ever. `runtime/bot_slot.h` is that test, and `tests/bot_slot_test.cpp`
+  holds that no player is ever taken for a bot. System Link is as it was
+  (`onlinegame` 0: the script returns before it reads a stat).
 
 How each address was found is beside it in `runtime/title.h` ("Bots", in
 Call of Duty 4's multiplayer block).
+
+Run on the PC build (3 December 2026), `MW2_NETWORK=lan`, the disc image read
+in place, Xbox LIVE, Private Match, Start Match from the menus on Backlot
+(Team Deathmatch), six bots: before the hook, 205 joins and 205 kicks in two
+minutes and no bot spawned (the Thor's run did the same: slot 17, every
+250 ms). After it, the six joined between 69.3 and 70.5 s, each kick was left
+out (no `tempBanClient` in `MW2_TRACE_CBUF`), all six spawned and were alive
+at 282 s, 3 min 34 s into the match, and 22 targets had gone down; the
+scoreboard 3 min 16 s in lists the three bots of each side beside the host,
+70 points to 80, each bot with its score, kills and deaths. System Link with
+six bots (`onlinegame 0`, `systemlink 1`, 150 s) and a private match with no
+bot are as they were: the System Link bots' join, menu and spawn lines of the
+two builds are the same 33 lines, and the private match's 30 console lines are
+the same, with no kick. Not run: a second player joining that private match,
+a Find Match this copy hosts, and the AYN Thor with the fix. World at War's
+and Modern Warfare 2's scripts, read off their discs, have no such check
+(they kick only a client that does not spawn, in matchmaking games), so their
+bots are not met by it; Black Ops' bots are the title's own (Combat Training),
+added by its scripts and not by `bots.cpp`. Modern Warfare 3's scripts were
+not read.
 
 Run on the PC build (23 November 2026), six bots, Team Deathmatch from
 System Link, 400 s each on Crash and Backlot: every bot joined, chose a
