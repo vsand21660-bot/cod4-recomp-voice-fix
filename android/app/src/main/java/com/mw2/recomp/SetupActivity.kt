@@ -138,6 +138,8 @@ class SetupActivity : AppCompatActivity() {
             // Android's question about the toolchain package, which a build
             // in the background could not put (ToolchainInstall).
             ToolchainInstall.ask(this@SetupActivity)
+            // The build tools installed by hand while this screen is up: the build carries on (ToolsHelp).
+            ToolsHelp.carryOnIfInstalled(this@SetupActivity)
             show()
             handler.postDelayed(this, 500)
         }
@@ -520,12 +522,15 @@ class SetupActivity : AppCompatActivity() {
             if (step == Setup.Step.DONE) getString(R.string.setup_step_done)
             else getString(R.string.setup_step, Setup.number(step), Setup.STEPS),
         )
+        // The note under the build's bar says to keep the app open; in the stuck state it is the two lines for installing by hand.
+        val tools = if (step == Setup.Step.BUILD) ToolsHelp.stateNow(this) else ToolsHelp.State.QUIET
         note.visibility = View.GONE
+        put(note, getString(if (ToolsHelp.stuck(tools)) R.string.tools_by_hand_steps else R.string.setup_build_keep_open))
         showHash()
         when (step) {
             Setup.Step.DISC, Setup.Step.SECOND_DISC -> showDisc(step, game)
             Setup.Step.UPDATE -> showUpdate()
-            Setup.Step.BUILD -> showBuild(game)
+            Setup.Step.BUILD -> showBuild(game, tools)
             Setup.Step.DLC -> {
                 put(heading, getString(R.string.setup_dlc_heading))
                 put(sentence, getString(R.string.setup_dlc_sentence, Dlc.consoleFolder))
@@ -636,7 +641,37 @@ class SetupActivity : AppCompatActivity() {
         )
     }
 
-    private fun showBuild(game: String?) {
+    /** How often Try again was pressed in this stuck episode (ToolsHelp.press). */
+    private var tryAgainPresses = 0
+
+    /**
+     * The build tools were not installed, or Android's question about them has gone unanswered: what happened,
+     * and the three ways on. Coming back with the tools installed carries the build on by itself
+     * (ToolsHelp.carryOnIfInstalled, from the tick).
+     */
+    private fun showToolsStuck(tools: ToolsHelp.State, game: String?) {
+        put(sentence, getString(R.string.setup_build_running, game))
+        say(
+            if (tools == ToolsHelp.State.STUCK_FAILED) getString(R.string.tools_stuck_failed, ToolchainInstall.refused(this).orEmpty())
+            else getString(R.string.tools_stuck_unanswered),
+        )
+        bar(null)
+        note.visibility = View.VISIBLE
+        fun press(button: ToolsHelp.Button): () -> Unit = {
+            ToolsHelp.press(tools, button, tryAgainPresses)?.let { effect ->
+                if (button == ToolsHelp.Button.TRY_AGAIN) tryAgainPresses++
+                ToolsHelp.apply(this, effect)
+                show()
+            }
+        }
+        buttons(
+            R.string.tools_try_again to press(ToolsHelp.Button.TRY_AGAIN),
+            R.string.tools_open_install_settings to press(ToolsHelp.Button.OPEN_SETTINGS),
+            R.string.tools_install_by_hand to press(ToolsHelp.Button.BY_HAND),
+        )
+    }
+
+    private fun showBuild(game: String?, tools: ToolsHelp.State) {
         val now = GameBuild.progress
         val updating = GameBuild.outdated(this)
         put(heading, getString(if (updating) R.string.setup_build_heading_update else R.string.setup_build_heading))
@@ -656,6 +691,8 @@ class SetupActivity : AppCompatActivity() {
                 note.visibility = View.VISIBLE
                 buttons(null)
             }
+            // Android did not install the build tools, or its question has waited a long time (ToolsHelp).
+            ToolsHelp.stuck(tools) -> showToolsStuck(tools, game)
             ToolchainInstall.confirmation != null -> {
                 put(sentence, getString(R.string.setup_build_android_asks))
                 say(null)

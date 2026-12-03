@@ -285,6 +285,9 @@ class GameBuildService : Service() {
             // The system ended the app while Android's question about the build tools was open (the player
             // allowed installs in Settings): the question is asked again (SetupResume).
             SetupResume.recover(context)
+            // The player installed the build tools by hand after Android's question failed or was never answered:
+            // what was left over is dropped and the build starts again (ToolsHelp).
+            if (ToolsHelp.carryOnIfInstalled(context)) return
             val state = State(context)
             if (!state.wanted || state.paused || GameBuild.progress.running) return
             // Android still asks the player about the toolchain package.
