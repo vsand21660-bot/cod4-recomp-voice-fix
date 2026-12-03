@@ -186,6 +186,16 @@ add_executable(miss-budget-test
 target_include_directories(miss-budget-test PRIVATE "${MW2_RUNTIME}/gpu/vulkan")
 add_test(NAME miss-budget COMMAND miss-budget-test)
 
+# ---- what a ring batch that has run for seconds is ----------------------------
+# The hang monitor's rule (runtime/gpu/batch_watch.h): a batch that took its
+# seconds standing still for a level's pipelines is not a hang, whatever stage
+# the consumer has reached when it is looked at; four seconds of anything else
+# is one.
+add_executable(batch-watch-test
+    "${CMAKE_CURRENT_SOURCE_DIR}/batch_watch_test.cpp")
+target_include_directories(batch-watch-test PRIVATE "${MW2_RUNTIME}/gpu")
+add_test(NAME batch-watch COMMAND batch-watch-test)
+
 # ---- how far the pipeline warm-up has got -----------------------------------
 # The shaders counter (runtime/gpu/vulkan/warmup_progress.h): done is never more
 # than the total, and reaches it however each pipeline came out (Discord C0137,
@@ -471,6 +481,23 @@ add_executable(stall-watch-test
     "${CMAKE_CURRENT_SOURCE_DIR}/stall_watch_test.cpp")
 target_include_directories(stall-watch-test PRIVATE "${MW2_RUNTIME}")
 add_test(NAME stall-watch COMMAND stall-watch-test)
+
+# ---- a title that has stopped is not a driver that draws nothing -------------
+# When the title's main thread last came round (runtime/title_pulse.h): quiet
+# from its start, from each time it asks for a controller after that, and not
+# while the app is behind another. FrameWatch.kt reads it to tell a minute of
+# black from a stopped title from a driver's.
+add_executable(title-pulse-test
+    "${CMAKE_CURRENT_SOURCE_DIR}/title_pulse_test.cpp")
+target_include_directories(title-pulse-test PRIVATE "${MW2_RUNTIME}")
+add_test(NAME title-pulse COMMAND title-pulse-test)
+
+# Which event's reset is the job worker's hold on the console's hardware
+# thread 1, which is left out (runtime/processor_share.h).
+add_executable(processor-share-test
+    "${CMAKE_CURRENT_SOURCE_DIR}/processor_share_test.cpp")
+target_include_directories(processor-share-test PRIVATE "${MW2_RUNTIME}")
+add_test(NAME processor-share COMMAND processor-share-test)
 
 # ---- progress read as unlocked, saved as earned -----------------------------
 # The rule of a value the menus read where it lives (runtime/unlock_raised.h):

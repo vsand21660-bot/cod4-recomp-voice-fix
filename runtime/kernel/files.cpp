@@ -20,6 +20,7 @@
 #include "../env.h"
 #include "../log.h"
 #include "../movie_trace.h"
+#include "../title_pulse.h"
 
 #include <algorithm>
 #include <atomic>
@@ -88,6 +89,9 @@ namespace
         int descriptor = -1;
         uint64_t position = 0;
         std::mutex lock;
+        // Whether it is a fastfile, which the title's database thread loads a
+        // level from (title_pulse.h); -1 until it has been read from.
+        int8_t zone = -1;
         // A folder being listed (NtQueryDirectoryFile): what it holds that the
         // first call's pattern names, and how far the calls have got.
         struct Listed { std::string name; uint64_t size = 0; bool directory = false; };
@@ -785,6 +789,18 @@ PPC_FUNC(__imp__NtOpenFile)
 PPC_FUNC(__imp__NtReadFile)
 {
     auto file = std::dynamic_pointer_cast<FileObject>(LookupHandle(ctx.r3.u32));
+    // A title that reads a level's fastfile is alive, whatever its main
+    // thread is waiting for (title_pulse.h). Not any file: its sound goes on
+    // streaming while the threads that load wait for each other.
+    if (file)
+    {
+        if (file->zone < 0)
+        {
+            const std::string extension = file->path.extension().string();
+            file->zone = extension.size() == 3 && (extension[1] | 0x20) == 'f' && (extension[2] | 0x20) == 'f';
+        }
+        if (file->zone) title_pulse::Sign();
+    }
     auto event = LookupHandleAs<Event>(ctx.r4.u32);
     auto* iosb = GuestPtr<XIoStatusBlock>(ctx.r7.u32);
     uint32_t buffer = ctx.r8.u32;

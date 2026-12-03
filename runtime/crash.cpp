@@ -11,6 +11,7 @@
 #include "platform.h"
 #include "report.h"
 #include "gpu/internal.h"
+#include "gpu/batch_watch.h"
 #include "gpu/gpu.h"
 #include <ppc_config.h>
 #include <csignal>
@@ -557,38 +558,41 @@ namespace
                 }
             }
 
-            if (batch.inBatch && batch.elapsedMs >= 4000)
+            // A batch seconds long: a hang, unless what it took the time for
+            // is a level's pipelines (gpu/batch_watch.h).
+            const char* drawStage = gpu::detail::CurrentDrawStage();
+            const bool atPipeline = drawStage && std::strstr(drawStage, "Draw_EnsurePipeline") != nullptr;
+            const uint32_t sec = uint32_t(batch.elapsedMs / 1000);
+            const auto verdict = !batch.inBatch ? gpu::batch_watch::Verdict::Fine
+                                                : gpu::batch_watch::Judge(batch.elapsedMs, batch.pipelineMs, atPipeline);
+            if (verdict == gpu::batch_watch::Verdict::Pipelines)
             {
-                const char* drawStage = gpu::detail::CurrentDrawStage();
-                const bool isCompiling = drawStage && std::strstr(drawStage, "Draw_EnsurePipeline") != nullptr;
-                uint32_t sec = uint32_t(batch.elapsedMs / 1000);
-                if (isCompiling)
-                {
-                    if (sec != lastLoggedSec && sec % 5 == 0)
-                    {
-                        lastLoggedSec = sec;
-                        auto opcode = gpu::detail::CurrentOpcodeStatus();
-                        std::fprintf(stderr, "[I] Shader compilation in progress (%llu ms): stage=%s, vHash=%016llX, pHash=%016llX\n",
-                                     (unsigned long long)batch.elapsedMs, drawStage,
-                                     (unsigned long long)opcode.lastVertexHash, (unsigned long long)opcode.lastPixelHash);
-                        std::fflush(stderr);
-                    }
-                }
-                else if (sec != lastLoggedSec && (sec % 3 == 0 || sec == 4))
+                if (sec != lastLoggedSec && sec % 5 == 0)
                 {
                     lastLoggedSec = sec;
                     auto opcode = gpu::detail::CurrentOpcodeStatus();
-                    std::fprintf(stderr, "\n[E] ==================================================\n");
-                    std::fprintf(stderr, "[E] HANG DETECTED: GPU ring batch running for %llu ms!\n", (unsigned long long)batch.elapsedMs);
-                    std::fprintf(stderr, "[E]   Batch stats: available=%u, readIndex=%u, wptr=%u\n", batch.available, batch.readIndex, batch.wptr);
-                    std::fprintf(stderr, "[E]   Current opcode: %u (%s), depth=%u, batchWork=%llu\n", opcode.opcode, opcode.name ? opcode.name : "?", opcode.depth, (unsigned long long)opcode.batchWork);
-                    std::fprintf(stderr, "[E]   Draw stage: %s, last vHash=%016llX, pHash=%016llX\n", drawStage ? drawStage : "none", (unsigned long long)opcode.lastVertexHash, (unsigned long long)opcode.lastPixelHash);
-                    std::fprintf(stderr, "[E] ==================================================\n");
+                    std::fprintf(stderr, "[I] Pipelines being built: this ring batch has run %llu ms, %llu ms of it stood still for %llu pipelines (stage=%s, vHash=%016llX, pHash=%016llX)\n",
+                                 (unsigned long long)batch.elapsedMs, (unsigned long long)batch.pipelineMs,
+                                 (unsigned long long)batch.pipelines, drawStage ? drawStage : "none",
+                                 (unsigned long long)opcode.lastVertexHash, (unsigned long long)opcode.lastPixelHash);
                     std::fflush(stderr);
-
-                    kernel::ReportWaits();
-                    crash::DumpAllThreads("GPU ring batch hang");
                 }
+            }
+            else if (verdict == gpu::batch_watch::Verdict::Hang && sec != lastLoggedSec && (sec % 3 == 0 || sec == 4))
+            {
+                lastLoggedSec = sec;
+                auto opcode = gpu::detail::CurrentOpcodeStatus();
+                std::fprintf(stderr, "\n[E] ==================================================\n");
+                std::fprintf(stderr, "[E] HANG DETECTED: GPU ring batch running for %llu ms!\n", (unsigned long long)batch.elapsedMs);
+                std::fprintf(stderr, "[E]   Batch stats: available=%u, readIndex=%u, wptr=%u\n", batch.available, batch.readIndex, batch.wptr);
+                std::fprintf(stderr, "[E]   Current opcode: %u (%s), depth=%u, batchWork=%llu\n", opcode.opcode, opcode.name ? opcode.name : "?", opcode.depth, (unsigned long long)opcode.batchWork);
+                std::fprintf(stderr, "[E]   Draw stage: %s, last vHash=%016llX, pHash=%016llX\n", drawStage ? drawStage : "none", (unsigned long long)opcode.lastVertexHash, (unsigned long long)opcode.lastPixelHash);
+                std::fprintf(stderr, "[E]   Stood still for pipelines: %llu ms of that, for %llu\n", (unsigned long long)batch.pipelineMs, (unsigned long long)batch.pipelines);
+                std::fprintf(stderr, "[E] ==================================================\n");
+                std::fflush(stderr);
+
+                kernel::ReportWaits();
+                crash::DumpAllThreads("GPU ring batch hang");
             }
         }
     }

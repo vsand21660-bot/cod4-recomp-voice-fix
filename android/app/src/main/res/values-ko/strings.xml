@@ -478,6 +478,9 @@
     <string name="picture_wrong_title">화면이 이상한가요?</string>
     <string name="picture_noise">게임은 실행 중이지만 20초 동안 화면이 노이즈처럼 보였어요.</string>
     <string name="picture_flat">게임은 실행 중이지만 1분 동안 화면이 한 가지 색이었어요.</string>
+    <string name="title_stopped_title">게임이 멈췄어요</string>
+    <string name="title_stopped_message">게임이 시작하는 도중에 멈췄어요. 1분 동안 화면이 한 가지 색이었고, 게임 자체가 %1$d초 동안 진행되지 않았어요. 그래픽 드라이버 문제가 아니라서 다른 드라이버로 바꿔도 해결되지 않아요.\n\n게임을 다시 시작해 보세요. 또 멈추면 로그를 보내 주세요.\n\n로그 공유를 누르면 버그 신고에 필요한 정보를 보내요.</string>
+    <string name="title_stopped_restart">다시 시작</string>
     <string name="picture_fine">화면은 정상이에요</string>
     <string name="driver_share_label">그래픽 드라이버로 가져오기</string>
     <string name="import_driver_link">링크에서 가져오기</string>

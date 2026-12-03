@@ -481,6 +481,9 @@
     <string name="picture_wrong_title">Изображение неправильное?</string>
     <string name="picture_noise">Игра работает, но уже 20 секунд изображение похоже на шум.</string>
     <string name="picture_flat">Игра работает, но уже минуту экран залит одним цветом.</string>
+    <string name="title_stopped_title">Игра остановилась</string>
+    <string name="title_stopped_message">Игра остановилась во время запуска: уже минуту экран залит одним цветом, а сама игра не продвигается уже %1$d с. Дело не в графическом драйвере, и другой драйвер не поможет.\n\nЧто сделать: запустить игру заново. Если она остановится снова, отправить журнал.\n\n«Поделиться журналом» отправляет всё, что нужно для отчёта об ошибке.</string>
+    <string name="title_stopped_restart">Запустить заново</string>
     <string name="picture_fine">Изображение в порядке</string>
     <string name="driver_share_label">Импортировать как графический драйвер</string>
     <string name="import_driver_link">Импорт по ссылке</string>

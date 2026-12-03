@@ -9,6 +9,8 @@ const char vk::shaders::kBuildId[] = MW2_SHADER_BUILD;
 #ifdef MW2_HAVE_VULKAN
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <iterator>
 #include <mutex>
 
@@ -139,9 +141,17 @@ namespace
     }
 }
 
+namespace
+{
+    // What Build has taken so far (vk::shaders::BuildTimes): the shaders, the
+    // time translating them, and the driver's making their modules.
+    std::atomic<uint64_t> g_built{ 0 }, g_translateMicroseconds{ 0 }, g_moduleMicroseconds{ 0 };
+}
+
 vk::shaders::Built vk::shaders::Build(shader::Type type, const uint32_t* code, size_t words, bool scaled,
                                       VkFormat depthFormat, uint32_t readBack, bool untested, bool unclipped)
 {
+    const auto from = std::chrono::steady_clock::now();
     Built built;
     built.translation = shader::Translate(type, code, words, scaled,
                                           vk::pipeline::SubgroupPixelRecords()
@@ -156,11 +166,18 @@ vk::shaders::Built vk::shaders::Build(shader::Type type, const uint32_t* code, s
                                               ? shader::PixelArena::Texels : shader::PixelArena::Storage,
                                           readBack, vk::pipeline::FinitePosition(), untested,
                                           vk::pipeline::RelaxedPixels(), vk::pipeline::ImageCount(), unclipped);
+    const auto translated = std::chrono::steady_clock::now();
+    g_translateMicroseconds.fetch_add(uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(
+        translated - from).count()), std::memory_order_relaxed);
+    g_built.fetch_add(1, std::memory_order_relaxed);
     if (!built.translation.ok) return built;
     VkShaderModuleCreateInfo info{ VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO };
     info.codeSize = built.translation.spirv.size() * 4;
     info.pCode = built.translation.spirv.data();
-    if (vkCreateShaderModule(Device(), &info, nullptr, &built.module) != VK_SUCCESS)
+    const VkResult made = vkCreateShaderModule(Device(), &info, nullptr, &built.module);
+    g_moduleMicroseconds.fetch_add(uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(
+        std::chrono::steady_clock::now() - translated).count()), std::memory_order_relaxed);
+    if (made != VK_SUCCESS)
     {
         built.module = VK_NULL_HANDLE;
         return built;
@@ -171,6 +188,13 @@ vk::shaders::Built vk::shaders::Build(shader::Type type, const uint32_t* code, s
         if (!built.library) built.fromCache = -1;
     }
     return built;
+}
+
+void vk::shaders::BuildTimes(uint64_t& built, uint64_t& translateMicroseconds, uint64_t& moduleMicroseconds)
+{
+    built = g_built.load(std::memory_order_relaxed);
+    translateMicroseconds = g_translateMicroseconds.load(std::memory_order_relaxed);
+    moduleMicroseconds = g_moduleMicroseconds.load(std::memory_order_relaxed);
 }
 
 void vk::shaders::Destroy(Built& built)

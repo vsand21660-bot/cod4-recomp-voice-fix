@@ -899,6 +899,63 @@ namespace vk::renderer::detail
         uint64_t missRunMicroseconds = 0;
         int64_t missLastWaitUs = 0, missNoticeUs = 0;
         bool missNoticeShown = false;
+        // The title's clearing rectangles (renderer_draw.cpp). The colour+depth one last
+        // drawn, as the title named it and where it went: the wide half of a pair goes
+        // where the half before it did.
+        struct ClearHalf
+        {
+            uint64_t draw = 0;
+            uint32_t colourTile = 0, depthTile = 0, format = 0;
+            uint32_t pitch = 0, samples = 0;        // as named
+            uint32_t usedPitch = 0, usedSamples = 0;
+        } clearHalf;
+        // The look-ahead (MW2_MISS_LOOKAHEAD=1; off unless asked):
+        // a draw that finds its pipeline not built has the command stream
+        // read on from there (gpu::detail::LookAhead), and the pipelines the
+        // draws it holds will ask for are given to the workers at once
+        // (vk::renderer::Foresee), so that a frame which needs forty of them
+        // has them built side by side while it stands still for the first.
+        // The consumer's alone.
+        bool lookAhead = false;
+        // With it, where the driver is given several creations at once
+        // (vk::pipeline::OneCreation off): the consumer builds the next
+        // pipeline of the frame itself while it stands still for one a worker
+        // is building (HelpWorkers; MW2_MISS_HELP=0 leaves it standing).
+        bool missHelp = false;
+        struct Ahead
+        {
+            // The pipelines it has named or a draw has missed: one of them
+            // missed again says nothing new of the stream.
+            std::unordered_set<PipelineKey, WordsHash> seen;
+            // Those it asked the workers for that no draw has asked for
+            // yet: such a one goes into the next run's list at its first draw
+            // (PipelineWhenReady), and one never drawn with into none.
+            std::unordered_set<PipelineKey, WordsHash> unrecorded;
+            // The shaders and registers the last draw foreseen was named
+            // from: the draws after it with the same name the same pipeline.
+            // (The clip control's bit is in it: a rectangle list drawn with
+            // clipping off is named with another vertex program.)
+            uint64_t lastVertex = 0, lastPixel = 0;
+            uint32_t lastState[12]{};
+            bool lastValid = false;
+            // The clearing rectangle last foreseen and where it would go, and
+            // the draws the reading has passed, drawn or not: the look-ahead's
+            // own State::clearHalf and State::draws. The wide half of a pair
+            // is named with the surface of the half foreseen before it, as it
+            // is drawn into the one the half drawn before it went to; a
+            // reading that begins at a draw is given that draw's half
+            // (DrawInSlot), so that one begun between the two halves names
+            // the second as it is drawn.
+            ClearHalf clearHalf;
+            uint64_t passed = 0;
+            // Draws foreseen, the pipelines never built they named (asked of
+            // the workers), those of them a draw then used, the draws that
+            // missed a pipeline the look-ahead had not named (each of those
+            // has the stream read again from its place), and the pipelines
+            // the consumer built itself while it stood still (missHelp).
+            uint64_t draws = 0, asked = 0, used = 0, unforeseen = 0, helped = 0;
+        };
+        Ahead ahead;
         // Draws that found their slot's share of the arena full and were
         // made in the next slot's instead (vk::renderer::Draw).
         uint64_t arenaSpills = 0;
@@ -910,16 +967,6 @@ namespace vk::renderer::detail
         uint64_t keptStale = 0, keptEmptied = 0;
         uint32_t arenaPeak = 0;
         uint64_t vertsTraced = 0, vertsMatched = 0;
-        // The title's clearing rectangles (renderer_draw.cpp). The colour+depth one last
-        // drawn, as the title named it and where it went: the wide half of a pair goes
-        // where the half before it did.
-        struct ClearHalf
-        {
-            uint64_t draw = 0;
-            uint32_t colourTile = 0, depthTile = 0, format = 0;
-            uint32_t pitch = 0, samples = 0;        // as named
-            uint32_t usedPitch = 0, usedSamples = 0;
-        } clearHalf;
         // Wide halves drawn where the half before them was, and those of them the lowest
         // sample count's surface of the row would have had; colour images a depth-only
         // rectangle over their tiles cleared whole and in part; rectangle lists in window
@@ -1425,6 +1472,16 @@ namespace vk::renderer::detail
     // for one the driver refused). The consumer's to call.
     bool WaitForMissedPipeline(const PipelineKey& key, uint32_t depthControl, uint32_t modeCntl,
                                VkPipeline& built);
+    // A pipeline the look-ahead names (vk::renderer::Foresee) and nothing has
+    // built or asked for: given to the workers behind the ones asked for
+    // before it and ahead of those nothing waits for. The consumer's to call.
+    void AskAhead(const PipelineKey& key, uint32_t depthControl, uint32_t modeCntl);
+    // MW2_TRACE_LOOKAHEAD=1: a draw has missed a pipeline the look-ahead had
+    // not named. Logged with those it named for the same vertex shader that no
+    // draw has asked for yet: where its naming differs from the draw's.
+    // `variant`: the draw's pixel program is not the one the title loaded
+    // (the one made for the copies it reads back, Shader::readBack).
+    void TraceUnforeseen(const PipelineKey& key, bool variant);
     // The player is told while the renderer's thread stands still for a
     // level's pipelines one after another (a Mali's, miss_budget.h): once the
     // waits of a run of them have taken a fifth of a second, until a second
