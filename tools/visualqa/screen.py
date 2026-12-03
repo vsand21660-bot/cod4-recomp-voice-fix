@@ -26,9 +26,12 @@ def shows(text, phrase):
     """Whether the words of a screen show the phrase, to the letters the recognition gets wrong.
 
     A phrase that starts with `!` is shown when the screen does not show the rest of it. Several phrases
-    separated by `|` are shown when any one is."""
+    separated by `|` are shown when any one is; separated by `&` (binding closer than `|`), when all are:
+    `choose class|!choose team&!yes no` is a class menu, or a screen with neither the team menu nor a dialog."""
     if "|" in phrase:
         return any(shows(text, part) for part in phrase.split("|"))
+    if "&" in phrase:
+        return all(shows(text, part) for part in phrase.split("&"))
     if phrase.startswith("!"):
         return not shows(text, phrase[1:])
     words = normalise(text).split()

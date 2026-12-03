@@ -15,6 +15,7 @@ import frames  # noqa: E402
 import gamelog  # noqa: E402
 import scenarios  # noqa: E402
 import screen  # noqa: E402
+import visualqa  # noqa: E402
 
 WIDTH, HEIGHT = 960, 540
 
@@ -526,10 +527,13 @@ class Scenarios(unittest.TestCase):
                 float(parts[0])
             times = [float(entry.split(":")[0]) for entry in entries]
             self.assertLess(max(times, default=0), scenario.seconds)
-            fired = [float(entry.split(":")[0]) for entry in entries if entry.split(":")[1] == "rt"]
+            # The walk a step writes counts its times from the moment the game reads it.
+            written = [entry for entry in scenario.step_script().split(",") if entry]
+            fired = [float(entry.split(":")[0]) for entry in entries + written if entry.split(":")[1] == "rt"]
             # The player fires in the fight alone: a shot's flash in the calm part would be taken for flicker.
             self.assertEqual(bool(fired), scenario.combat_from is not None)
-            self.assertTrue(all(at >= scenario.combat_from for at in fired))
+            if not scenario.steps:
+                self.assertTrue(all(at >= scenario.combat_from for at in fired))
             if not scenario.prepared:
                 self.assertIn(scenario.game, scenarios.DISC_IMAGES)
 
@@ -574,11 +578,14 @@ class Scenarios(unittest.TestCase):
                     self.assertIn(step.after, names)
                 self.assertTrue(step.wait or step.send or step.only_if, step.name)
                 for entry in filter(None, step.send.split(",")):
+                    # A console line (`!bots 6`) is a line of the live script of its own.
+                    if entry.startswith("!"):
+                        continue
                     parts = entry.split(":")
                     self.assertIn(len(parts), (2, 3), entry)
                     float(parts[0])
                 names.append(step.name)
-            if scenario.steps:
+            if scenario.level is not None:
                 # One step starts the level: the checks count the log's `in play at` from it.
                 self.assertEqual(sum(step.starts_level for step in scenario.steps), 1, scenario.name)
         bots = scenarios.named("bo3-bots")
@@ -586,6 +593,158 @@ class Scenarios(unittest.TestCase):
         self.assertTrue(any(step.after for step in bots.steps))
         # The last step starts the match; the level's own walk is written after its `in play at`.
         self.assertEqual(bots.steps[-1].name, "Start Game")
+
+
+class FakeClock:
+    """The time `visualqa.drive` and `screen.wait_for` read, one that only the script's own waits move."""
+    def __init__(self):
+        self.now = 0.0
+
+    def monotonic(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.now += seconds
+
+
+class FakeTitle:
+    """Modern Warfare 3's match menus as a phone's screen reads them, for `visualqa.drive`: the lobby loads, the
+    team menu opens at `team_at` and the title is frozen until `thaw_at` (the first-visit hold: the picture does
+    not change, the presses are kept and made when it ends). An A on the team menu opens the class menu, or the
+    END GAME? dialog when the cursor stands on it (`cursor_on_end_game`); an A in the dialog (on NO) closes it;
+    an A on the class menu starts the match. The texts are made up from what the K56's frames showed (a menu's
+    words, in the order the recognition reads them): no frame of a game is kept here."""
+    TEXT = {
+        "loading": "INTEL Waiting for other players Team Deathmatch",
+        "team": "CHOOSE TEAM SPETSNAZ DELTA AUTO ASSIGN END GAME DOME Friends Back",
+        "class": "CHOOSE CLASS GRENADIER FIRST RECON OVERWATCH SCOUT SNIPER RIOT CONTROL Spetsnaz Friends Back",
+        "dialog": "CHOOSE TEAM SPETSNAZ DELTA END GAME? YES NO",
+        "match": "Delta Force 20 TIC 99",
+    }
+
+    def __init__(self, clock, team_at, thaw_at, cursor_on_end_game=False):
+        self.clock, self.team_at, self.thaw_at = clock, team_at, thaw_at
+        self.cursor_on_end_game = cursor_on_end_game
+        self.stage, self.queue, self.lines, self.stick_in_menu = "loading", 0, [], False
+
+    def live(self, game, line):
+        self.lines.append((self.clock.now, line))
+        if line == "0:a":
+            self.queue += 1
+        elif "ly+" in line and self.stage != "match":
+            self.stick_in_menu = True
+
+    def text(self, device=None, folder=None):
+        now = self.clock.now
+        if self.stage == "loading" and now >= self.team_at:
+            self.stage = "team"
+        if now >= self.thaw_at:
+            while self.queue and self.stage != "loading":
+                self.queue -= 1
+                if self.stage == "team":
+                    self.stage = "dialog" if self.cursor_on_end_game else "class"
+                elif self.stage == "dialog":
+                    self.stage = "team"
+                elif self.stage == "class":
+                    self.stage = "match"
+        return self.TEXT[self.stage]
+
+
+class MatchMenus(unittest.TestCase):
+    """The step logic of mw3-bots against the screens, with no phone."""
+    def drive(self, title, clock):
+        from unittest import mock
+
+        class Run:
+            plays = []
+
+        stopped, made, started = [], [], []
+        with mock.patch.object(screen, "read", title.text), mock.patch.object(screen, "time", clock), \
+                mock.patch.object(visualqa, "time", clock):
+            visualqa.drive(scenarios.named("mw3-bots"), title, Run(), stopped, made, started)
+        return stopped, made
+
+    def presses(self, title):
+        return [at for at, line in title.lines if line == "0:a"]
+
+    def test_a_fast_phone_presses_once_at_each_menu_and_walks_in_the_match(self):
+        clock = FakeClock()
+        title = FakeTitle(clock, team_at=5.0, thaw_at=0.0)
+        stopped, made = self.drive(title, clock)
+        self.assertEqual(stopped, [])
+        self.assertEqual(made, ["team select", "class select", "in the match", "six bots"])
+        self.assertEqual(len(self.presses(title)), 2)
+        self.assertFalse(title.stick_in_menu)
+        self.assertEqual(title.stage, "match")
+
+    def test_a_press_in_the_first_visit_hold_is_not_made_again_and_the_walk_waits_for_the_match(self):
+        # The A12 run: the team menu is up at 58 s and the title frozen for 15 s.
+        clock = FakeClock()
+        title = FakeTitle(clock, team_at=58.0, thaw_at=73.0)
+        stopped, made = self.drive(title, clock)
+        self.assertEqual(stopped, [])
+        self.assertEqual(len(self.presses(title)), 2)
+        walked = [at for at, line in title.lines if "ly+" in line]
+        self.assertTrue(walked and min(walked) >= 73.0)
+        self.assertFalse(title.stick_in_menu)
+        # The six bots come 36 s after the walk, as the fixed script had them 36 s after its play.
+        bots = [at for at, line in title.lines if line == "!bots 6"]
+        self.assertEqual(len(bots), 1)
+        self.assertAlmostEqual(bots[0] - min(walked), 36.0, delta=2.0)
+
+    def test_a_hold_longer_than_a_wait_presses_again_and_still_ends_in_the_match(self):
+        clock = FakeClock()
+        title = FakeTitle(clock, team_at=5.0, thaw_at=50.0)
+        stopped, made = self.drive(title, clock)
+        self.assertEqual(stopped, [])
+        self.assertEqual(title.stage, "match")
+        # The second press was taken by the class menu: the class step found the match and pressed nothing.
+        self.assertEqual(len(self.presses(title)), 2)
+        self.assertFalse(title.stick_in_menu)
+
+    def test_a_cursor_on_end_game_is_a_named_failure_and_no_stick_is_ever_sent(self):
+        # The A11 / A12 runs: the A opens the END GAME? dialog.
+        clock = FakeClock()
+        title = FakeTitle(clock, team_at=58.0, thaw_at=73.0, cursor_on_end_game=True)
+        stopped, made = self.drive(title, clock)
+        self.assertEqual(len(stopped), 1)
+        name, wanted, timeout, text = stopped[0]
+        self.assertEqual(name, "never left team select")
+        # The second press closed the dialog (an A on NO): the team menu is what the screen read last.
+        self.assertIn("choose team", text)
+        # At most two presses in all, and nothing else was written: the walk's stick never moved the menu.
+        self.assertEqual(len(self.presses(title)), 2)
+        self.assertFalse(any("ly+" in line for _, line in title.lines))
+        self.assertEqual(made, ["team select"])
+
+    def test_a_team_menu_that_never_opens_fails_as_the_step_that_waits_for_it(self):
+        clock = FakeClock()
+        title = FakeTitle(clock, team_at=1e9, thaw_at=0.0)
+        stopped, made = self.drive(title, clock)
+        self.assertEqual(len(stopped), 1)
+        self.assertEqual(stopped[0][0], "team select")
+        self.assertEqual(title.lines, [])
+
+    def test_the_scenario_has_no_walk_by_the_clock_and_its_menus_are_steps(self):
+        scenario = scenarios.named("mw3-bots")
+        self.assertNotIn("ly+", scenario.input_script())
+        clocked = [float(entry.split(":")[0]) for entry in scenario.input_script().split(",") if entry]
+        # By the clock only what comes before the level loads (the title, the lobby, Start Game).
+        self.assertLess(max(clocked), 50.0)
+        self.assertIn("ly+", scenario.step_script())
+        self.assertNotIn("bots", scenario.console)
+
+
+class ScreenPhrases(unittest.TestCase):
+    def test_and_binds_closer_than_or(self):
+        menu = "CHOOSE TEAM SPETSNAZ DELTA END GAME"
+        dialog = "CHOOSE TEAM SPETSNAZ END GAME? YES NO"
+        match = "Delta Force 20"
+        phrase = "choose class|!choose team&!yes no"
+        self.assertFalse(screen.shows(menu, phrase))
+        self.assertFalse(screen.shows(dialog, phrase))
+        self.assertTrue(screen.shows(match, phrase))
+        self.assertTrue(screen.shows("CHOOSE CLASS GRENADIER", phrase))
 
 
 class ScreenText(unittest.TestCase):
