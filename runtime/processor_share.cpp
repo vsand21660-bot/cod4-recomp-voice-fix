@@ -17,10 +17,13 @@
 // the menus' scripts ask for when they ask.
 //
 // With the hold taken (MW2_SHARE_PROCESSOR=1; every build before 3 December
-// 2026) such a start stops for good, as the one in processor_share.h: the
-// database thread is held from the moment the worker woke. Without the hold
-// the worker waits for the main thread, the database thread loads what the
-// main thread asked for, and the title goes on, a little late.
+// 2026) such a start of Ghosts' multiplayer stops for good, as the one in
+// processor_share.h (9 of 9 on an AYN Thor): the database thread is held
+// from the moment the worker woke. Without the hold the worker waits for the
+// main thread, the database thread loads what the main thread asked for, and
+// the title goes on, a little late (10 of 10). Ghosts' campaign and Advanced
+// Warfare's went on with the hold as well, in one start each: their menus
+// were asking the database for nothing while the collection waited.
 //
 // Only what the title does is delayed; no event is touched from here, so what
 // is seen is the title's own hold meeting the title's own critical section.
