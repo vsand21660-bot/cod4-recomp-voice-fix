@@ -35,7 +35,8 @@ object ScrollDialog {
             TextView(context).apply {
                 text = message
                 textSize = 16f
-                setTextColor(ContextCompat.getColorStateList(context, colour.resourceId))
+                // The theme gives the colour itself (resourceId 0) or a state list by id.
+                if (colour.resourceId != 0) setTextColor(ContextCompat.getColorStateList(context, colour.resourceId)) else setTextColor(colour.data)
                 setPadding(0, 0, 0, dp(12))
             },
         )
