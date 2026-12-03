@@ -551,7 +551,7 @@
     <string name="driver_checking">Checking this phone\'s graphics driver\u2026</string>
     <!-- the first screen's check of the phone's own graphics driver (GraphicsPreflight) -->
     <string name="graphics_check_title">This phone can\'t run the game</string>
-    <string name="graphics_check_message">The app tested this phone\'s graphics driver before you copy any files.\n\nGraphics chip: %1$s\nDriver: %2$s\nMissing: %3$s, which the game\'s renderer needs.\n\nNo setting and no other graphics driver can add it: the chip itself lacks it. The games need a Snapdragon 865 or better, or a Mali-G57 or newer.\n\nIf you think this is wrong, tap Continue anyway.</string>
+    <string name="graphics_check_message">No setting and no other graphics driver can add what the game\'s renderer needs here. The games need a Snapdragon 865 or better, or a Mali-G57 or newer.\n\nGraphics chip: %1$s\nDriver: %2$s\nMissing: %3$s\n\nIf you think this is wrong, tap Continue anyway.</string>
     <string name="graphics_check_continue">Continue anyway</string>
     <string name="driver_download_title">A better graphics driver</string>
     <string name="driver_download_ask">%1$s (%2$s MB) is the best driver known for this phone\'s chip. Download it now? The phone is on mobile data.</string>

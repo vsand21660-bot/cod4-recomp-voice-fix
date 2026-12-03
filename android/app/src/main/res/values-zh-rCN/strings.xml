@@ -799,6 +799,6 @@
     <string name="driver_gate_try">仍然尝试</string>
     <string name="driver_checking">正在检查这部手机的图形驱动…</string>
     <string name="graphics_check_title">此手机无法运行游戏</string>
-    <string name="graphics_check_message">在你复制任何文件之前，应用已测试了此手机的图形驱动。\n\n图形芯片：%1$s\n驱动：%2$s\n缺少：%3$s（游戏的渲染器需要它）\n\n任何设置或其他图形驱动都无法补上：芯片本身不支持。这些游戏需要骁龙 865 或更高，或 Mali-G57 或更新的芯片。\n\n如果你认为判断有误，请点按“仍然继续”。</string>
+    <string name="graphics_check_message">任何设置或其他图形驱动都无法补上游戏渲染器在这里需要的功能。这些游戏需要骁龙 865 或更高，或 Mali-G57 或更新的芯片。\n\n图形芯片：%1$s\n驱动：%2$s\n缺少：%3$s\n\n如果你认为判断有误，请点按“仍然继续”。</string>
     <string name="graphics_check_continue">仍然继续</string>
 </resources>

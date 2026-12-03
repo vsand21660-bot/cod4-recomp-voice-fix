@@ -801,6 +801,6 @@
     <string name="driver_gate_try">Tentar mesmo assim</string>
     <string name="driver_checking">Verificando o driver gráfico deste celular…</string>
     <string name="graphics_check_title">Este celular não consegue executar o jogo</string>
-    <string name="graphics_check_message">O app testou o driver gráfico deste celular antes de você copiar qualquer arquivo.\n\nChip gráfico: %1$s\nDriver: %2$s\nFalta: %3$s, que o renderizador do jogo exige.\n\nNenhuma configuração nem outro driver gráfico pode acrescentar isso: é o próprio chip que não tem. Os jogos exigem um Snapdragon 865 ou melhor, ou uma Mali-G57 ou mais recente.\n\nSe você acha que isso é um engano, toque em Continuar mesmo assim.</string>
+    <string name="graphics_check_message">Nenhuma configuração nem outro driver gráfico pode acrescentar o que o renderizador do jogo exige aqui. Os jogos exigem um Snapdragon 865 ou melhor, ou uma Mali-G57 ou mais recente.\n\nChip gráfico: %1$s\nDriver: %2$s\nFalta: %3$s\n\nSe você acha que isso é um engano, toque em Continuar mesmo assim.</string>
     <string name="graphics_check_continue">Continuar mesmo assim</string>
 </resources>

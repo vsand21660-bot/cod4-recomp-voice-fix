@@ -802,6 +802,6 @@
     <string name="driver_gate_try">Spróbuj mimo to</string>
     <string name="driver_checking">Sprawdzanie sterownika grafiki tego telefonu…</string>
     <string name="graphics_check_title">Ten telefon nie uruchomi gry</string>
-    <string name="graphics_check_message">Aplikacja przetestowała sterownik grafiki tego telefonu, zanim skopiujesz jakiekolwiek pliki.\n\nUkład graficzny: %1$s\nSterownik: %2$s\nBrakuje: %3$s – tego potrzebuje renderer gry.\n\nŻadne ustawienie ani inny sterownik grafiki tego nie doda: brakuje tego samemu układowi. Gry wymagają Snapdragona 865 lub lepszego albo Mali-G57 lub nowszego.\n\nJeśli uważasz, że to błąd, dotknij Kontynuuj mimo to.</string>
+    <string name="graphics_check_message">Żadne ustawienie ani inny sterownik grafiki nie doda tego, czego tu potrzebuje renderer gry. Gry wymagają Snapdragona 865 lub lepszego albo Mali-G57 lub nowszego.\n\nUkład graficzny: %1$s\nSterownik: %2$s\nBrakuje: %3$s\n\nJeśli uważasz, że to błąd, dotknij Kontynuuj mimo to.</string>
     <string name="graphics_check_continue">Kontynuuj mimo to</string>
 </resources>

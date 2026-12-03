@@ -799,6 +799,6 @@
     <string name="driver_gate_try">Coba saja</string>
     <string name="driver_checking">Memeriksa driver grafis ponsel ini…</string>
     <string name="graphics_check_title">Ponsel ini tidak bisa menjalankan game</string>
-    <string name="graphics_check_message">Aplikasi menguji driver grafis ponsel ini sebelum Anda menyalin file apa pun.\n\nChip grafis: %1$s\nDriver: %2$s\nTidak ada: %3$s, yang dibutuhkan renderer game.\n\nTidak ada pengaturan atau driver grafis lain yang bisa menambahkannya: chip itu sendiri yang tidak memilikinya. Game ini membutuhkan Snapdragon 865 atau lebih baik, atau Mali-G57 atau lebih baru.\n\nJika Anda merasa ini keliru, ketuk Lanjutkan saja.</string>
+    <string name="graphics_check_message">Tidak ada pengaturan atau driver grafis lain yang bisa menambahkan apa yang dibutuhkan renderer game di sini. Game ini membutuhkan Snapdragon 865 atau lebih baik, atau Mali-G57 atau lebih baru.\n\nChip grafis: %1$s\nDriver: %2$s\nTidak ada: %3$s\n\nJika Anda merasa ini keliru, ketuk Lanjutkan saja.</string>
     <string name="graphics_check_continue">Lanjutkan saja</string>
 </resources>

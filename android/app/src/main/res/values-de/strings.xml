@@ -800,6 +800,6 @@
     <string name="driver_gate_try">Trotzdem versuchen</string>
     <string name="driver_checking">Der Grafiktreiber dieses Handys wird geprüft…</string>
     <string name="graphics_check_title">Dieses Handy kann das Spiel nicht ausführen</string>
-    <string name="graphics_check_message">Die App hat den Grafiktreiber dieses Handys getestet, bevor du Dateien kopierst.\n\nGrafikchip: %1$s\nTreiber: %2$s\nFehlt: %3$s – das braucht der Renderer des Spiels.\n\nKeine Einstellung und kein anderer Grafiktreiber kann das nachliefern: Dem Chip selbst fehlt es. Die Spiele brauchen einen Snapdragon 865 oder besser oder eine Mali-G57 oder neuer.\n\nWenn du glaubst, dass das nicht stimmt, tippe auf „Trotzdem fortfahren“.</string>
+    <string name="graphics_check_message">Keine Einstellung und kein anderer Grafiktreiber kann nachliefern, was der Renderer des Spiels hier braucht. Die Spiele brauchen einen Snapdragon 865 oder besser oder eine Mali-G57 oder neuer.\n\nGrafikchip: %1$s\nTreiber: %2$s\nFehlt: %3$s\n\nWenn du glaubst, dass das nicht stimmt, tippe auf „Trotzdem fortfahren“.</string>
     <string name="graphics_check_continue">Trotzdem fortfahren</string>
 </resources>

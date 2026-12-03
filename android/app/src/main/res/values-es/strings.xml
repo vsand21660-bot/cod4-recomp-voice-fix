@@ -801,6 +801,6 @@
     <string name="driver_gate_try">Probar de todos modos</string>
     <string name="driver_checking">Comprobando el controlador gráfico de este teléfono…</string>
     <string name="graphics_check_title">Este teléfono no puede ejecutar el juego</string>
-    <string name="graphics_check_message">La app probó el controlador gráfico de este teléfono antes de que copies ningún archivo.\n\nChip gráfico: %1$s\nControlador: %2$s\nFalta: %3$s, que el renderizador del juego necesita.\n\nNingún ajuste ni otro controlador gráfico puede añadirlo: es el propio chip el que no lo tiene. Los juegos necesitan un Snapdragon 865 o superior, o una Mali-G57 o más reciente.\n\nSi crees que esto es un error, toca Continuar de todos modos.</string>
+    <string name="graphics_check_message">Ningún ajuste ni otro controlador gráfico puede añadir lo que el renderizador del juego necesita aquí. Los juegos necesitan un Snapdragon 865 o superior, o una Mali-G57 o más reciente.\n\nChip gráfico: %1$s\nControlador: %2$s\nFalta: %3$s\n\nSi crees que esto es un error, toca Continuar de todos modos.</string>
     <string name="graphics_check_continue">Continuar de todos modos</string>
 </resources>

@@ -37,7 +37,7 @@ class GraphicsPreflightTest {
         assertNotNull(found)
         assertEquals("descriptor indexing", found!!.missing)
         assertEquals("Mali-G52 MC2", found.chip)
-        assertEquals("Mali-G52 MC2 v1.r26p0-01eac0.455662e55e7c7fb95a4b1db7e7af49a8, Vulkan 1.1.131", found.driver)
+        assertEquals("Mali-G52 MC2 v1.r26p0, Vulkan 1.1.131", found.driver)
     }
 
     @Test
@@ -145,6 +145,18 @@ class GraphicsPreflightTest {
         val refused = DriverSelfTest.parse(a32Report, ended = true)
         // An Adreno 616 on its 2019 stock driver lacks descriptor indexing; the bundled Turnip has it (docs/android.md).
         assertTrue(decide(refused, applies = true) is GraphicsPreflight.Decision.None)
+    }
+
+    @Test
+    fun theDriverGateIsSparedOnlyForTheSameFailureAfterContinueAnyway() {
+        // Continue anyway on the first screen, then Play: the gate's second dialog for the same reason is left out.
+        assertTrue(GraphicsPreflight.gateSpared(lacksIndexing, continued = true))
+        assertTrue(GraphicsPreflight.gateSpared("this graphics chip or its driver lacks descriptor indexing (MW2_TEST_REFUSE_DEVICE), which the renderer needs", continued = true))
+        // Not told yet, or the player did not continue: the gate asks as before.
+        assertTrue(!GraphicsPreflight.gateSpared(lacksIndexing, continued = false))
+        // Another failure (a black frame on a Mali r32p1) is not what the screen said: it still gets its dialog.
+        assertTrue(!GraphicsPreflight.gateSpared("the test frame is wrong: the green texture came out #000000, not #00FF00", continued = true))
+        assertTrue(!GraphicsPreflight.gateSpared("the driver crashed at making the device", continued = true))
     }
 
     // ---- which chips have a driver the app can bring ------------------------------------------------------

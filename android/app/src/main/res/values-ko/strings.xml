@@ -799,6 +799,6 @@
     <string name="driver_gate_try">그래도 시도</string>
     <string name="driver_checking">이 휴대폰의 그래픽 드라이버를 확인하는 중…</string>
     <string name="graphics_check_title">이 휴대폰에서는 게임을 실행할 수 없어요</string>
-    <string name="graphics_check_message">파일을 복사하기 전에 앱이 이 휴대폰의 그래픽 드라이버를 테스트했어요.\n\n그래픽 칩: %1$s\n드라이버: %2$s\n없는 기능: %3$s (게임 렌더러에 필요해요)\n\n어떤 설정이나 다른 그래픽 드라이버로도 추가할 수 없어요. 칩 자체에 없는 기능이에요. 이 게임들은 Snapdragon 865 이상 또는 Mali-G57 이상이 필요해요.\n\n판정이 틀렸다고 생각되면 그래도 계속을 탭하세요.</string>
+    <string name="graphics_check_message">어떤 설정이나 다른 그래픽 드라이버로도 게임 렌더러에 필요한 기능을 추가할 수 없어요. 이 게임들은 Snapdragon 865 이상 또는 Mali-G57 이상이 필요해요.\n\n그래픽 칩: %1$s\n드라이버: %2$s\n없는 기능: %3$s\n\n판정이 틀렸다고 생각되면 그래도 계속을 탭하세요.</string>
     <string name="graphics_check_continue">그래도 계속</string>
 </resources>

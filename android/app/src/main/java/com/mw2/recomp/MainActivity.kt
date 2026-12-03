@@ -539,6 +539,27 @@ class MainActivity : AppCompatActivity() {
     /** What was asked for while the check ran (afterGraphicsCheck): done when the player says Continue anyway, or at once where nothing is missing. */
     private var afterGraphics: (() -> Unit)? = null
 
+    /** An "Update available" notice that came while the first screen's check is running or its screen is up: not stacked over it. */
+    private var pendingUpdateNotice: (() -> Unit)? = null
+
+    /**
+     * Shows [show] (the update notice) once the graphics check has had its say: at once where it found nothing, after the
+     * screen where the player took Continue anyway, and never where the phone cannot run the game and the player has not
+     * (a newer app is no use to it; Check for updates in the menu still asks).
+     */
+    private fun whenGraphicsSettled(show: () -> Unit) {
+        pendingUpdateNotice = show
+        releaseUpdateNotice()
+    }
+
+    private fun releaseUpdateNotice() {
+        val notice = pendingUpdateNotice ?: return
+        val decision = graphicsDecision ?: return
+        if (decision is GraphicsPreflight.Decision.Screen && !graphicsContinued) return
+        pendingUpdateNotice = null
+        if (!isFinishing && !isDestroyed) notice()
+    }
+
     /**
      * The phone's own graphics driver against the features the renderer requires, before the disc step: off the
      * main thread, once for each app, catalogue and system build (GraphicsPreflight.known). Its answer is a
@@ -570,6 +591,7 @@ class MainActivity : AppCompatActivity() {
                     waiting.invoke()
                     refresh()
                 }
+                releaseUpdateNotice()
             }
         }
     }
@@ -608,6 +630,7 @@ class MainActivity : AppCompatActivity() {
                 prefs.graphicsCheckContinued = graphicsKey
                 DriverAuto.log(this, "first-screen check: the player continues anyway (${found.missing})")
                 next?.invoke()
+                releaseUpdateNotice()
             }
             .setNeutralButton(R.string.share_log, null)
             .setNegativeButton(R.string.close, null)
@@ -646,6 +669,12 @@ class MainActivity : AppCompatActivity() {
         }
         val accepted = prefs.driverAccepted.let { if (it.startsWith("$id\t")) it.substringAfter('\t') else "" }
         val ask = DriverGate.decide(verdict, accepted) as? DriverGate.Decision.Ask ?: return false
+        // The first screen told the player this very failure (a required feature missing, GraphicsPreflight) and they tapped
+        // Continue anyway: the game starts, and the second dialog for the same reason is not shown.
+        if (GraphicsPreflight.gateSpared(ask.why, GraphicsPreflight.continuedAtLastCheck(prefs))) {
+            DriverAuto.log(this, "the game is started on $id although its test failed: ${ask.why} (the player took Continue anyway at the first screen)")
+            return false
+        }
         if (gateDialog?.isShowing == true) return true
         DriverAuto.log(this, "the game is not started on $id: its test failed: ${ask.why}")
         val dialog = AlertDialog.Builder(this)
@@ -1462,7 +1491,7 @@ class MainActivity : AppCompatActivity() {
                                 }?.optString("browser_download_url") ?: ""
                             val notes = release.optString("body")
                             offered = true
-                            runOnUiThread { showUpdateDialog(tag, page, apkUrl, notes, installed, code) }
+                            runOnUiThread { whenGraphicsSettled { showUpdateDialog(tag, page, apkUrl, notes, installed, code) } }
                         }
                         break
                     }

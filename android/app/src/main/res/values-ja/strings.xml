@@ -799,6 +799,6 @@
     <string name="driver_gate_try">それでも試す</string>
     <string name="driver_checking">この端末のグラフィックドライバーを確認しています…</string>
     <string name="graphics_check_title">この端末ではゲームを実行できません</string>
-    <string name="graphics_check_message">ファイルをコピーする前に、アプリがこの端末のグラフィックドライバーをテストしました。\n\nグラフィックチップ：%1$s\nドライバー：%2$s\n不足：%3$s（ゲームのレンダラーに必要です）\n\nどの設定でも、別のグラフィックドライバーでも補えません。チップ自体が対応していないためです。ゲームの動作にはSnapdragon 865以上、またはMali-G57以降が必要です。\n\n判定が誤りだと思う場合は「そのまま続ける」をタップしてください。</string>
+    <string name="graphics_check_message">どの設定でも、別のグラフィックドライバーでも、ゲームのレンダラーが必要とするものは補えません。ゲームの動作にはSnapdragon 865以上、またはMali-G57以降が必要です。\n\nグラフィックチップ：%1$s\nドライバー：%2$s\n不足：%3$s\n\n判定が誤りだと思う場合は「そのまま続ける」をタップしてください。</string>
     <string name="graphics_check_continue">そのまま続ける</string>
 </resources>

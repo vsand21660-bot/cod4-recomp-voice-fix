@@ -95,12 +95,18 @@ object GraphicsPreflight {
     internal fun chipOf(own: DriverSelfTest.Result, glText: String): String =
         own.device.ifEmpty { glText.substringBefore(", OpenGL").trim() }.ifEmpty { "unknown" }
 
-    /** "Mali-G52 MC2 v1.r26p0-01eac0..., Vulkan 1.1.131": the Vulkan driver's own account, else the OpenGL ES line. */
+    /**
+     * "Mali-G52 MC2 v1.r26p0, Vulkan 1.1.131": the Vulkan driver's own account without the build hash that follows its
+     * version (the full line is in the log), else the OpenGL ES line cut short. A long line is three lines of a
+     * landscape dialog, and the facts that matter are under them.
+     */
     internal fun driverOf(own: DriverSelfTest.Result, glText: String): String {
-        val name = listOf(own.driverName, own.driverInfo).filter { it.isNotEmpty() }.joinToString(" ")
+        val info = own.driverInfo.substringBefore('-').substringBefore(" (").trim()
+        val name = listOf(own.driverName, info).filter { it.isNotEmpty() }.joinToString(" ")
         val vulkan = if (own.api.isEmpty()) "" else "Vulkan ${own.api}"
         val text = listOf(name, vulkan).filter { it.isNotEmpty() }.joinToString(", ")
-        return text.ifEmpty { glText.substringAfter(", OpenGL", "").let { if (it.isEmpty()) glText else "OpenGL$it" } }.ifEmpty { "unknown" }
+        val gl = glText.substringAfter(", OpenGL", "").let { if (it.isEmpty()) glText else "OpenGL$it" }.substringBefore(';').substringBefore('-').trim()
+        return text.ifEmpty { gl }.ifEmpty { "unknown" }
     }
 
     /** What the check was made for: the app's build, the catalogue's version, the system's build and the chip (as DriverAuto's choice is). */
@@ -118,6 +124,16 @@ object GraphicsPreflight {
 
     /** Whether the player already took Continue anyway at [key]. */
     fun continued(prefs: Prefs, key: String): Boolean = prefs.graphicsCheckContinued == key
+
+    /** Whether the player took Continue anyway at the key the check last settled at (no GL or catalogue read: for the main thread). */
+    fun continuedAtLastCheck(prefs: Prefs): Boolean = prefs.graphicsCheckContinued.isNotEmpty() && prefs.graphicsCheckContinued == prefs.graphicsCheckKey
+
+    /**
+     * Whether the driver gate's dialog (MainActivity.gateOnDriver, a failed self-test of the driver in use) is left out:
+     * the failure is a required feature missing, which the first screen already told the player, and they chose
+     * Continue anyway. A wrong frame or any other failure still gets its dialog.
+     */
+    fun gateSpared(whyFailed: String, continued: Boolean): Boolean = continued && missingRequired(whyFailed) != null
 
     private fun tries(prefs: Prefs, key: String): Int {
         val (at, count) = prefs.graphicsCheckTried.split('\t').let { it.getOrElse(0) { "" } to it.getOrElse(1) { "0" } }
