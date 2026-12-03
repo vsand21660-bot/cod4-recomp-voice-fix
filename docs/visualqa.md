@@ -120,6 +120,17 @@ at 4,600 draws a frame and read as a 20% slower renderer. The other bots and mat
 `cod4-bots`, `waw-bots` with `_INTO_MATCH`, `bo1-bots`, `ghosts-bots`, `aw-match`) still press by the clock;
 gating them needs the phrases their menus show, which have not been read from a phone yet.
 
+One read of a frame is not a verdict: the recognition loses a menu's words now and then, and on two of six Thor runs
+of `mw3-bots` (`mb-f1`, `mb-f3`, Thor120Sweep's gate) one read without the menu's words (a garbled or a transitional frame; the recordings show CHOOSE TEAM on screen) right after CHOOSE TEAM was taken for a screen already past it, nothing
+was pressed, and the walk's stick moved the cursor of the team menu for 20 s of what was judged as play (both runs
+PASSED; `steps.txt` lacked "team select" and "class select", the recordings showed the menu). A step with `only_if`
+and `passed` now takes its menu for gone only when three more reads, 0.7 s apart, do not show it either (`stays`),
+and a `passed` screen counts only when it stays on the next two reads (`wait_stable`). A menu that really was gone
+is listed in `steps.txt` as "team select (passed without a press)", so every PASS lists the same steps. The play
+window of a scenario whose menus are steps begins at the second the game read the live script of the step marked
+`begins_play` ("in the match": the walk; the game logs it as `input: live at <second> s`), if that is later than the
+scenario's `play_from`: a slow phone's menu seconds are not measured as play.
+
 ### Building the test apps
 
 From a worktree with both things `android/fetch_deps.sh` fetches (the Turnip

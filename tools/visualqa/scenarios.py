@@ -106,6 +106,9 @@ class Step:
     # The step that starts the level: the level is the next `in play at` of the log after it (a title's own lobby
     # is not always one: the zombies' is not on a Flip 2).
     starts_level: bool = False
+    # The step that begins play: the run is judged as play from the second the game read its live script (a slow
+    # phone's menu seconds are never measured as play).
+    begins_play: bool = False
     # What the screen must show once the step has been made (the same phrases as `wait`), within `passed_timeout`
     # seconds: a step whose menu is not left stops the script, and the report names `fail` (the step's name when
     # empty), not "a step did not come".
@@ -239,7 +242,7 @@ _MW3_MATCH_STEPS = (
          passed="choose class|!choose team&!yes no", passed_timeout=30, fail="never left team select"),
     Step("class select", "0:a", wait="choose class|!choose team&!yes no", timeout=30, settle=0, only_if="choose class",
          repeat=2, passed="!choose class&!yes no", passed_timeout=30, fail="never left class select"),
-    Step("in the match", walk(1.0, 200.0, 40.0), settle=36),
+    Step("in the match", walk(1.0, 200.0, 40.0), settle=36, begins_play=True),
     Step("six bots", "!bots 6", settle=1),
 )
 
