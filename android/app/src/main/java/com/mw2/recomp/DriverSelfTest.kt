@@ -405,6 +405,8 @@ class DriverTestService : Service() {
                 if (!NativeBridge.launcher(this)) {
                     File(report).writeText("result=fail:the runtime would not load (${NativeBridge.loadError()})\n")
                 } else {
+                    // A debug build's options.txt (MW2_TEST_REFUSE_DEVICE=1: a phone without descriptor indexing).
+                    DebugOptions.apply(this)
                     NativeBridge.nativeSelectDriver(directory, library)
                     NativeBridge.nativeDriverSelfTest(report, reader?.surface)
                 }

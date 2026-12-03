@@ -117,6 +117,9 @@
     <string name="dlc_check_unneeded_update">%1$s 是游戏更新。本游戏不需要任何更新：它直接使用光盘，请不要添加该更新。</string>
     <string name="dlc_check_not_a_package">%1$s 不是来自主机硬盘的数据包。</string>
     <string name="dlc_check_twice">%1$s 有两份，将使用较新的那份。</string>
+    <string name="dlc_unusable">%1$s 已列出，但无法使用：%2$s。请从主机重新复制。</string>
+    <string name="dlc_unusable_table">无法读取其文件表</string>
+    <string name="dlc_unusable_file">%1$s 超出了数据包的末尾</string>
     <string name="aw_install_disc_needed">游戏光盘已设置好。现在请选择第二张光盘（安装光盘）的镜像：游戏也需要它的文件。</string>
     <string name="aw_game_disc_needed">安装光盘已设置好。现在请选择游戏光盘的镜像。</string>
     <string name="install_failed">安装未完成：\n%1$s</string>
@@ -699,6 +702,13 @@
     <string name="setup_build_download">无法下载构建工具。请检查网络连接，然后点按“重试”。</string>
     <string name="setup_build_tools_refused">构建工具未安装。请点按“重试”。Android 询问时，点按“设置”，如有需要请开启“允许来自此来源的应用”，然后返回这里，点按“安装”。</string>
     <string name="setup_retry">重试</string>
+    <string name="tools_stuck_title">构建工具未安装</string>
+    <string name="tools_stuck_failed">Android 没有安装构建工具（%1$s）。在某些手机上，安装询问从不出现或无法回答。你的光盘和文件都没有问题。</string>
+    <string name="tools_stuck_unanswered">Android 关于安装构建工具的询问已等待你回答一段时间了。在某些手机上它从不出现或无法回答。你的光盘和文件都没有问题。</string>
+    <string name="tools_try_again">重试</string>
+    <string name="tools_open_install_settings">打开安装设置</string>
+    <string name="tools_install_by_hand">手动安装</string>
+    <string name="tools_by_hand_steps">1. 点按“手动安装”：浏览器会下载 recomp-toolchain.apk。\n2. 打开下载的文件并点按“安装”，然后回到这里：构建会自动继续。</string>
     <string name="setup_share_log">分享日志</string>
     <string name="build_notice_title">正在构建游戏</string>
     <string name="build_done_notice">游戏已构建完成。点按即可开始游戏。</string>
@@ -792,4 +802,7 @@
     <string name="driver_gate_message">应用用这部手机的图形驱动画了一张小的测试图，结果不对（%1$s）。\n\n游戏很可能会显示黑屏，或只显示部分画面。问题出在手机图形芯片的驱动上，不是你的操作造成的（%2$s）。\n\n请点“分享日志”并发给我们，这样才能让游戏在这款芯片上运行。你仍然可以按现状试玩。</string>
     <string name="driver_gate_try">仍然尝试</string>
     <string name="driver_checking">正在检查这部手机的图形驱动…</string>
+    <string name="graphics_check_title">此手机无法运行游戏</string>
+    <string name="graphics_check_message">任何设置或其他图形驱动都无法补上游戏渲染器在这里需要的功能。这些游戏需要骁龙 865 或更高，或 Mali-G57 或更新的芯片。\n\n图形芯片：%1$s\n驱动：%2$s\n缺少：%3$s\n\n如果你认为判断有误，请点按“仍然继续”。</string>
+    <string name="graphics_check_continue">仍然继续</string>
 </resources>

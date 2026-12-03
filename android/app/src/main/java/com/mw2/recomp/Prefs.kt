@@ -614,6 +614,28 @@ class Prefs(context: Context) {
         get() = store.getString(KEY_BUNDLED_DRIVER_DIR, "") ?: ""
         set(value) = store.edit().putString(KEY_BUNDLED_DRIVER_DIR, value).apply()
 
+    // ---- the graphics check at the app's first screen (GraphicsPreflight.kt) ----
+
+    /** What the check was made for (GraphicsPreflight.key): it is made again when the app, the catalog, the system or the chip changes. "" before the first. */
+    var graphicsCheckKey: String
+        get() = store.getString(KEY_GRAPHICS_CHECK_KEY, "") ?: ""
+        set(value) = store.edit().putString(KEY_GRAPHICS_CHECK_KEY, value).apply()
+
+    /** What the check at [graphicsCheckKey] found: GraphicsPreflight.Found.encode, or "" where nothing is missing or it said nothing. */
+    var graphicsCheckFound: String
+        get() = store.getString(KEY_GRAPHICS_CHECK_FOUND, "") ?: ""
+        set(value) = store.edit().putString(KEY_GRAPHICS_CHECK_FOUND, value).apply()
+
+    /** "<key>\t<n>": the checks at that key that gave no verdict (killed, timed out, not started); the app stops asking after GraphicsPreflight.MAX_TRIES. */
+    var graphicsCheckTried: String
+        get() = store.getString(KEY_GRAPHICS_CHECK_TRIED, "") ?: ""
+        set(value) = store.edit().putString(KEY_GRAPHICS_CHECK_TRIED, value).apply()
+
+    /** The key at which the player tapped Continue anyway on the screen: not shown again for it. */
+    var graphicsCheckContinued: String
+        get() = store.getString(KEY_GRAPHICS_CHECK_CONTINUED, "") ?: ""
+        set(value) = store.edit().putString(KEY_GRAPHICS_CHECK_CONTINUED, value).apply()
+
     // ---- the driver the app chooses by itself (DriverAuto.kt) ---------------
 
     /**
@@ -1167,6 +1189,10 @@ class Prefs(context: Context) {
         const val GYRO_ALWAYS = 1
         const val GYRO_AIMING = 2
         private const val KEY_DRIVER_DIR = "driverDirectory"
+        private const val KEY_GRAPHICS_CHECK_KEY = "graphicsCheckKey"
+        private const val KEY_GRAPHICS_CHECK_FOUND = "graphicsCheckFound"
+        private const val KEY_GRAPHICS_CHECK_TRIED = "graphicsCheckTried"
+        private const val KEY_GRAPHICS_CHECK_CONTINUED = "graphicsCheckContinued"
         private const val KEY_DRIVER_LIB = "driverLibrary"
         private const val KEY_DRIVER_CHOICE_MADE = "driverChoiceMade"
         private const val KEY_BUNDLED_DRIVER_SHA = "bundledDriverSha"

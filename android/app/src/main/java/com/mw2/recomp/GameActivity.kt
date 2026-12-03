@@ -1484,21 +1484,9 @@ class GameActivity : AppCompatActivity(), NativeListener {
                 bo3 = Title.isBo3, mw3Multiplayer = isMw3Multiplayer, liveSignIn = prefs.liveSignIn,
             ).forEach { (name, value) -> NativeBridge.nativeSetOption(name, value) }
         }
-        // A debug build takes more switches from options.txt in the app's
-        // external folder, one MW2_NAME=value a line, after everything
-        // above: `adb shell "echo MW2_TRACE_NET=1 > /sdcard/Android/data/
-        // <package>/files/options.txt"` turns a trace on without a rebuild.
-        if (BuildConfig.DEBUG) {
-            val options = File(getExternalFilesDir(null) ?: filesDir, "options.txt")
-            if (options.isFile) {
-                options.readLines().map { it.trim() }.forEach { line ->
-                    val at = line.indexOf('=')
-                    if (at > 0 && line.startsWith("MW2_")) {
-                        NativeBridge.nativeSetOption(line.substring(0, at), line.substring(at + 1))
-                    }
-                }
-            }
-        }
+        // A debug build takes more switches from options.txt, after everything
+        // above (DebugOptions).
+        DebugOptions.apply(this)
         applyLook()
         NativeBridge.nativePadEnabled(prefs.gamepadEnabled)
     }

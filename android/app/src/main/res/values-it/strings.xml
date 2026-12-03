@@ -117,6 +117,9 @@
     <string name="dlc_check_unneeded_update">%1$s è un aggiornamento del titolo. Questo gioco non ne richiede nessuno: usa il disco così com\'è, quindi lascia fuori l\'aggiornamento.</string>
     <string name="dlc_check_not_a_package">%1$s non è un pacchetto proveniente dal disco rigido di una console.</string>
     <string name="dlc_check_twice">%1$s è presente due volte; viene usata la copia più recente.</string>
+    <string name="dlc_unusable">%1$s è nell\'elenco, ma non è stato possibile usarlo: %2$s. Copialo di nuovo dalla console.</string>
+    <string name="dlc_unusable_table">la sua tabella dei file non è leggibile</string>
+    <string name="dlc_unusable_file">%1$s termina oltre la fine del pacchetto</string>
     <string name="aw_install_disc_needed">Il disco di gioco è pronto. Ora scegli l\'immagine del secondo disco, quello di installazione: anche i suoi file servono al gioco.</string>
     <string name="aw_game_disc_needed">Il disco di installazione è pronto. Ora scegli l\'immagine del disco di gioco.</string>
     <string name="install_failed">L\'installazione non è terminata:\n%1$s</string>
@@ -701,6 +704,13 @@
     <string name="setup_build_download">Impossibile scaricare gli strumenti di compilazione. Controlla la connessione a internet, poi tocca Riprova.</string>
     <string name="setup_build_tools_refused">Gli strumenti di compilazione non sono stati installati. Tocca Riprova. Quando Android lo chiede, tocca Impostazioni e attiva Consenti da questa fonte se richiesto, torna qui e tocca Installa.</string>
     <string name="setup_retry">RIPROVA</string>
+    <string name="tools_stuck_title">Gli strumenti di compilazione non sono installati</string>
+    <string name="tools_stuck_failed">Android non ha installato gli strumenti di compilazione (%1$s). Su alcuni telefoni la sua domanda di installazione non compare mai o non si può rispondere. Non c\'è nulla di sbagliato nel disco o nei tuoi file.</string>
+    <string name="tools_stuck_unanswered">La domanda di Android sull\'installazione degli strumenti di compilazione aspetta da un po\' la tua risposta. Su alcuni telefoni non compare mai o non si può rispondere. Non c\'è nulla di sbagliato nel disco o nei tuoi file.</string>
+    <string name="tools_try_again">RIPROVA</string>
+    <string name="tools_open_install_settings">Apri le impostazioni di installazione</string>
+    <string name="tools_install_by_hand">Installa a mano</string>
+    <string name="tools_by_hand_steps">1. Tocca Installa a mano: il browser scarica recomp-toolchain.apk.\n2. Apri il file scaricato e tocca Installa, poi torna qui: la compilazione prosegue da sola.</string>
     <string name="setup_share_log">Condividi log</string>
     <string name="build_notice_title">Compilazione del gioco</string>
     <string name="build_done_notice">Il gioco è compilato. Tocca per giocare.</string>
@@ -794,4 +804,7 @@
     <string name="driver_gate_message">L’app ha disegnato una piccola immagine di prova con il driver grafico di questo telefono e il risultato era sbagliato (%1$s).\n\nIl gioco molto probabilmente mostrerebbe una schermata nera, o solo una parte della sua immagine. È il driver del chip grafico del telefono, non qualcosa che hai fatto tu (%2$s).\n\nTocca Condividi log e mandacelo, così il gioco potrà essere fatto funzionare su questo chip. Puoi comunque provare il gioco così com’è.</string>
     <string name="driver_gate_try">Prova comunque</string>
     <string name="driver_checking">Controllo del driver grafico di questo telefono…</string>
+    <string name="graphics_check_title">Questo telefono non può eseguire il gioco</string>
+    <string name="graphics_check_message">Nessuna impostazione e nessun altro driver grafico può aggiungere ciò che il renderer del gioco richiede qui. I giochi richiedono uno Snapdragon 865 o superiore, oppure una Mali-G57 o più recente.\n\nChip grafico: %1$s\nDriver: %2$s\nManca: %3$s\n\nSe pensi che sia un errore, tocca Continua comunque.</string>
+    <string name="graphics_check_continue">Continua comunque</string>
 </resources>

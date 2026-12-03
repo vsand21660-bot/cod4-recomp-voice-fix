@@ -133,6 +133,9 @@
     <string name="dlc_check_unneeded_update">%1$s is a title update. This game needs none: it plays the disc as it is, so leave the update out.</string>
     <string name="dlc_check_not_a_package">%1$s is not a package from a console\'s hard disk.</string>
     <string name="dlc_check_twice">%1$s is here twice; the newer copy is used.</string>
+    <string name="dlc_unusable">%1$s is listed but could not be used: %2$s. Copy it again from your console.</string>
+    <string name="dlc_unusable_table">its file table cannot be read</string>
+    <string name="dlc_unusable_file">%1$s ends past the end of the package</string>
     <string name="aw_install_disc_needed">The game disc is set up. Now choose the image of the second disc, the install disc: the game needs its files too.</string>
     <string name="aw_game_disc_needed">The install disc is set up. Now choose the image of the game disc.</string>
     <string name="install_failed">The install did not finish:\n%1$s</string>
@@ -550,6 +553,10 @@
     <string name="driver_gate_message">The app drew a small test picture with this phone\'s graphics driver and it came out wrong (%1$s).\n\nThe game would most likely show a black screen, or only part of its picture. It is the driver of the phone\'s graphics chip, not something you did (%2$s).\n\nTap Share log and send it to us, so that the game can be made to work on this chip. You can still try the game as it is.</string>
     <string name="driver_gate_try">Try anyway</string>
     <string name="driver_checking">Checking this phone\'s graphics driver\u2026</string>
+    <!-- the first screen's check of the phone's own graphics driver (GraphicsPreflight) -->
+    <string name="graphics_check_title">This phone can\'t run the game</string>
+    <string name="graphics_check_message">No setting and no other graphics driver can add what the game\'s renderer needs here. The games need a Snapdragon 865 or better, or a Mali-G57 or newer.\n\nGraphics chip: %1$s\nDriver: %2$s\nMissing: %3$s\n\nIf you think this is wrong, tap Continue anyway.</string>
+    <string name="graphics_check_continue">Continue anyway</string>
     <string name="driver_download_title">A better graphics driver</string>
     <string name="driver_download_ask">%1$s (%2$s MB) is the best driver known for this phone\'s chip. Download it now? The phone is on mobile data.</string>
     <string name="driver_download_later">Not now</string>
@@ -790,6 +797,14 @@
     <string name="setup_build_download">The build tools could not be downloaded. Check your internet connection, then tap Retry.</string>
     <string name="setup_build_tools_refused">The build tools were not installed. Tap Retry. When Android asks, tap Settings and turn on Allow from this source if it wants that, come back here, then tap Install.</string>
     <string name="setup_retry">RETRY</string>
+    <!-- the build tools' install question that Android did not show, or nobody answered (ToolsHelp) -->
+    <string name="tools_stuck_title">The build tools are not installed</string>
+    <string name="tools_stuck_failed">Android did not install the build tools (%1$s). On some phones its install question never appears, or it can\'t be answered. Nothing is wrong with your disc or your files.</string>
+    <string name="tools_stuck_unanswered">Android\'s question about installing the build tools has waited a while for your answer. On some phones it never appears, or it can\'t be answered. Nothing is wrong with your disc or your files.</string>
+    <string name="tools_try_again">TRY AGAIN</string>
+    <string name="tools_open_install_settings">Open install settings</string>
+    <string name="tools_install_by_hand">Install by hand</string>
+    <string name="tools_by_hand_steps">1. Tap Install by hand: your browser downloads recomp-toolchain.apk.\n2. Open the downloaded file and tap Install, then come back here: the build carries on by itself.</string>
     <string name="setup_share_log">Share log</string>
     <string name="build_notice_title">Building the game</string>
     <string name="build_done_notice">The game is built. Tap to play.</string>

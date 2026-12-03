@@ -117,6 +117,9 @@
     <string name="dlc_check_unneeded_update">%1$s ist ein Titel-Update. Dieses Spiel braucht keines: Es nutzt die Disc, wie sie ist. Lass das Update weg.</string>
     <string name="dlc_check_not_a_package">%1$s ist kein Paket von der Festplatte einer Konsole.</string>
     <string name="dlc_check_twice">%1$s ist doppelt vorhanden; die neuere Kopie wird verwendet.</string>
+    <string name="dlc_unusable">%1$s ist aufgeführt, konnte aber nicht verwendet werden: %2$s. Kopiere es erneut von deiner Konsole.</string>
+    <string name="dlc_unusable_table">seine Dateitabelle kann nicht gelesen werden</string>
+    <string name="dlc_unusable_file">%1$s reicht über das Ende des Pakets hinaus</string>
     <string name="aw_install_disc_needed">Die Spieldisc ist eingerichtet. Wähle jetzt das Image der zweiten Disc, der Installationsdisc: Das Spiel braucht auch deren Dateien.</string>
     <string name="aw_game_disc_needed">Die Installationsdisc ist eingerichtet. Wähle jetzt das Image der Spieldisc.</string>
     <string name="install_failed">Die Installation wurde nicht abgeschlossen:\n%1$s</string>
@@ -700,6 +703,13 @@
     <string name="setup_build_download">Die Build-Tools konnten nicht heruntergeladen werden. Prüfe deine Internetverbindung und tippe dann auf „Erneut versuchen“.</string>
     <string name="setup_build_tools_refused">Die Build-Tools wurden nicht installiert. Tippe auf Erneut versuchen. Wenn Android fragt, tippe auf Einstellungen und aktiviere bei Bedarf „Dieser Quelle vertrauen“, komm hierher zurück und tippe dann auf Installieren.</string>
     <string name="setup_retry">ERNEUT VERSUCHEN</string>
+    <string name="tools_stuck_title">Die Build-Tools sind nicht installiert</string>
+    <string name="tools_stuck_failed">Android hat die Build-Tools nicht installiert (%1$s). Auf manchen Handys erscheint die Installationsfrage nie oder lässt sich nicht beantworten. An deiner Disc und deinen Dateien liegt es nicht.</string>
+    <string name="tools_stuck_unanswered">Die Frage von Android zur Installation der Build-Tools wartet schon eine Weile auf deine Antwort. Auf manchen Handys erscheint sie nie oder lässt sich nicht beantworten. An deiner Disc und deinen Dateien liegt es nicht.</string>
+    <string name="tools_try_again">ERNEUT VERSUCHEN</string>
+    <string name="tools_open_install_settings">Installationseinstellungen öffnen</string>
+    <string name="tools_install_by_hand">Von Hand installieren</string>
+    <string name="tools_by_hand_steps">1. Tippe auf „Von Hand installieren“: Dein Browser lädt recomp-toolchain.apk herunter.\n2. Öffne die heruntergeladene Datei und tippe auf „Installieren“, dann komm hierher zurück: Der Build läuft von selbst weiter.</string>
     <string name="setup_share_log">Log teilen</string>
     <string name="build_notice_title">Spiel wird erstellt</string>
     <string name="build_done_notice">Das Spiel ist erstellt. Tippe zum Spielen.</string>
@@ -793,4 +803,7 @@
     <string name="driver_gate_message">Die App hat mit dem Grafiktreiber dieses Handys ein kleines Testbild gezeichnet, und es ist falsch herausgekommen (%1$s).\n\nDas Spiel würde höchstwahrscheinlich einen schwarzen Bildschirm oder nur einen Teil seines Bildes zeigen. Schuld ist der Treiber des Grafikchips im Handy, nicht etwas, das du getan hast (%2$s).\n\nTippe auf „Log teilen“ und schick es uns, damit das Spiel auf diesem Chip zum Laufen gebracht werden kann. Du kannst das Spiel trotzdem so versuchen.</string>
     <string name="driver_gate_try">Trotzdem versuchen</string>
     <string name="driver_checking">Der Grafiktreiber dieses Handys wird geprüft…</string>
+    <string name="graphics_check_title">Dieses Handy kann das Spiel nicht ausführen</string>
+    <string name="graphics_check_message">Keine Einstellung und kein anderer Grafiktreiber kann nachliefern, was der Renderer des Spiels hier braucht. Die Spiele brauchen einen Snapdragon 865 oder besser oder eine Mali-G57 oder neuer.\n\nGrafikchip: %1$s\nTreiber: %2$s\nFehlt: %3$s\n\nWenn du glaubst, dass das nicht stimmt, tippe auf „Trotzdem fortfahren“.</string>
+    <string name="graphics_check_continue">Trotzdem fortfahren</string>
 </resources>
