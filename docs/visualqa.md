@@ -105,6 +105,21 @@ that starts a level (`starts_level`) fixes which `in play at` of the log is the 
 zombies' title does not log its own lobby as one on a Flip 2, its opening film is skipped by a step that waits
 for "Press A to skip", and the run is judged from the level).
 
+A step can also check that its menu was left: `passed` is the phrase the screen must show once the step is made
+(`a|b` either, `a&b` both, `&` binding closer than `|`: `choose class|!choose team&!yes no` is a class menu, or a
+screen with neither the team menu nor a dialog), within `passed_timeout` seconds. The press is made again only if
+it did not come, at most `repeat` presses in all, and a menu that is still there then stops the script with the
+step's `fail` name in the report (`never left team select`), not as a scene of another kind. A line of a step's
+`send` that starts with `!` is a console command (`!bots 6`), written as a line of the live script of its own.
+`mw3-bots` is made so (`_MW3_MATCH_STEPS`): the title, the lobby and Start Game are by the clock (they come
+before the level loads), then the team menu, the class menu and the match are steps; nothing is sent before the
+match is on screen. The first visit of the level holds the title for 15 s on a Mali (the picture frozen, the
+presses kept and made when it ends), and the fixed script's stick holds, meant as walking, then moved the
+menu's cursor onto END GAME on three of three after-side K56 runs of 3 December 2026: the run was a menu scene
+at 4,600 draws a frame and read as a 20% slower renderer. The other bots and match scenarios (`mw2-bots`,
+`cod4-bots`, `waw-bots` with `_INTO_MATCH`, `bo1-bots`, `ghosts-bots`, `aw-match`) still press by the clock;
+gating them needs the phrases their menus show, which have not been read from a phone yet.
+
 ### Building the test apps
 
 From a worktree with both things `android/fetch_deps.sh` fetches (the Turnip

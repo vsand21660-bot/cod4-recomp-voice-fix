@@ -196,12 +196,41 @@ def drive(scenario, target, clock, stopped, made, started):
     for step in scenario.steps:
         if step.after and step.after not in made:
             continue
+        label = step.fail or step.name
         try:
             if step.wait:
                 shown, text = screen.wait_for(target, step.wait, step.timeout)
                 if not shown:
                     stopped.append((step.name, step.wait, step.timeout, screen.normalise(text)))
                     return
+            if step.passed:
+                # Sent, then the screen must show `passed` within `passed_timeout` s; a press that fell in the
+                # title's first-visit hold is kept and made when it ends, so the screen is given that long before
+                # the press is made again, at most `repeat` presses in all. A screen that is already past the
+                # step (`only_if` not shown at the start) is not pressed. A menu that is not left in time is the
+                # run's failure, named, whatever the scene was after it.
+                pressed, left, text = 0, None, ""
+                while pressed < max(step.repeat, 1):
+                    if not pressed and step.only_if:
+                        text = screen.read(target)
+                        if not screen.shows(text, step.only_if):
+                            left = screen.shows(text, step.passed)
+                            break
+                    if step.starts_level:
+                        started.append(len(clock.plays))
+                    if step.send:
+                        target.live(scenario.game, step.send)
+                    if not pressed:
+                        made.append(step.name)
+                    pressed += 1
+                    left, text = screen.wait_for(target, step.passed, step.passed_timeout)
+                    if left:
+                        break
+                if not left:
+                    stopped.append((label, step.passed, step.passed_timeout, screen.normalise(text)))
+                    return
+                time.sleep(step.settle)
+                continue
             # A step with `only_if` is made while the screen shows it, up to `repeat` times (a first run has
             # several screens of the same kind); any other step once.
             sent = 0

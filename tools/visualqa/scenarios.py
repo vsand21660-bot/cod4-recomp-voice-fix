@@ -106,6 +106,12 @@ class Step:
     # The step that starts the level: the level is the next `in play at` of the log after it (a title's own lobby
     # is not always one: the zombies' is not on a Flip 2).
     starts_level: bool = False
+    # What the screen must show once the step has been made (the same phrases as `wait`), within `passed_timeout`
+    # seconds: a step whose menu is not left stops the script, and the report names `fail` (the step's name when
+    # empty), not "a step did not come".
+    passed: str = ""
+    passed_timeout: float = 30.0
+    fail: str = ""
 
 
 @dataclass
@@ -181,10 +187,16 @@ class Scenario:
         return log.in_play_at + self.over_after
 
     def input_script(self):
-        if self.level is not None:
+        # A scenario whose menus are steps has no walk by the clock: its walk is a step's (or the level's).
+        if self.level is not None or self.steps:
             return self.inputs
         steps = walk(self.play_from, self.seconds - 2, self.combat_from, self.rest)
         return f"{self.inputs},{steps}" if self.inputs else steps
+
+    def step_script(self):
+        """The pad entries the steps send (a console line, `!...`, is not one), as one script."""
+        return ",".join(entry for step in self.steps for entry in step.send.split(",")
+                        if entry and not entry.startswith("!"))
 
     def switches(self, dump_folder=None, dump_every=0):
         values = {
@@ -212,6 +224,25 @@ _MATCH_PLAY = 70
 _MATCH_FIGHT = 110
 _BOTS_JOIN = f";{_MATCH_FIGHT - 4}:bots 6"
 
+# Modern Warfare 3's match menus, as the screen shows them: CHOOSE TEAM (the first entry, Spetsnaz, is the one
+# an A takes), then CHOOSE CLASS (the first class), then the match. Nothing is sent before the match is on screen:
+# the left stick moves a menu's cursor (up from the first entry wraps to END GAME, whose A opens a YES / NO dialog).
+# A press that falls in the first-visit hold (15 s on a Mali, the title frozen) is kept by the title and made when
+# it ends, so a step is pressed, waited on for `passed_timeout` s (longer than the hold), and pressed again only if
+# its menu is still there, twice at most. A menu that is not left is a FAIL that names it ("never left team
+# select"), not a scene of another kind. The six bots come 36 s after the walk begins, as the fixed script had them
+# 36 s after its play began; the walk is written once the match is on screen. (The screen texts are the ones
+# the phone showed in the K56 runs of 3 December 2026; the first run of this script on a phone is to confirm
+# that the recognition reads them: a wrong phrase fails as `team select` / `never left team select`.)
+_MW3_MATCH_STEPS = (
+    Step("team select", "0:a", wait="choose team", timeout=150, settle=0, only_if="choose team", repeat=2,
+         passed="choose class|!choose team&!yes no", passed_timeout=30, fail="never left team select"),
+    Step("class select", "0:a", wait="choose class|!choose team&!yes no", timeout=30, settle=0, only_if="choose class",
+         repeat=2, passed="!choose class&!yes no", passed_timeout=30, fail="never left class select"),
+    Step("in the match", walk(1.0, 200.0, 40.0), settle=36),
+    Step("six bots", "!bots 6", settle=1),
+)
+
 # Black Ops III's first screens, on any profile: the title waits for A, a profile with no settings asks for its
 # brightness and safe area, then the main menu (ZOMBIES highlighted, MULTIPLAYER, STORE, PLAY LOCAL).
 _BO3_START = (
@@ -234,10 +265,15 @@ SUITE = [
     Scenario("mw3-campaign", "mw3", "CAMPAIGN", 170, "24:set ui_autoContinue 1;25:devmap sp_ny_manhattan;65:god", _TO_LEVEL,
              95, "Modern Warfare 3, Black Tuesday: the street fight", combat_from=95),
     # Modern Warfare 3's `map` opens a lobby and stops there: its match is started through the menus
-    # (A on the title screen, the second entry, A on Start Game with the map chosen by its dvar).
-    Scenario("mw3-bots", "mw3", "MULTIPLAYER", 170, "46:set ui_mapname mp_dome" + _BOTS_JOIN,
-             "30:a,36:down,37:a,48:a,58:a,62:a,66:a", _MATCH_PLAY,
-             "Modern Warfare 3, Dome: empty, then six bots", combat_from=_MATCH_FIGHT),
+    # (A on the title screen, the second entry, A on Start Game with the map chosen by its dvar: by the clock,
+    # they come before the level loads). From the match's team menu on, the screen decides (_MW3_MATCH_STEPS):
+    # the level's first visit holds the title for 15 s on a Mali, so a press by the clock fell in the hold and
+    # the stick of the walk then moved the menu's cursor (Mali-G57 runs of 3 December 2026: the cursor landed on
+    # END GAME, and the run was judged as a scene of another kind).
+    Scenario("mw3-bots", "mw3", "MULTIPLAYER", 170, "46:set ui_mapname mp_dome",
+             "30:a,36:down,37:a,48:a", _MATCH_PLAY,
+             "Modern Warfare 3, Dome: empty, then six bots", combat_from=_MATCH_FIGHT,
+             steps=_MW3_MATCH_STEPS),
     # The first wave kills a player who only walks 38 to 57 seconds after play begins (`god` and
     # `notarget` do nothing in Special Ops, with `devmap` either), and the results screen then
     # stands still, which is not a frozen picture: the mission is judged for its first 35 seconds.
