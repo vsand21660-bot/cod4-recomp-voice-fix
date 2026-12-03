@@ -8,6 +8,8 @@
 #include "../log.h"
 #include "../crash.h"
 #include "../diagnostics.h"
+#include "../processor_share.h"
+#include "../title.h"
 #include <atomic>
 #include <cstdio>
 #include <mutex>
@@ -134,6 +136,20 @@ PPC_FUNC(__imp__NtSetEvent)
 
 PPC_FUNC(__imp__NtClearEvent)
 {
+#if T_DATA_Processor1Free
+    // The job worker's hold on the console's hardware thread 1 (processor_share.h):
+    // not taken, so the event stays set and no thread that shares it waits.
+    if (processor_share::IsHold(ctx.r3.u32, uint32_t(*GuestPtr<be32>(T_DATA_Processor1Free))))
+    {
+        const bool kept = processor_share::Kept();
+        static std::atomic<bool> told{ false };
+        if (!told.load(std::memory_order_relaxed) && !told.exchange(true, std::memory_order_relaxed))
+            LOGI("sync: the job worker on the console's hardware thread 1 %s the threads that share it"
+                 " (event %08X%s)", kept ? "holds" : "does not hold", ctx.r3.u32,
+                 kept ? ", MW2_SHARE_PROCESSOR" : " stays set; MW2_SHARE_PROCESSOR=1 has it hold them");
+        if (!kept) { ctx.r3.u64 = X_STATUS_SUCCESS; return; }
+    }
+#endif
     auto event = LookupHandleAs<Event>(ctx.r3.u32);
     if (!event) { ctx.r3.u64 = X_STATUS_INVALID_HANDLE; return; }
     event->Reset(crash::CurrentThreadName(), uint32_t(ctx.lr));

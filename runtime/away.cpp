@@ -2,6 +2,7 @@
 #include "diagnostics.h"
 #include "log.h"
 #include "stutters.h"
+#include "title_pulse.h"
 
 #include <cstdlib>
 #include <utility>
@@ -10,6 +11,7 @@
 void away::Set(bool paused)
 {
     stutters::Away(paused);
+    title_pulse::Away(paused);
     if (paused) detail::gate.Close();
     else detail::gate.Open();
 }

@@ -11,6 +11,7 @@ bool vk::renderer::CompiledShaders(std::string&, std::string&) { return true; }
 void vk::renderer::Shutdown() {}
 bool vk::renderer::Ready() { return false; }
 void vk::renderer::Draw(const gpu::RegisterFile&, const DrawCall&) {}
+void vk::renderer::Foresee(const gpu::RegisterFile&, const DrawCall&) {}
 void vk::renderer::Resolve(const gpu::RegisterFile&) {}
 void vk::renderer::Swap(uint32_t, void (*)(uint32_t, uint64_t)) {}
 void vk::renderer::BeginOcclusionQuery() {}
@@ -28,6 +29,7 @@ void vk::renderer::PipelineWork(uint32_t& asked, uint32_t& built, uint64_t& long
     asked = built = 0;
     longestBuildingMs = 0;
 }
+void vk::renderer::StoodForPipelines(uint64_t& microseconds, uint64_t& times) { microseconds = times = 0; }
 #else
 
 #include "renderer_state.h"
@@ -249,6 +251,24 @@ bool vk::renderer::Initialise()
                 if (g.missShare && AsyncPipelines())
                     LOGI("renderer: a frame skips at most %u%% of its draws for pipelines still compiling, and "
                          "stands still for the next (%s)", g.missShare, share ? "MW2_MISS_SHARE_PCT" : "a Mali");
+                // And where asked (MW2_MISS_LOOKAHEAD=1, on any chip), a draw
+                // that misses its pipeline has the command stream read on
+                // from it for the pipelines the draws after it will ask for
+                // (State::lookAhead): the frame's are with the workers at
+                // once, in the order it comes to them, and built side by side
+                // where the driver is given several creations
+                // (MW2_ONE_PIPELINE_CREATION=0 with MW2_COMPILE_THREADS).
+                // Off unless asked: it has not been measured on a phone yet.
+                g.lookAhead = AsyncPipelines() && env::Flag("MW2_MISS_LOOKAHEAD");
+                // With several creations at once the consumer builds too
+                // while it stands still (State::missHelp).
+                const char* const help = env::Text("MW2_MISS_HELP");
+                g.missHelp = g.lookAhead && !vk::pipeline::OneCreation() && (!help || env::Flag("MW2_MISS_HELP"));
+                if (g.lookAhead)
+                    LOGI("renderer: a draw whose pipeline is not built has the command stream read on for the "
+                         "pipelines the draws after it will ask for (MW2_MISS_LOOKAHEAD)%s",
+                         g.missHelp ? "; the renderer's thread builds one of them itself while it stands still for"
+                                      " another" : "");
             }
             // Off unless asked, a Mali included: on the K56 it left Call of
             // Duty 4's The Bog black behind the grass along the horizon,

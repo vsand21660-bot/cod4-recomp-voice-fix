@@ -121,6 +121,39 @@ build, and `MW2_STATE_AFTER_BIND=0` on the same build takes the arm away again
 (2 December 2026, K56, `MW2_DUMP_FRAMES` frame 3600 of both runs, the
 first-visit budget on or off).
 
+Arm's errata notice for application developers has the loss as 3809538,
+"Dynamic render state incorrectly inherited on pipeline change" (SDEN-3735689;
+drivers r38p0 to r44p0, fixed in r44p1): where the draw before a bind used the
+depth test, the depth write, the compare operation, the stencil test, the
+stencil operations, the stencil write mask or the culling dynamically, the draw
+after the bind is not made with the values set. Setting them again after the
+bind is the notice's own way round it, static pipeline state the other.
+
+Modern Warfare 2's chain-link fences, grass and tree tops were that loss on a
+Galaxy A35 (Mali-G68, r38p1; mw2-recomp #2, version 0.1.19, built before the
+rule): grey wires over black cells, from some places and not from others. The
+title's depth prepass draws its solid surfaces for their depth alone and then
+its cutouts with their own pixel program, the colour masked and the alpha test
+on (38 such draws in a frame of `so_killspree_favela`, 141 more into the sun's
+shadow maps), all under one depth state, so nothing is set between the two.
+The driver wrote a cutout's depth as it had the solid draw's, where the program
+discards as well; the whole card's depth was there when the colour pass came,
+and neither the buildings behind a fence nor the sky could be drawn in its
+cells, which keep the scene's clear colour. On the K56 (r41p0, 2 December
+2026) with `MW2_STATE_AFTER_BIND=0` the fences of that yard were filled in
+black in 11 of 16 looks at four views, the same view black and right within
+one run; with the rule in none of 16, and without it under static pipeline
+state (`MW2_FORCE_LEGACY_RENDERING=1`) in none of 4.
+`MW2_TEST_MASKED_TEST_LOST=1`, which passes the alpha test of every
+colour-masked draw on a driver that keeps it, leaves the same pixels (the same
+share of the fence black, to a tenth of a percent). The driver self-test asks
+the driver itself (`selftest.cpp`, the report's `bind=`): a draw that leaves
+only its depth, then a cutout's pipeline bound with the tests left as they
+were, and the two again with the tests set again after each bind. The K56's
+r41p0 and Unisoc's r40p0 say `left as they were: lost (#FF0000, #FF0000); set
+again: kept (#00FFFF, #FF0000)`, Unisoc's r49p1 `kept` for both, and a driver
+without extended dynamic state (r32p0, r34p0) is not asked.
+
 Primitives 1-6 map to Vulkan's point, line and triangle topologies, and 12 (line
 loop) to a line strip. 8 (rectangle list) becomes triangles `a b c a c d`, with
 a fourth vertex `v0 + v2 - v1` appended per rectangle, computed per dword as a

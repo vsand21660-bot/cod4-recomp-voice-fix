@@ -44,6 +44,8 @@ OUTPUTS = [
         ("kSelfTestFragmentUniform", "selftest_uniform.frag"),
         ("kSelfTestFragmentPlain", "selftest_plain.frag"),
         ("kSelfTestFragmentSmaller", "selftest_smaller.frag"),
+        ("kSelfTestDepth", "selftest_depth.frag"),
+        ("kSelfTestCutout", "selftest_cutout.frag"),
     ]),
     ("frame_table_shaders.inc", [
         ("kFrameTableFragment", "frame_table.frag"),

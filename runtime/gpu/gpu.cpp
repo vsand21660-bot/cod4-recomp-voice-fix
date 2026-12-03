@@ -115,6 +115,10 @@ namespace
     std::atomic<uint32_t> g_batchReadIndex{ 0 };
     std::atomic<uint32_t> g_batchWptr{ 0 };
     std::atomic<int64_t> g_batchStartTimeNs{ 0 };
+    // What the consumer had stood still for pipelines when the batch began
+    // (vk::renderer::StoodForPipelines): the batch's own share is what it has
+    // since, which the hang monitor takes off the batch's time.
+    std::atomic<uint64_t> g_batchStoodMicroseconds{ 0 }, g_batchStoodTimes{ 0 };
     // The title is in its own wait for an occlusion query's count (gpu::AwaitOcclusionQuery).
     std::atomic<bool> g_queryAwaited{ false };
 
@@ -167,6 +171,12 @@ namespace
                 const auto beganTime = std::chrono::steady_clock::now();
                 g_batchStartTimeNs.store(std::chrono::duration_cast<std::chrono::nanoseconds>(
                     beganTime.time_since_epoch()).count(), std::memory_order_relaxed);
+                {
+                    uint64_t stood = 0, times = 0;
+                    vk::renderer::StoodForPipelines(stood, times);
+                    g_batchStoodMicroseconds.store(stood, std::memory_order_relaxed);
+                    g_batchStoodTimes.store(times, std::memory_order_relaxed);
+                }
                 gpu::stream::BeforeBatch(g.ring.base, g.ring.readIndex, g.ring.mask, available, idleLaps >= 10);
                 g_inBatch.store(true, std::memory_order_release);
                 {
@@ -385,6 +395,13 @@ gpu::detail::BatchStatus gpu::detail::CurrentBatchStatus()
         const int64_t nowNs = std::chrono::duration_cast<std::chrono::nanoseconds>(
             std::chrono::steady_clock::now().time_since_epoch()).count();
         status.elapsedMs = (nowNs > startNs) ? uint64_t((nowNs - startNs) / 1000000) : 0;
+        uint64_t stood = 0, times = 0;
+        vk::renderer::StoodForPipelines(stood, times);
+        const uint64_t stoodThen = g_batchStoodMicroseconds.load(std::memory_order_relaxed);
+        const uint64_t timesThen = g_batchStoodTimes.load(std::memory_order_relaxed);
+        // No more than the batch has taken: the two are not read at one moment.
+        status.pipelineMs = stood > stoodThen ? std::min((stood - stoodThen) / 1000, status.elapsedMs) : 0;
+        status.pipelines = times > timesThen ? times - timesThen : 0;
     }
     return status;
 }

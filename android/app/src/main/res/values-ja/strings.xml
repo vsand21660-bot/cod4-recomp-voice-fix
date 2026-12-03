@@ -117,6 +117,9 @@
     <string name="dlc_check_unneeded_update">%1$sはタイトルアップデートです。このゲームには不要です。ディスクそのままで動くので、アップデートは入れないでください。</string>
     <string name="dlc_check_not_a_package">%1$s は本体のハードディスクのパッケージではありません。</string>
     <string name="dlc_check_twice">%1$s が重複しています。新しい方を使用します。</string>
+    <string name="dlc_unusable">%1$s は一覧にありますが、使用できませんでした: %2$s。本体からもう一度コピーしてください。</string>
+    <string name="dlc_unusable_table">ファイルテーブルを読み取れません</string>
+    <string name="dlc_unusable_file">%1$s がパッケージの終端を超えています</string>
     <string name="aw_install_disc_needed">ゲームディスクの設定が完了しました。次に2枚目のインストールディスクのイメージを選んでください。ゲームにはこのディスクのファイルも必要です。</string>
     <string name="aw_game_disc_needed">インストールディスクの設定が完了しました。次にゲームディスクのイメージを選んでください。</string>
     <string name="install_failed">インストールが完了しませんでした:\n%1$s</string>
@@ -475,6 +478,9 @@
     <string name="picture_wrong_title">映像がおかしいですか？</string>
     <string name="picture_noise">ゲームは動いていますが、20 秒間、映像がノイズのように見えています。</string>
     <string name="picture_flat">ゲームは動いていますが、1 分間、画面が 1 色のままです。</string>
+    <string name="title_stopped_title">ゲームが止まりました</string>
+    <string name="title_stopped_message">ゲームが起動の途中で止まりました。1 分間、画面が 1 色のままで、ゲーム自体が %1$d 秒間進んでいません。グラフィックドライバーが原因ではなく、別のドライバーに替えても直りません。\n\nゲームを起動し直してください。また止まる場合は、ログを送ってください。\n\n「ログを共有」でバグ報告に必要な情報を送れます。</string>
+    <string name="title_stopped_restart">起動し直す</string>
     <string name="picture_fine">映像は正常</string>
     <string name="driver_share_label">グラフィックドライバーとしてインポート</string>
     <string name="import_driver_link">リンクからインポート</string>
@@ -490,6 +496,7 @@
     <string name="driver_testing">%1$s をテストしています\u2026</string>
     <string name="driver_test_passed">%1$s はこの端末でテストに合格し、使用中です。</string>
     <string name="driver_test_failed">このドライバーはこの端末でテストに失敗したため、選択されませんでした：\n\n%1$s</string>
+    <string name="driver_test_no_verdict">このドライバーのテストはこの端末で完了しませんでした。ドライバーの良し悪しはこれではわからず、選択されませんでした：\n\n%1$s\n\nもう一度テストするか、それでも使うことができます。</string>
     <string name="driver_use_anyway">それでも使う</string>
     <string name="driver_status_good">この端末でゲームを表示できました</string>
     <string name="driver_status_ok">この端末でテストに合格</string>
@@ -698,6 +705,13 @@
     <string name="setup_build_download">ビルドツールをダウンロードできませんでした。インターネット接続を確認してから「再試行」をタップしてください。</string>
     <string name="setup_build_tools_refused">ビルドツールがインストールされていません。「再試行」をタップしてください。Androidから求められたら「設定」をタップし、必要なら「この提供元のアプリを許可」をオンにしてここに戻り、「インストール」をタップしてください。</string>
     <string name="setup_retry">再試行</string>
+    <string name="tools_stuck_title">ビルドツールがインストールされていません</string>
+    <string name="tools_stuck_failed">Androidがビルドツールをインストールしませんでした（%1$s）。端末によっては、インストールの確認が表示されなかったり、答えられなかったりします。ディスクやファイルに問題はありません。</string>
+    <string name="tools_stuck_unanswered">ビルドツールのインストールについてのAndroidの確認が、しばらく回答を待っています。端末によっては、表示されなかったり、答えられなかったりします。ディスクやファイルに問題はありません。</string>
+    <string name="tools_try_again">再試行</string>
+    <string name="tools_open_install_settings">インストール設定を開く</string>
+    <string name="tools_install_by_hand">手動でインストール</string>
+    <string name="tools_by_hand_steps">1. 「手動でインストール」をタップすると、ブラウザーが recomp-toolchain.apk をダウンロードします。\n2. ダウンロードしたファイルを開いて「インストール」をタップし、ここに戻ってください。ビルドは自動で再開します。</string>
     <string name="setup_share_log">ログを共有</string>
     <string name="build_notice_title">ゲームをビルド中</string>
     <string name="build_done_notice">ゲームのビルドが完了しました。タップしてプレイ。</string>
@@ -791,4 +805,7 @@
     <string name="driver_gate_message">アプリがこの端末のグラフィックドライバーで小さなテスト画像を描画しましたが、結果が正しくありませんでした（%1$s）。\n\nゲームは、真っ黒な画面になるか、画面の一部しか表示されない可能性が高いです。原因は端末のグラフィックチップのドライバーで、あなたの操作のせいではありません（%2$s）。\n\n「ログを共有」をタップして私たちに送ってください。このチップでゲームが動くようにするために役立ちます。このままゲームを試すこともできます。</string>
     <string name="driver_gate_try">それでも試す</string>
     <string name="driver_checking">この端末のグラフィックドライバーを確認しています…</string>
+    <string name="graphics_check_title">この端末ではゲームを実行できません</string>
+    <string name="graphics_check_message">どの設定でも、別のグラフィックドライバーでも、ゲームのレンダラーが必要とするものは補えません。ゲームの動作にはSnapdragon 865以上、またはMali-G57以降が必要です。\n\nグラフィックチップ：%1$s\nドライバー：%2$s\n不足：%3$s\n\n判定が誤りだと思う場合は「そのまま続ける」をタップしてください。</string>
+    <string name="graphics_check_continue">そのまま続ける</string>
 </resources>

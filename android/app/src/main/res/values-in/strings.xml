@@ -117,6 +117,9 @@
     <string name="dlc_check_unneeded_update">%1$s adalah title update. Game ini tidak memerlukannya: game ini memakai disk apa adanya, jadi jangan sertakan update itu.</string>
     <string name="dlc_check_not_a_package">%1$s bukan paket dari hard disk konsol.</string>
     <string name="dlc_check_twice">%1$s ada dua kali; salinan yang lebih baru yang dipakai.</string>
+    <string name="dlc_unusable">%1$s tercantum di daftar, tetapi tidak dapat dipakai: %2$s. Salin lagi dari konsol Anda.</string>
+    <string name="dlc_unusable_table">tabel filenya tidak dapat dibaca</string>
+    <string name="dlc_unusable_file">%1$s berakhir melewati akhir paket</string>
     <string name="aw_install_disc_needed">Disk game sudah disiapkan. Sekarang pilih image disk kedua, yaitu disk instalasi: game juga memerlukan file-filenya.</string>
     <string name="aw_game_disc_needed">Disk instalasi sudah disiapkan. Sekarang pilih image disk game.</string>
     <string name="install_failed">Instalasi tidak selesai:\n%1$s</string>
@@ -475,6 +478,9 @@
     <string name="picture_wrong_title">Apakah gambarnya salah?</string>
     <string name="picture_noise">Game berjalan, tetapi sudah 20 detik gambarnya tampak seperti noise.</string>
     <string name="picture_flat">Game berjalan, tetapi sudah semenit layar hanya satu warna.</string>
+    <string name="title_stopped_title">Game berhenti</string>
+    <string name="title_stopped_message">Game berhenti saat dimulai: sudah semenit layar hanya satu warna, dan game itu sendiri tidak bergerak maju selama %1$d detik. Ini bukan karena driver grafis, dan driver lain tidak akan membantu.\n\nMulai game lagi. Jika berhenti lagi, kirim log-nya.\n\nBagikan log mengirim semua yang dibutuhkan laporan bug.</string>
+    <string name="title_stopped_restart">Mulai lagi</string>
     <string name="picture_fine">Gambarnya baik-baik saja</string>
     <string name="driver_share_label">Impor sebagai driver grafis</string>
     <string name="import_driver_link">Impor dari tautan</string>
@@ -490,6 +496,7 @@
     <string name="driver_testing">Menguji %1$s\u2026</string>
     <string name="driver_test_passed">%1$s lulus uji di ponsel ini dan sedang digunakan.</string>
     <string name="driver_test_failed">Driver ini gagal uji di ponsel ini dan tidak dipilih:\n\n%1$s</string>
+    <string name="driver_test_no_verdict">Uji driver ini tidak selesai di ponsel ini, yang tidak menunjukkan apa pun tentang driver tersebut, dan driver tidak dipilih:\n\n%1$s\n\nUji lagi, atau tetap gunakan.</string>
     <string name="driver_use_anyway">Tetap gunakan</string>
     <string name="driver_status_good">Menjalankan game di ponsel ini</string>
     <string name="driver_status_ok">Lulus uji di ponsel ini</string>
@@ -698,6 +705,13 @@
     <string name="setup_build_download">Alat build tidak dapat diunduh. Periksa koneksi internet Anda, lalu ketuk Coba lagi.</string>
     <string name="setup_build_tools_refused">Alat build belum terpasang. Ketuk Coba lagi. Saat Android meminta, ketuk Pengaturan dan aktifkan Izinkan dari sumber ini jika diminta, kembali ke sini, lalu ketuk Pasang.</string>
     <string name="setup_retry">COBA LAGI</string>
+    <string name="tools_stuck_title">Alat build belum terpasang</string>
+    <string name="tools_stuck_failed">Android tidak memasang alat build (%1$s). Di sebagian ponsel, pertanyaan pemasangannya tidak pernah muncul atau tidak bisa dijawab. Tidak ada masalah pada disc atau file Anda.</string>
+    <string name="tools_stuck_unanswered">Pertanyaan Android tentang pemasangan alat build sudah cukup lama menunggu jawaban Anda. Di sebagian ponsel pertanyaan itu tidak pernah muncul atau tidak bisa dijawab. Tidak ada masalah pada disc atau file Anda.</string>
+    <string name="tools_try_again">COBA LAGI</string>
+    <string name="tools_open_install_settings">Buka pengaturan pemasangan</string>
+    <string name="tools_install_by_hand">Pasang manual</string>
+    <string name="tools_by_hand_steps">1. Ketuk Pasang manual: browser Anda mengunduh recomp-toolchain.apk.\n2. Buka file yang diunduh dan ketuk Pasang, lalu kembali ke sini: proses build berlanjut sendiri.</string>
     <string name="setup_share_log">Bagikan log</string>
     <string name="build_notice_title">Membangun game</string>
     <string name="build_done_notice">Game sudah di-build. Ketuk untuk main.</string>
@@ -791,4 +805,7 @@
     <string name="driver_gate_message">Aplikasi menggambar gambar uji kecil dengan driver grafis ponsel ini dan hasilnya salah (%1$s).\n\nGame kemungkinan besar akan menampilkan layar hitam, atau hanya sebagian gambarnya. Ini masalah driver chip grafis ponsel, bukan kesalahanmu (%2$s).\n\nKetuk Bagikan log dan kirimkan ke kami, supaya game bisa dibuat berjalan di chip ini. Kamu tetap bisa mencoba game apa adanya.</string>
     <string name="driver_gate_try">Coba saja</string>
     <string name="driver_checking">Memeriksa driver grafis ponsel ini…</string>
+    <string name="graphics_check_title">Ponsel ini tidak bisa menjalankan game</string>
+    <string name="graphics_check_message">Tidak ada pengaturan atau driver grafis lain yang bisa menambahkan apa yang dibutuhkan renderer game di sini. Game ini membutuhkan Snapdragon 865 atau lebih baik, atau Mali-G57 atau lebih baru.\n\nChip grafis: %1$s\nDriver: %2$s\nTidak ada: %3$s\n\nJika Anda merasa ini keliru, ketuk Lanjutkan saja.</string>
+    <string name="graphics_check_continue">Lanjutkan saja</string>
 </resources>

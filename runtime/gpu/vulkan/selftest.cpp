@@ -15,7 +15,12 @@
 //     updated after it is bound and indexed non-uniformly (bindings.h);
 //   - a BC1 texture sampled by the driver, where the renderer would let it;
 //   - the alpha test as a discard, the depth test, blending;
-//   - a compute pipeline (the renderer has one, display_table.cpp).
+//   - a compute pipeline (the renderer has one, display_table.cpp);
+//   - on Arm's own driver, where the renderer leaves the depth tests dynamic:
+//     a cutout drawn after a pipeline bind, with the tests left as they were
+//     and set again (the report's `bind=`). It fails nothing: it says what
+//     the driver does with the state the renderer sets again there
+//     (bind_state.h).
 //
 // Every pixel checked has one right answer. What is written to the report
 // file, a line a step and flushed at once, is what the app reads: a process
@@ -25,6 +30,7 @@
 #include "../../android/android.h"
 #include "bindings.h"
 #include "pipeline.h"
+#include "shader_build.h"
 #include "util.h"
 #include "../../log.h"
 
@@ -32,6 +38,8 @@
 #include <sys/system_properties.h>
 
 #include <cmath>
+#include <chrono>
+#include <algorithm>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
@@ -86,6 +94,12 @@ namespace
         bool quiet = false;
         // The first variant drawn right that the renderer can draw as (Variant::form), or "".
         std::string form;
+        // Arm's own driver, not Mesa's for the same chips (PickDevice): where the depth tests after a
+        // pipeline bind are asked about (Draw).
+        bool armDriver = false;
+        // What a cutout drawn after a pipeline bind left of its depth, with the tests left as they were
+        // and set again, as the report has it (Draw); "" where it was not asked.
+        std::string bind;
 
         bool Fail(const char* format, ...) __attribute__((format(printf, 2, 3)))
         {
@@ -171,6 +185,7 @@ namespace
             more.pNext = &driver;
             vkGetPhysicalDeviceProperties2(t.physical, &more);
         }
+        t.armDriver = properties.vendorID == 0x13B5 && driver.driverID == VK_DRIVER_ID_ARM_PROPRIETARY;
         t.report.Line("device=%s", properties.deviceName);
         t.report.Line("vendor=0x%04X", properties.vendorID);
         t.report.Line("deviceId=0x%08X", properties.deviceID);
@@ -271,6 +286,56 @@ namespace
         return bits;
     }
 
+    // The commands that set what the renderer's pipelines leave dynamic (renderer.cpp, `dispatch`): the
+    // extension's names, or Vulkan 1.3's own where a driver exports only those.
+    struct StateCommands
+    {
+        PFN_vkCmdSetCullModeEXT cullMode = nullptr;
+        PFN_vkCmdSetFrontFaceEXT frontFace = nullptr;
+        PFN_vkCmdSetDepthTestEnableEXT depthTest = nullptr;
+        PFN_vkCmdSetDepthWriteEnableEXT depthWrite = nullptr;
+        PFN_vkCmdSetDepthCompareOpEXT depthCompare = nullptr;
+        PFN_vkCmdSetStencilTestEnableEXT stencilTest = nullptr;
+        PFN_vkCmdSetStencilOpEXT stencilOp = nullptr;
+
+        void Load(VkDevice device)
+        {
+            const auto command = [device](const char* name, const char* core) {
+                const PFN_vkVoidFunction found = vkGetDeviceProcAddr(device, name);
+                return found ? found : vkGetDeviceProcAddr(device, core);
+            };
+            cullMode = PFN_vkCmdSetCullModeEXT(command("vkCmdSetCullModeEXT", "vkCmdSetCullMode"));
+            frontFace = PFN_vkCmdSetFrontFaceEXT(command("vkCmdSetFrontFaceEXT", "vkCmdSetFrontFace"));
+            depthTest = PFN_vkCmdSetDepthTestEnableEXT(command("vkCmdSetDepthTestEnableEXT", "vkCmdSetDepthTestEnable"));
+            depthWrite = PFN_vkCmdSetDepthWriteEnableEXT(command("vkCmdSetDepthWriteEnableEXT", "vkCmdSetDepthWriteEnable"));
+            depthCompare = PFN_vkCmdSetDepthCompareOpEXT(command("vkCmdSetDepthCompareOpEXT", "vkCmdSetDepthCompareOp"));
+            stencilTest = PFN_vkCmdSetStencilTestEnableEXT(command("vkCmdSetStencilTestEnableEXT", "vkCmdSetStencilTestEnable"));
+            stencilOp = PFN_vkCmdSetStencilOpEXT(command("vkCmdSetStencilOpEXT", "vkCmdSetStencilOp"));
+        }
+        bool Loaded() const
+        {
+            return cullMode && frontFace && depthTest && depthWrite && depthCompare && stencilTest && stencilOp;
+        }
+
+        // What a Mali's draw sets again after a bind (bind_state.h), in the renderer's order, as the
+        // draws of the test need it: the nearer surface wins and is written, nothing is culled.
+        void Set(VkCommandBuffer commands) const
+        {
+            vkCmdSetDepthBias(commands, 0.0f, 0.0f, 0.0f);
+            cullMode(commands, VK_CULL_MODE_NONE);
+            frontFace(commands, VK_FRONT_FACE_COUNTER_CLOCKWISE);
+            depthTest(commands, VK_TRUE);
+            depthWrite(commands, VK_TRUE);
+            depthCompare(commands, VK_COMPARE_OP_LESS);
+            stencilTest(commands, VK_FALSE);
+            stencilOp(commands, VK_STENCIL_FACE_FRONT_AND_BACK, VK_STENCIL_OP_KEEP, VK_STENCIL_OP_KEEP,
+                      VK_STENCIL_OP_KEEP, VK_COMPARE_OP_ALWAYS);
+            vkCmdSetStencilCompareMask(commands, VK_STENCIL_FACE_FRONT_AND_BACK, 0xFF);
+            vkCmdSetStencilWriteMask(commands, VK_STENCIL_FACE_FRONT_AND_BACK, 0xFF);
+            vkCmdSetStencilReference(commands, VK_STENCIL_FACE_FRONT_AND_BACK, 0);
+        }
+    };
+
     // One draw of the frame: a rectangle in clip space at a depth, with its
     // record (selftest.frag: image, mode, sampler, tint).
     struct Quad
@@ -332,6 +397,10 @@ namespace
         const uint32_t imageCount = way.images ? way.images : vk::bindings::kImageCount;
         const uint32_t compressedImage = way.images ? kSmallerCompressedImage : kCompressedImage;
         if (!t.quiet) t.report.Line("bc1=%s", compressed ? "sampled by the driver" : "decoded by the runtime (not tested here)");
+        // The depth tests after a pipeline bind: asked in the frame itself, not in its variants, of Arm's
+        // own driver where the renderer leaves them dynamic.
+        const bool probe = !t.quiet && t.armDriver && vk::pipeline::HasExtendedDynamicState() &&
+                           !vk::pipeline::LegacyMode();
 
         // ---- the target and what is sampled --------------------------------
         Image colour = MakeImage(t, VK_FORMAT_R8G8B8A8_UNORM, kSize, kSize,
@@ -389,15 +458,37 @@ namespace
             { 0, 0, 1, 1, 0.25f, 0, 0, 0, { 1, 1, 0, 1 }, false },
             { 0, 0, 1, 1, 0.75f, 0, 0, 0, { 1, 0, 1, 1 }, false },
             { -1, -1, -0.5f, -0.5f, 0.125f, 0, 0, 0, { 1, 1, 1, 0.5f }, true },
+            // The depth tests after a pipeline bind, drawn after the frame where they are asked about. In
+            // the red, right of the blended corner, two rows: in each a draw that leaves only its depth,
+            // in front of the red, and then a cutout in front of that, its left half discarded and no
+            // colour written. Cyan between the two depths is drawn over both rows last: it shows where
+            // the cutout discarded and not where it did not. The first row is drawn as Vulkan allows,
+            // the tests set once and the cutout's pipeline bound after them; the second with the tests
+            // set again after each bind, as the renderer draws on a Mali (bind_state.h). A driver that
+            // goes on drawing the cutout as it drew the draw before the bind, which drops no pixel,
+            // leaves the cutout's depth where it discarded, and the red under both halves: Arm's own
+            // drivers r38p0 to r44p0 by Arm's errata notice (3809538), and a title's fences and leaves
+            // were filled in black for it (mw2-recomp #2).
+            { -0.5f, -1, 0, -0.84375f, 0.4375f, 0, 0, 0, { 0, 0, 0, 0 }, false },
+            { -0.5f, -1, 0, -0.84375f, 0.25f, 0, 0, 0, { 0, 0, 0, 0 }, false },
+            { -0.5f, -0.84375f, 0, -0.6875f, 0.4375f, 0, 0, 0, { 0, 0, 0, 0 }, false },
+            { -0.5f, -0.84375f, 0, -0.6875f, 0.25f, 0, 0, 0, { 0, 0, 0, 0 }, false },
+            { -0.5f, -1, 0, -0.6875f, 0.375f, 0, 0, 0, { 0, 1, 1, 1 }, false },
         };
         constexpr uint32_t kQuads = sizeof quads / sizeof quads[0];
+        // The frame's own, and the five of the depth tests after a bind.
+        constexpr uint32_t kFrameQuads = 6;
+        static_assert(kFrameQuads + 5 == kQuads);
         // The records first, eight words each, then six vertices of eight
         // words a quad, then the draw table (selftest.vert): an entry a quad,
         // the record's dword offset and where its vertices are, found at the
         // quad's draw's base vertex.
         auto* words = static_cast<uint32_t*>(arena.mapped);
         std::memset(words, 0, 4096 * 4);
-        constexpr uint32_t kVertexWords = 64, kTableWords = 512;
+        constexpr uint32_t kVertexWords = 128, kTableWords = 1024;
+        static_assert(kQuads * 8 <= kVertexWords && kVertexWords + kQuads * 48 <= kTableWords &&
+                          kTableWords + kQuads * 2 <= 4096,
+                      "the records, then the vertices, then the draw table, in the arena");
         for (uint32_t q = 0; q < kQuads; q++)
         {
             const Quad& quad = quads[q];
@@ -692,6 +783,51 @@ namespace
         depthState.depthWriteEnable = VK_FALSE;
         if (!t.Ok(vkCreateGraphicsPipelines(t.device, VK_NULL_HANDLE, 1, &pipelineInfo, nullptr, &blended),
                   "vkCreateGraphicsPipelines (blended)")) return false;
+        // The two pipelines of the depth tests after a bind, made as the renderer's are: the tests, the
+        // culling and the rest left dynamic (shader_build.h), and no colour channel written. A driver
+        // that makes neither says so in the report and is not failed for it: the frame is the verdict.
+        VkPipeline depthOnly = VK_NULL_HANDLE, cutoutOnly = VK_NULL_HANDLE;
+        StateCommands state;
+        if (probe) state.Load(t.device);
+        if (probe && state.Loaded())
+        {
+            const auto module = [&t](const uint32_t* words, size_t bytes) {
+                VkShaderModuleCreateInfo info{ VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO };
+                info.codeSize = bytes;
+                info.pCode = words;
+                VkShaderModule made = VK_NULL_HANDLE;
+                return vkCreateShaderModule(t.device, &info, nullptr, &made) == VK_SUCCESS ? made : VK_NULL_HANDLE;
+            };
+            VkPipelineShaderStageCreateInfo probeStages[2] = { stages[0], stages[1] };
+            VkPipelineViewportStateCreateInfo dynamicViewport{ VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO };
+            dynamicViewport.viewportCount = dynamicViewport.scissorCount = 1;
+            const VkPipelineRasterizationStateCreateInfo dynamicRaster = vk::shaders::Rasterisation();
+            const VkPipelineDepthStencilStateCreateInfo dynamicDepth{
+                VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO };
+            const VkPipelineColorBlendAttachmentState noColour{};
+            VkPipelineColorBlendStateCreateInfo noColourState{ VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO };
+            noColourState.attachmentCount = 1;
+            noColourState.pAttachments = &noColour;
+            VkPipelineDynamicStateCreateInfo dynamic{ VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO };
+            dynamic.dynamicStateCount = vk::shaders::kDynamicStateCount;
+            dynamic.pDynamicStates = vk::shaders::kDynamicStates;
+            VkGraphicsPipelineCreateInfo info = pipelineInfo;
+            info.pStages = probeStages;
+            info.pViewportState = &dynamicViewport;
+            info.pRasterizationState = &dynamicRaster;
+            info.pDepthStencilState = &dynamicDepth;
+            info.pColorBlendState = &noColourState;
+            info.pDynamicState = &dynamic;
+            probeStages[1].module = module(kSelfTestDepth, sizeof kSelfTestDepth);
+            if (probeStages[1].module &&
+                vkCreateGraphicsPipelines(t.device, VK_NULL_HANDLE, 1, &info, nullptr, &depthOnly) != VK_SUCCESS)
+                depthOnly = VK_NULL_HANDLE;
+            probeStages[1].module = module(kSelfTestCutout, sizeof kSelfTestCutout);
+            if (probeStages[1].module &&
+                vkCreateGraphicsPipelines(t.device, VK_NULL_HANDLE, 1, &info, nullptr, &cutoutOnly) != VK_SUCCESS)
+                cutoutOnly = VK_NULL_HANDLE;
+        }
+        const bool probed = depthOnly && cutoutOnly;
         VkComputePipelineCreateInfo computeInfo{ VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO };
         computeInfo.stage = stages[0];
         computeInfo.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT;
@@ -762,11 +898,35 @@ namespace
             if (way.rebind)
                 vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 0, 2, sets, 0, nullptr);
         }
-        for (uint32_t q = 0; q < kQuads; q++)
+        // The base vertex is where the quad's draw table entry is (selftest.vert).
+        const auto draw = [&](uint32_t q) { vkCmdDraw(commands, 6, 1, kTableWords + q * 2, 0); };
+        for (uint32_t q = 0; q < kFrameQuads; q++)
         {
             vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, quads[q].blended ? blended : opaque);
-            // The base vertex is where the quad's draw table entry is (selftest.vert).
-            vkCmdDraw(commands, 6, 1, kTableWords + q * 2, 0);
+            draw(q);
+        }
+        if (probed)
+        {
+            // The first row, as a title's depth prepass goes where nothing is done about the driver: the
+            // tests are set for the draw that leaves only its depth, and the cutout's pipeline is bound
+            // after it with the state left as it is, which Vulkan keeps across the bind.
+            vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, depthOnly);
+            vkCmdSetViewport(commands, 0, 1, &viewport);
+            vkCmdSetScissor(commands, 0, 1, &scissor);
+            state.Set(commands);
+            draw(kFrameQuads);
+            vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, cutoutOnly);
+            draw(kFrameQuads + 1);
+            // The second row, as the renderer draws on a Mali: the state set again after each bind.
+            vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, depthOnly);
+            state.Set(commands);
+            draw(kFrameQuads + 2);
+            vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, cutoutOnly);
+            state.Set(commands);
+            draw(kFrameQuads + 3);
+            // Cyan between the two depths, with the frame's own pipeline, whose tests are part of it.
+            vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, opaque);
+            draw(kFrameQuads + 4);
         }
         vkCmdEndRenderPass(commands);
 
@@ -831,6 +991,32 @@ namespace
                 wrong += text;
             }
         }
+        // The depth tests after a pipeline bind, whatever the frame's verdict: none of these pixels is
+        // the frame's, and they sample nothing. Behind a cutout's discarded half cyan is drawn and under
+        // its other half the red stays ("kept"); red under both is the cutout's depth left where it
+        // discarded ("lost"), and cyan under both a cutout that left no depth at all.
+        if (probed)
+        {
+            const auto is = [](const uint8_t* p, int r, int g, int b) {
+                return std::abs(int(p[0]) - r) <= 8 && std::abs(int(p[1]) - g) <= 8 && std::abs(int(p[2]) - b) <= 8;
+            };
+            const char* const rows[2] = { "left as they were", "set again" };
+            t.bind.clear();
+            for (uint32_t row = 0; row < 2; row++)
+            {
+                const uint8_t* behind = pixels + ((2 + row * 5) * kSize + 20) * 4;
+                const uint8_t* under = pixels + ((2 + row * 5) * kSize + 28) * 4;
+                const bool cyanBehind = is(behind, 0, 255, 255), cyanUnder = is(under, 0, 255, 255);
+                const bool redBehind = is(behind, 255, 0, 0), redUnder = is(under, 255, 0, 0);
+                char text[96];
+                std::snprintf(text, sizeof text, "%s%s: %s (#%02X%02X%02X, #%02X%02X%02X)", row ? "; " : "", rows[row],
+                              cyanBehind && redUnder ? "kept" : redBehind && redUnder ? "lost"
+                              : cyanBehind && cyanUnder ? "no depth" : "unclear",
+                              behind[0], behind[1], behind[2], under[0], under[1], under[2]);
+                t.bind += text;
+            }
+        }
+        else if (probe) t.bind = "not drawn (the driver made no pipeline for it)";
         if (!wrong.empty()) return t.Fail("the test frame is wrong: %s", wrong.c_str());
         return true;
     }
@@ -865,9 +1051,80 @@ namespace
         t.quiet = false;
         t.failure = frame;
     }
+
+    // The swapchain the presenter makes (presenter.cpp, MakeSwapchain), on a window the caller gave: its
+    // surface, its formats, a swapchain of the images the presenter asks for, and one image taken from it.
+    // A driver that draws the test frame and cannot do this shows nothing in a run, and PanVK 26.3.1 is such
+    // a driver on a Mali-G57, G52, G76 and G77: vkCreateSwapchainKHR failed (-1000072003) after the frame
+    // came out right, so the app offered it as one that works.
+    bool MakeSwapchain(Test& t, ANativeWindow* window)
+    {
+        if (!vkCreateAndroidSurfaceKHR) return t.Fail("the driver has no VK_KHR_android_surface: it cannot present to the screen");
+        VkAndroidSurfaceCreateInfoKHR surfaceInfo{ VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR };
+        surfaceInfo.window = window;
+        VkSurfaceKHR surface = VK_NULL_HANDLE;
+        if (vkCreateAndroidSurfaceKHR(t.instance, &surfaceInfo, nullptr, &surface) != VK_SUCCESS)
+            return t.Fail("the driver would not make a surface for the screen (vkCreateAndroidSurfaceKHR failed)");
+        VkBool32 presents = VK_FALSE;
+        vkGetPhysicalDeviceSurfaceSupportKHR(t.physical, t.family, surface, &presents);
+        if (!presents) return t.Fail("the driver cannot present to the screen from the renderer's queue");
+        VkSurfaceCapabilitiesKHR caps{};
+        if (vkGetPhysicalDeviceSurfaceCapabilitiesKHR(t.physical, surface, &caps) != VK_SUCCESS)
+            return t.Fail("the driver would not say what the screen's surface takes");
+        uint32_t formatCount = 0;
+        vkGetPhysicalDeviceSurfaceFormatsKHR(t.physical, surface, &formatCount, nullptr);
+        std::vector<VkSurfaceFormatKHR> formats(formatCount);
+        if (formatCount) vkGetPhysicalDeviceSurfaceFormatsKHR(t.physical, surface, &formatCount, formats.data());
+        if (formats.empty()) return t.Fail("the driver offers the screen's surface no format");
+        VkSurfaceFormatKHR chosen = formats[0];
+        for (const VkSurfaceFormatKHR& f : formats)
+            if (f.format == VK_FORMAT_B8G8R8A8_UNORM) { chosen = f; break; }
+
+        VkSwapchainCreateInfoKHR info{ VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR };
+        info.surface = surface;
+        info.minImageCount = std::max(caps.minImageCount, 3u);
+        if (caps.maxImageCount && info.minImageCount > caps.maxImageCount) info.minImageCount = caps.maxImageCount;
+        info.imageFormat = chosen.format;
+        info.imageColorSpace = chosen.colorSpace;
+        info.imageExtent = caps.currentExtent;
+        if (info.imageExtent.width == UINT32_MAX || !info.imageExtent.width || !info.imageExtent.height)
+            info.imageExtent = { 256, 256 };
+        info.imageArrayLayers = 1;
+        info.imageUsage = (VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT) & caps.supportedUsageFlags;
+        info.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
+        info.preTransform = caps.currentTransform;
+        info.compositeAlpha = (caps.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR)
+                                  ? VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR
+                                  : (caps.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR)
+                                        ? VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR
+                                        : VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR;
+        info.presentMode = VK_PRESENT_MODE_FIFO_KHR;
+        info.clipped = VK_TRUE;
+        VkSwapchainKHR swapchain = VK_NULL_HANDLE;
+        const VkResult made = vkCreateSwapchainKHR(t.device, &info, nullptr, &swapchain);
+        if (made != VK_SUCCESS)
+            return t.Fail("the driver would not make a swapchain for the screen (vkCreateSwapchainKHR failed (%d))", int(made));
+        // One image taken from it, as the presenter's first frame does: the driver has the window's buffers by now.
+        VkFenceCreateInfo fenceInfo{ VK_STRUCTURE_TYPE_FENCE_CREATE_INFO };
+        VkFence fence = VK_NULL_HANDLE;
+        bool ok = true;
+        if (vkCreateFence(t.device, &fenceInfo, nullptr, &fence) == VK_SUCCESS)
+        {
+            uint32_t index = 0;
+            const VkResult taken = vkAcquireNextImageKHR(t.device, swapchain, 1'000'000'000ull, VK_NULL_HANDLE, fence, &index);
+            if (taken != VK_SUCCESS && taken != VK_SUBOPTIMAL_KHR)
+                ok = t.Fail("the driver would not give an image of its swapchain (vkAcquireNextImageKHR failed (%d))", int(taken));
+            else
+                vkWaitForFences(t.device, 1, &fence, VK_TRUE, 1'000'000'000ull);
+            vkDestroyFence(t.device, fence, nullptr);
+        }
+        vkDestroySwapchainKHR(t.device, swapchain, nullptr);
+        vkDestroySurfaceKHR(t.instance, surface, nullptr);
+        return ok;
+    }
 }
 
-std::string android::driver::SelfTest(const char* reportPath)
+std::string android::driver::SelfTest(const char* reportPath, ANativeWindow* window)
 {
     Test t;
     t.report.file = reportPath && *reportPath ? std::fopen(reportPath, "w") : nullptr;
@@ -921,6 +1178,26 @@ std::string android::driver::SelfTest(const char* reportPath)
         ok = true;
         t.failure.clear();
     }
+    // The depth tests after a pipeline bind (Draw): "left as they were" and "set again", each "kept" or
+    // "lost" with what was read behind the cutout's discarded half (cyan when kept) and under its
+    // other half (red). Said, not judged: the renderer sets them again on every Mali (bind_state.h).
+    if (!t.bind.empty()) t.report.Line("bind=%s", t.bind.c_str());
+    // The frame came out right: and can the driver show it? A swapchain on the caller's window, as the presenter
+    // makes it. Not tried where the caller has no window (its own launcher process gave one). The drawing's
+    // verdict is written first and the swapchain's on its own line, so a reader can keep the one and judge the
+    // other by whose driver it is: the phone's own is not failed for a window the test made (DriverSelfTest.settle).
+    if (ok && t.failure.empty() && t.device && window)
+    {
+        t.report.Line("drawing=pass");
+        t.report.Line("stage=swapchain");
+        const auto began = std::chrono::steady_clock::now();
+        ok = MakeSwapchain(t, window);
+        const long long ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - began).count();
+        // What the stage added to the test, for whoever reads the report.
+        t.report.Line("swapchain_ms=%lld", ms);
+        if (ok && t.failure.empty()) t.report.Line("swapchain=pass");
+        else t.report.Line("swapchain=fail:%s", t.failure.empty() ? "unknown" : t.failure.c_str());
+    }
     // The last line, and the only one the verdict is read from. Nothing is
     // destroyed: the process ends with the test (DriverTestService).
     if (ok && t.failure.empty()) t.report.Line("result=pass");
@@ -931,7 +1208,7 @@ std::string android::driver::SelfTest(const char* reportPath)
 
 #else
 
-std::string android::driver::SelfTest(const char*) { return "this build has no Vulkan"; }
+std::string android::driver::SelfTest(const char*, ANativeWindow*) { return "this build has no Vulkan"; }
 
 #endif
 #endif  // MW2_ANDROID

@@ -440,6 +440,25 @@ file and not by the game:
 | a title update for a game that needs none (Modern Warfare 2 and 3, Call of Duty 4, World at War, Black Ops, Ghosts) | the content type `000B0000` | Add DLC | "… is a title update. This game needs none …" |
 | a title update that does not fit the disc | the executable it makes, by its SHA-256 | the game's start, the build on the phone | the next update is tried; with none that fits, "No title update in the dlc folder fits this disc …" |
 | a Compatibility Pack missing | the markers present | Add DLC, the launcher | "Still missing: Compatibility Pack 3" (as before) |
+| a pack whose header and blocks are whole that the runtime still cannot open | the file table and each file's chain of blocks, walked as `ReadVolume::OpenPackage` walks them (`StfsPackage.unreadable`) | Add DLC, setup, the launcher's count, the log's `map packs:` line | "Compatibility Pack 2 is listed but could not be used: its file table cannot be read" (or "… <file> ends past the end of the package"). The pack counts as missing until it is copied again |
+
+**A pack's file name does not matter, and every one is listed.** The title
+lists a package as an `XCONTENT_DATA` record whose file name is 42 bytes with
+its end and mounts it by giving that name back, so the runtime names each
+package by its file's name made safe and cut to 41 characters
+(`runtime/kernel/content_names.h`). A console's names are a hash and need no
+cutting; a copy that carries a long prefix before the hash
+(`<title>-4156091D-00000002-<hash>`) has its hash past the 41 characters, so
+two of them began alike. Before the fix the second was taken for the first
+again and left out of the list in silence: Add DLC listed both
+Compatibility Packs, the log had one `content: mounted dlc1:` and no `dlc2:`,
+and the title said that required content was added to its downloads (Discord
+C0240, Black Ops III). Now a name that is another's has its end made a
+number (`…apkvision.-2`; the log says `content: … is listed to the title as
+…`), and only a file of the same name, which is the same package found twice,
+is not listed twice. For Black Ops III the log also says, once, `content:
+Compatibility Pack N could not be used: <why>` for each of packs 1 and 2 the
+title is not given.
 
 The blocks are hashed where the file is read whole anyway and not at every
 start (ten gigabytes). The signature over the header is the console
@@ -452,7 +471,10 @@ Tested with packages made by the tests, never a game's:
 `tests/content_route_test.cpp` (the table above, duplicates, versions),
 `tests/kernel_files_test.cpp` (a damaged header, two kinds of cut-short
 file, the version), `PackageCheckTest.kt` (every row of the second table
-that Add DLC tells).
+that Add DLC tells), `tests/content_names_test.cpp` (the names of two packs
+under one long prefix, the case that dropped the second) and
+`StfsPackageTest.kt` (a pack whose file leaves its end, one with no readable
+file table).
 
 ### The owner's packages (read only, never copied into the repository)
 

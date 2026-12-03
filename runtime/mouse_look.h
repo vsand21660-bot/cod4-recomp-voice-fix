@@ -43,4 +43,26 @@ namespace mouse_look
     // the view's own 260 degrees a second a whole screen's swipe moved them
     // a degree or two.
     constexpr float kStickTurn = 20.0f;
+
+    // In an executable whose title.h has T_AIM_TURN_OWED (Modern Warfare 3's
+    // campaign) a scene may hold the view to something it steers by the
+    // stick: the underwater vehicle of Hunter Killer keeps the view on its
+    // own nose and turns by the stick's rate, with a second's inertia. Such
+    // a scene takes back the frame after whatever angle was added to the
+    // view, a finger's, the gyroscope's or the mouse's. By the stick of
+    // kStickTurn alone the vehicle turned for as long as the finger moved,
+    // whatever the distance: four degrees for a flick of forty, eighty for
+    // the same forty dragged over two seconds. What is taken back is owed
+    // instead: the stick is held that way until the scene itself has turned
+    // by as much, so a swipe turns the vehicle by the swipe's own angle, as
+    // fast as the vehicle turns. A turn the other way takes from what is
+    // owed, and what nothing has paid off for a second (the vehicle against
+    // its own limit, a view that is merely held) is dropped.
+    //
+    // Says whether such a scene is at hand (it took a turn back within the
+    // last two seconds, or still owes one) and, when it is, the stick to
+    // hand the title for it: each axis from -1 to 1, right and up positive,
+    // nought where nothing is owed. While it is, no stick is made of the
+    // finger's speed. From the thread that reads the pad.
+    bool OwedStick(float& x, float& y);
 }

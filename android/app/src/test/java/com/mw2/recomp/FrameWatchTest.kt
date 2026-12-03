@@ -168,6 +168,36 @@ class FrameWatchTest {
         assertEquals("1 looks judged: 1 one colour, 0 speckle", watch.counts())
     }
 
+    @Test
+    fun aMinuteOfOneColourFromAStoppedTitleIsTheTitlesNotTheDrivers() {
+        // Ghosts' start that stopped in its menus' scripts on the Thor: black with draws in it twice a
+        // second, and a main thread that never came round, so the quiet grows with the run.
+        val stopped = FrameWatch()
+        var verdict = FrameWatch.Verdict.WATCHING
+        for (look in 1..FrameWatch.FLAT_LOOKS) {
+            verdict = stopped.look(look, true, 0, 1000, 0, 49, quiet = look / 2)
+            if (look < FrameWatch.FLAT_LOOKS) assertEquals(FrameWatch.Verdict.WATCHING, verdict)
+        }
+        assertEquals(FrameWatch.Verdict.STOPPED, verdict)
+        // The same frames from a title that comes round every frame are the driver's to answer for.
+        val alive = FrameWatch()
+        assertEquals(FrameWatch.Verdict.FLAT, feed(alive, 1, List(FrameWatch.FLAT_LOOKS) { black }))
+        // Half a minute is where the line is.
+        val under = FrameWatch()
+        repeat(FrameWatch.FLAT_LOOKS) { under.look(it + 1, true, 0, 1000, 0, 49, quiet = FrameWatch.STOPPED_SECONDS - 1) }
+        assertEquals(FrameWatch.Verdict.FLAT, under.verdict)
+        val at = FrameWatch()
+        repeat(FrameWatch.FLAT_LOOKS) { at.look(it + 1, true, 0, 1000, 0, 49, quiet = FrameWatch.STOPPED_SECONDS) }
+        assertEquals(FrameWatch.Verdict.STOPPED, at.verdict)
+        // A picture stays a picture and speckle stays the driver's, however quiet the title is.
+        val picturesFirst = FrameWatch()
+        assertEquals(FrameWatch.Verdict.GOOD, feed(picturesFirst, 1, List(FrameWatch.GOOD_LOOKS) { picture }))
+        assertEquals(FrameWatch.Verdict.GOOD, picturesFirst.look(100, true, 0, 1000, 0, 49, quiet = 600))
+        val noise = FrameWatch()
+        repeat(FrameWatch.NOISE_LOOKS) { noise.look(it + 1, false, 158, 587, 12, 60, quiet = 600) }
+        assertEquals(FrameWatch.Verdict.NOISE, noise.verdict)
+    }
+
     /** A fixture's recordings: a line each, `name<TAB>looks`; a look `isolated.ground.stable[.draws]` or `F[.draws]`. */
     private fun recordings(resource: String): Map<String, List<Look>> {
         val stream = javaClass.classLoader!!.getResourceAsStream(resource) ?: error("$resource is not among the test's resources")
@@ -293,6 +323,43 @@ class FrameWatchTest {
         val wrong = DriverSelfTest.parse("stage=compare\nresult=fail:the test frame is wrong: the BC1 texture came out #000000, not #00FF00\n", true)
         assertEquals("the test frame is wrong: the BC1 texture came out #000000, not #00FF00", wrong.reason)
         assertEquals("", wrong.form)
+        // A driver that drew the frame and could not make the screen's swapchain (PanVK 26.3.1 on Mali, vkCreateSwapchainKHR -1000072003).
+        val why = "the driver would not make a swapchain for the screen (vkCreateSwapchainKHR failed (-1000072003))"
+        val noSwapchain = DriverSelfTest.parse(
+            "stage=compare\ndrawing=pass\nstage=swapchain\nswapchain=fail:$why\nresult=fail:$why\n",
+            ended = false,
+        )
+        assertFalse(noSwapchain.passed)
+        assertEquals(why, noSwapchain.reason)
+        assertEquals(why, noSwapchain.swapchainFailure)
+        // A driver the player chose or the catalog offers is failed on it, as parsed.
+        assertFalse(DriverSelfTest.settle(noSwapchain, phonesOwnDriver = false).passed)
+        // The phone's own driver is not: the test's window is an ImageReader's, and the game starts on its own surface.
+        // The failure stays in the result for the log and the report.
+        val own = DriverSelfTest.settle(noSwapchain, phonesOwnDriver = true)
+        assertTrue(own.passed)
+        assertEquals("", own.reason)
+        assertEquals(why, own.swapchainFailure)
+        assertTrue(own.line(), own.line().startsWith("passed; the swapchain stage failed ($why)"))
+        // One that went silent or died making it says where.
+        val silent = "stage=open\nstage=instance\nstage=device\nstage=compare\nstage=swapchain\n"
+        assertEquals("the driver crashed at making a swapchain for the screen", DriverSelfTest.parse(silent, ended = true).reason)
+        assertEquals("the driver hung at making a swapchain for the screen", DriverSelfTest.parse(silent, ended = false).reason)
+        // ... with the frame drawn right first, the phone's own driver still starts the game; a custom one does not.
+        val diedMaking = DriverSelfTest.parse("stage=compare\ndrawing=pass\nstage=swapchain\n", ended = true)
+        assertEquals("the driver crashed at making a swapchain for the screen", diedMaking.swapchainFailure)
+        assertTrue(DriverSelfTest.settle(diedMaking, phonesOwnDriver = true).passed)
+        assertFalse(DriverSelfTest.settle(diedMaking, phonesOwnDriver = false).passed)
+        // Without "drawing=pass" the frame itself is what failed: no driver is let through.
+        val frameWrong = DriverSelfTest.parse("stage=compare\nresult=fail:the test frame is wrong\n", ended = false)
+        assertEquals("", frameWrong.swapchainFailure)
+        assertFalse(DriverSelfTest.settle(frameWrong, phonesOwnDriver = true).passed)
+        assertFalse(DriverSelfTest.settle(DriverSelfTest.parse(silent, ended = true), phonesOwnDriver = true).passed)
+        // A pass through the swapchain stage says so and changes nothing.
+        val whole = DriverSelfTest.parse("stage=compare\ndrawing=pass\nstage=swapchain\nswapchain=pass\nresult=pass\n", ended = false)
+        assertTrue(whole.passed)
+        assertEquals("", whole.swapchainFailure)
+        assertEquals("passed", whole.line())
     }
 
     @Test
@@ -312,6 +379,29 @@ class FrameWatchTest {
         val died = DriverSelfTest.parse("base=fail:$base\nform=smaller-set\nstage=variant-x\n", ended = true)
         assertFalse(died.passed)
         assertEquals("", died.form)
+    }
+
+    @Test
+    fun theDepthTestsAfterABindAreSaidWhereTheTestAskedAndNowhereElse() {
+        // The K56's own driver (Mali-G57 r41p0, inside Arm's erratum 3809538): the cutout's depth is left
+        // where it discards with the tests left as they were, and not with them set again.
+        val bind = "left as they were: lost (#FF0000, #FF0000); set again: kept (#00FFFF, #FF0000)"
+        val mali = DriverSelfTest.parse(
+            "stage=open\nstage=device\ndevice=Mali-G57\nvendor=0x13B5\ndeviceId=0x90910010\ndriverName=Mali-G57\n" +
+                "driverInfo=v1.r41p0-01eac0\napi=1.3.225\nstage=compare\nbind=$bind\nresult=pass\n",
+            ended = true,
+        )
+        assertTrue(mali.passed)
+        assertEquals(bind, mali.bind)
+        assertEquals(
+            "passed; the depth tests after a pipeline bind (a cutout's discard): $bind; " +
+                "Mali-G57 (vendor 0x13B5 device 0x90910010), Mali-G57 v1.r41p0-01eac0, Vulkan 1.3.225",
+            mali.line(),
+        )
+        // No other driver is asked, and its line is what it was.
+        val adreno = DriverSelfTest.parse("stage=open\ndevice=Adreno (TM) 740\nvendor=0x5143\nresult=pass\n", ended = true)
+        assertEquals("", adreno.bind)
+        assertFalse(adreno.line().contains("pipeline bind"))
     }
 
     @Test

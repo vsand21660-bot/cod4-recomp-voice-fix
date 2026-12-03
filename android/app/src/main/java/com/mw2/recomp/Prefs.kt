@@ -397,7 +397,7 @@ class Prefs(context: Context) {
         edit.putBoolean(KEY_DRIVER_CHOICE_MADE, false).putString(KEY_DRIVER_DIR, "").putString(KEY_DRIVER_LIB, "")
         // And the app chooses again, with what failed before forgotten (DriverAuto.run).
         edit.remove(KEY_DRIVER_AUTO_KEY).remove(KEY_DRIVER_PICKED).remove(KEY_DRIVER_VERDICTS).remove(KEY_DRIVER_FORMS)
-            .remove(KEY_DRIVER_ACCEPTED)
+            .remove(KEY_DRIVER_ACCEPTED).remove(KEY_DRIVER_UNSETTLED)
         edit.commit()
         // The driver the build carries is the default on the chips it is
         // for, and the phone's own elsewhere.
@@ -614,6 +614,28 @@ class Prefs(context: Context) {
         get() = store.getString(KEY_BUNDLED_DRIVER_DIR, "") ?: ""
         set(value) = store.edit().putString(KEY_BUNDLED_DRIVER_DIR, value).apply()
 
+    // ---- the graphics check at the app's first screen (GraphicsPreflight.kt) ----
+
+    /** What the check was made for (GraphicsPreflight.key): it is made again when the app, the catalog, the system or the chip changes. "" before the first. */
+    var graphicsCheckKey: String
+        get() = store.getString(KEY_GRAPHICS_CHECK_KEY, "") ?: ""
+        set(value) = store.edit().putString(KEY_GRAPHICS_CHECK_KEY, value).apply()
+
+    /** What the check at [graphicsCheckKey] found: GraphicsPreflight.Found.encode, or "" where nothing is missing or it said nothing. */
+    var graphicsCheckFound: String
+        get() = store.getString(KEY_GRAPHICS_CHECK_FOUND, "") ?: ""
+        set(value) = store.edit().putString(KEY_GRAPHICS_CHECK_FOUND, value).apply()
+
+    /** "<key>\t<n>": the checks at that key that gave no verdict (killed, timed out, not started); the app stops asking after GraphicsPreflight.MAX_TRIES. */
+    var graphicsCheckTried: String
+        get() = store.getString(KEY_GRAPHICS_CHECK_TRIED, "") ?: ""
+        set(value) = store.edit().putString(KEY_GRAPHICS_CHECK_TRIED, value).apply()
+
+    /** The key at which the player tapped Continue anyway on the screen: not shown again for it. */
+    var graphicsCheckContinued: String
+        get() = store.getString(KEY_GRAPHICS_CHECK_CONTINUED, "") ?: ""
+        set(value) = store.edit().putString(KEY_GRAPHICS_CHECK_CONTINUED, value).apply()
+
     // ---- the driver the app chooses by itself (DriverAuto.kt) ---------------
 
     /**
@@ -669,6 +691,16 @@ class Prefs(context: Context) {
     fun noteDriverForm(id: String, form: String) {
         driverForms = if (form.isEmpty()) driverForms - id else driverForms + (id to form)
     }
+
+    /**
+     * The starts in a row at which a driver's self-test ended without a verdict (DriverSelfTest.Result.verdict:
+     * its process was ended from outside, or never began), by the names [driverVerdicts] uses; forgotten
+     * with them, and when the driver gets a verdict. Such a driver stays the choice and is tested again
+     * at the next start, DriverSelfTest.UNSETTLED_STARTS starts at the most (DriverAuto.run).
+     */
+    var driverUnsettled: Map<String, Int>
+        get() = readMap(KEY_DRIVER_UNSETTLED).mapNotNull { (id, starts) -> starts.toIntOrNull()?.let { id to it } }.toMap()
+        set(value) = writeMap(KEY_DRIVER_UNSETTLED, value.mapValues { it.value.toString() })
 
     private fun readMap(key: String): Map<String, String> =
         (store.getString(key, "") ?: "").lineSequence().mapNotNull { line ->
@@ -1157,6 +1189,10 @@ class Prefs(context: Context) {
         const val GYRO_ALWAYS = 1
         const val GYRO_AIMING = 2
         private const val KEY_DRIVER_DIR = "driverDirectory"
+        private const val KEY_GRAPHICS_CHECK_KEY = "graphicsCheckKey"
+        private const val KEY_GRAPHICS_CHECK_FOUND = "graphicsCheckFound"
+        private const val KEY_GRAPHICS_CHECK_TRIED = "graphicsCheckTried"
+        private const val KEY_GRAPHICS_CHECK_CONTINUED = "graphicsCheckContinued"
         private const val KEY_DRIVER_LIB = "driverLibrary"
         private const val KEY_DRIVER_CHOICE_MADE = "driverChoiceMade"
         private const val KEY_BUNDLED_DRIVER_SHA = "bundledDriverSha"
@@ -1165,6 +1201,7 @@ class Prefs(context: Context) {
         private const val KEY_DRIVER_PICKED = "driverPicked"
         private const val KEY_DRIVER_VERDICTS = "driverVerdicts"
         private const val KEY_DRIVER_FORMS = "driverForms"
+        private const val KEY_DRIVER_UNSETTLED = "driverUnsettled"
         private const val KEY_DRIVER_ACCEPTED = "driverAccepted"
         private const val KEY_DRIVER_VERDICTS_KEY = "driverVerdictsKey"
         private const val KEY_DRIVER_NOTICE = "driverNotice"

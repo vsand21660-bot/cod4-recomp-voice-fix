@@ -35,6 +35,7 @@
 #include "../online/service.h"
 #include "../kernel/kernel.h"
 #include "../title.h"
+#include "../title_pulse.h"
 #if MW2_SPLIT_GAME
 #include "game_library.h"
 #endif
@@ -414,24 +415,30 @@ MW2_NATIVE(jstring, nativeDriverDescription)(JNIEnv* env, jobject)
 }
 
 // The driver self-test (gpu/vulkan/selftest.cpp), in the process the app
-// starts for it: "" when the selected driver drew the test frame right, or
-// what went wrong. `report` is the file its steps are written to.
-MW2_NATIVE(jstring, nativeDriverSelfTest)(JNIEnv* env, jobject, jstring report)
+// starts for it: "" when the selected driver drew the test frame right and
+// made a swapchain on `surface`, or what went wrong. `report` is the file its
+// steps are written to; no surface, no swapchain.
+MW2_NATIVE(jstring, nativeDriverSelfTest)(JNIEnv* env, jobject, jstring report, jobject surface)
 {
-    return FromString(env, android::driver::SelfTest(ToString(env, report).c_str()));
+    ANativeWindow* window = surface ? ANativeWindow_fromSurface(env, surface) : nullptr;
+    const std::string said = android::driver::SelfTest(ToString(env, report).c_str(), window);
+    if (window) ANativeWindow_release(window);
+    return FromString(env, said);
 }
 
 // What the last frame looked at looked like (picture_probe.h): how many have
 // been looked at, whether it was one colour, per thousand the samples unlike
 // their neighbours, those of the ground's colour and those unlike their
-// neighbours as at the look before, the brightness, the frame's draws.
+// neighbours as at the look before, the brightness, the frame's draws; and
+// the seconds since the title's last sign of life (title_pulse.h).
 MW2_NATIVE(void, nativePictureProbe)(JNIEnv* env, jobject, jintArray out)
 {
-    if (!out || env->GetArrayLength(out) < 7) return;
+    if (!out || env->GetArrayLength(out) < 8) return;
     const vk::probe::Picture picture = vk::probe::Last();
-    const jint values[7] = { jint(picture.serial), picture.flat ? 1 : 0, jint(picture.isolated), jint(picture.ground),
-                             jint(picture.stable), jint(picture.luma), jint(picture.draws) };
-    env->SetIntArrayRegion(out, 0, 7, values);
+    const jint values[8] = { jint(picture.serial), picture.flat ? 1 : 0, jint(picture.isolated), jint(picture.ground),
+                             jint(picture.stable), jint(picture.luma), jint(picture.draws),
+                             jint(title_pulse::QuietSeconds()) };
+    env->SetIntArrayRegion(out, 0, 8, values);
 }
 
 // The app has seen a picture on this driver, now or in an earlier run: no

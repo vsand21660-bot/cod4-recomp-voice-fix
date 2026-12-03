@@ -20,6 +20,23 @@
 // alone: MW2_STATE_AFTER_BIND=0 turns it off there, and nothing turns it on
 // elsewhere, so an Adreno's commands (Qualcomm's driver or Turnip, both
 // vendor 0x5143) and every other chip's are what they were.
+//
+// Arm's errata notice for application developers (SDEN-3735689) has it as
+// 3809538, "Dynamic render state incorrectly inherited on pipeline change",
+// in its drivers r38p0 to r44p0: where the draw before a bind used the depth
+// test, the depth write, the compare operation, the stencil test, the stencil
+// operations, the stencil write mask or the culling dynamically, the draw
+// after the bind is not made with the values set, and setting them again
+// after the bind is the notice's own way round it. Modern Warfare 2's fences,
+// grass and leaves were that loss on a Galaxy A35 (Mali-G68, r38p1;
+// mw2-recomp #2) and are on the K56 without the rule: the title's depth
+// prepass draws its solid surfaces and then its cutouts, the colour masked,
+// under the same tests, and the driver wrote the cutouts' depth as it had the
+// solid draws', where their pixel program discards as well, so nothing behind
+// a fence's cells could be drawn. The driver self-test asks the driver in use
+// (selftest.cpp, the report's `bind=`): the K56's r41p0 and Unisoc's r40p0
+// lose the cutout with the tests left as they were and keep it with them set
+// again; Unisoc's r49p1 keeps both.
 #include <cstdint>
 
 namespace vk::bind_state
