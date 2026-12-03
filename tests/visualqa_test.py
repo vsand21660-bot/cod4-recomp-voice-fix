@@ -725,6 +725,58 @@ class MatchMenus(unittest.TestCase):
         self.assertEqual(stopped[0][0], "team select")
         self.assertEqual(title.lines, [])
 
+    def test_one_garbled_read_of_the_team_menu_is_not_the_menu_being_gone(self):
+        # Two of six Thor runs of mw3-bots (mb-f1, mb-f3): one read of the team menu without its words took the
+        # screen for a past one, nothing was pressed, and the walk's stick moved the cursor in the menu for 20 s.
+        clock = FakeClock()
+
+        class Garbled(FakeTitle):
+            reads_of_team = 0
+
+            def text(self, device=None, folder=None):
+                text = super().text(device, folder)
+                if self.stage == "team":
+                    self.reads_of_team += 1
+                    if self.reads_of_team == 2:      # the read right after the wait saw the menu
+                        return "menu"
+                return text
+
+        title = Garbled(clock, team_at=5.0, thaw_at=0.0)
+        stopped, made = self.drive(title, clock)
+        self.assertEqual(stopped, [])
+        self.assertEqual(made, ["team select", "class select", "in the match", "six bots"])
+        self.assertEqual(len(self.presses(title)), 2)
+        self.assertFalse(title.stick_in_menu)
+
+    def test_a_menu_that_is_really_gone_is_listed_as_passed_without_a_press(self):
+        clock = FakeClock()
+
+        class Goes(FakeTitle):
+            """The team menu is seen once (by the wait) and is gone on every read after: the title moved on by itself."""
+            seen = False
+
+            def text(self, device=None, folder=None):
+                if self.seen:
+                    self.stage = "class" if self.stage in ("team", "loading") else self.stage
+                text = super().text(device, folder)
+                if self.stage == "team":
+                    self.seen = True
+                return text
+
+        title = Goes(clock, team_at=5.0, thaw_at=0.0)
+        stopped, made = self.drive(title, clock)
+        self.assertEqual(stopped, [])
+        self.assertEqual(made, ["team select (passed without a press)", "class select", "in the match", "six bots"])
+        self.assertEqual(len(self.presses(title)), 1)
+
+    def test_play_begins_at_the_second_the_game_read_the_match_walk(self):
+        scenario = scenarios.named("mw3-bots")
+        sends = ["team select", "class select", "in the match", "six bots"]
+        text = "\n".join(f"  {at} [i] input: live at {at} s: x" for at in (55.43, 59.91, 78.5, 99.1))
+        self.assertEqual(visualqa.matched_at(scenario, sends, text), 78.5)
+        self.assertIsNone(visualqa.matched_at(scenario, sends, ""))
+        self.assertIsNone(visualqa.matched_at(scenarios.named("mw3-survival"), [], text))
+
     def test_the_scenario_has_no_walk_by_the_clock_and_its_menus_are_steps(self):
         scenario = scenarios.named("mw3-bots")
         self.assertNotIn("ly+", scenario.input_script())

@@ -18,6 +18,7 @@ import argparse
 import dataclasses
 from concurrent.futures import ThreadPoolExecutor
 import json
+import re
 import os
 from pathlib import Path
 import shutil
@@ -188,11 +189,44 @@ def write_report(report, out, name):
 # ---- runs on a phone
 
 
-def drive(scenario, target, clock, stopped, made, started):
+def stays(target, phrase, reads=2, gap=0.7):
+    """Whether the screen still shows `phrase` on `reads` more reads, `gap` s apart: one read of a frame the
+    recognition garbled (a menu's words lost) must not decide that a menu is gone or that another is there."""
+    for _ in range(reads):
+        time.sleep(gap)
+        if not screen.shows(screen.read(target), phrase):
+            return False
+    return True
+
+
+def wait_stable(target, phrase, timeout):
+    """`screen.wait_for`, but a screen that shows the phrase in one read only counts when `stays` shows it on the
+    next ones too; (whether it did before `timeout` s, the last text read)."""
+    deadline = time.monotonic() + timeout
+    while True:
+        shown, text = screen.wait_for(target, phrase, max(0.0, deadline - time.monotonic()))
+        if not shown:
+            return False, text
+        if stays(target, phrase):
+            return True, text
+        if time.monotonic() >= deadline:
+            return False, text
+
+
+def drive(scenario, target, clock, stopped, made, started, sends=None):
     """The menus of a scenario, step by step as the screen shows each one, then the walk of its level.
 
     A step that waits for a screen that does not come in its time stops the script: `stopped` gets its name and
-    what the screen said (the run is then reported as failed at that step); `made` lists the steps made, in order, and `started` the count of levels in play when the step that starts the level was made."""
+    what the screen said (the run is then reported as failed at that step); `made` lists the steps made, in order
+    (a step whose menu was already gone on every read is listed as "<name> (passed without a press)", so a PASS
+    has the same list whichever way the menus went), `started` the count of levels in play when the step that
+    starts the level was made, and `sends` (when given) the name of the step of each live script written, in
+    order: the game logs each one as `input: live at <second> s`."""
+    def live(step, script):
+        target.live(scenario.game, script)
+        if sends is not None:
+            sends.append(step.name)
+
     for step in scenario.steps:
         if step.after and step.after not in made:
             continue
@@ -207,23 +241,25 @@ def drive(scenario, target, clock, stopped, made, started):
                 # Sent, then the screen must show `passed` within `passed_timeout` s; a press that fell in the
                 # title's first-visit hold is kept and made when it ends, so the screen is given that long before
                 # the press is made again, at most `repeat` presses in all. A screen that is already past the
-                # step (`only_if` not shown at the start) is not pressed. A menu that is not left in time is the
-                # run's failure, named, whatever the scene was after it.
+                # step (`only_if` not shown at the start, and not on the next reads either) is not pressed. A menu
+                # that is not left in time is the run's failure, named, whatever the scene was after it.
                 pressed, left, text = 0, None, ""
                 while pressed < max(step.repeat, 1):
                     if not pressed and step.only_if:
                         text = screen.read(target)
-                        if not screen.shows(text, step.only_if):
+                        if not screen.shows(text, step.only_if) and stays(target, "!" + step.only_if, reads=3):
+                            text = screen.read(target)
                             left = screen.shows(text, step.passed)
+                            made.append(f"{step.name} (passed without a press)")
                             break
                     if step.starts_level:
                         started.append(len(clock.plays))
                     if step.send:
-                        target.live(scenario.game, step.send)
+                        live(step, step.send)
                     if not pressed:
                         made.append(step.name)
                     pressed += 1
-                    left, text = screen.wait_for(target, step.passed, step.passed_timeout)
+                    left, text = wait_stable(target, step.passed, step.passed_timeout)
                     if left:
                         break
                 if not left:
@@ -240,7 +276,7 @@ def drive(scenario, target, clock, stopped, made, started):
                 if step.starts_level:
                     started.append(len(clock.plays))
                 if step.send:
-                    target.live(scenario.game, step.send)
+                    live(step, step.send)
                 if not sent:
                     made.append(step.name)
                 sent += 1
@@ -250,7 +286,21 @@ def drive(scenario, target, clock, stopped, made, started):
             return
     level = started[0] if started else scenario.level
     if level is not None and clock.wait_play(level + 1, scenario.seconds) is not None:
-        target.live(scenario.game, scenario.live_script())
+        live(scenarios.Step("the level's walk"), scenario.live_script())
+
+
+def matched_at(scenario, sends, log_text):
+    """The second of the run at which the game read the live script of the step that begins play (`begins_play`),
+    or None when there is no such step or its script was not read: the game's log has a line `input: live at
+    <second> s` for each live script, in the order they were written (`sends`)."""
+    names = [step.name for step in scenario.steps if step.begins_play]
+    if not names:
+        return None
+    seconds = [float(second) for second in re.findall(r"input: live at ([\d.]+) s", log_text)]
+    for index, name in enumerate(sends):
+        if name in names and index < len(seconds):
+            return seconds[index]
+    return None
 
 
 def record_on_device(scenario, name, serial, arguments):
@@ -298,9 +348,10 @@ def record_on_device(scenario, name, serial, arguments):
         if scenario.level is not None or scenario.steps:
             switches["MW2_INPUT_LIVE"] = f"{target.external(scenario.game)}/{phone.LIVE}"
         clock = target.start(scenario.game, scenario.title, switches)
-        stopped, made, started = [], [], []
+        stopped, made, started, sends = [], [], [], []
         if scenario.level is not None or scenario.steps:
-            threading.Thread(target=drive, args=(scenario, target, clock, stopped, made, started), daemon=True).start()
+            threading.Thread(target=drive, args=(scenario, target, clock, stopped, made, started, sends),
+                             daemon=True).start()
         try:
             # The menus before play are not recorded: three minutes of a segment are better spent on the level.
             record_from = max(0.0, scenario.play_from - arguments.lead)
@@ -326,9 +377,16 @@ def record_on_device(scenario, name, serial, arguments):
     def check():
         log = gamelog.read(log_file)
         judged = dataclasses.replace(scenario, level=started[0]) if started else scenario
+        play_from = judged.judged_from(log)
+        # The play window of a scenario whose menus are steps begins when the game read the live script of the
+        # step that begins play ("in the match": the walk), not at the clock's guess: a slow phone's menu seconds
+        # are never measured as play.
+        begun = matched_at(scenario, sends, Path(log_file).read_text(encoding="utf-8", errors="replace"))
+        if begun is not None:
+            play_from = max(play_from, begun)
         report = examine([(path, began - nought) for path, began in segments], out, log=log,
                          dumps=dumps, mask="hud", combat_from=judged.combat_at(log),
-                         play_from=judged.judged_from(log), expect_driver=arguments.driver,
+                         play_from=play_from, expect_driver=arguments.driver,
                          over_at=judged.over_at(log), rain=judged.rain, view_jumps=judged.view_jumps,
                          levels=0 if judged.level is None else judged.level + 1, stopped=stopped)
         if scenario.steps:
