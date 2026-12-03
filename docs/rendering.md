@@ -1658,7 +1658,8 @@ Measured, the build before against the build after:
 
 - **The same frames.** Five recorded windows on Windows, two passes each by
   both builds, every frame signed the same: Modern Warfare 3's Survival (300
-  frames signed, 758,910 draws a pass) and campaign (200, 520,364), World at
+  frames signed, 758,910 draws a pass) and campaign (200, 520,364; recorded
+  again on 3 December, 286,559 draws a pass, and the same again), World at
   War's Semper Fi (200, 167,366), Black Ops III's bots on `mp_sector` (200,
   102,859) and Advanced Warfare's Seoul (200, 97,298). On the Thor a replay
   does not sign the same frames twice (half of a pass's frames differ from
@@ -1697,6 +1698,20 @@ Measured, the build before against the build after:
   same but for World at War: 9.6, 10.0, 10.5 and 5.7% less, and World at War
   unchanged. The timings before these were of single runs on a busy PC and
   said nothing (between 3% more and 12% less).
+- **After android's look-ahead reader** (`MW2_MISS_LOOKAHEAD`, merged into
+  this work at 021dfed2 on 3 December 2026; both had changed the command
+  processor's shader loads): the merged builds sign the five windows' 1,100
+  frames as the builds before the merge did, and so does android with the
+  recorder alone in Modern Warfare 3's two. Against that build the merged
+  one costs Survival's draw 8.7% less (7.5 to 9.3; 1.05 µs a draw to 0.96,
+  5.29 ms a frame to 4.82 by the lowest run of each, the thread on an
+  E-core): that is what the pairs say that other work on the PC left alone
+  on both sides, four of twelve. The twelve pairs' median says 12.2% (the
+  merged build lower in eleven) and is not the figure: other builds came in
+  bursts of a minute, and with the order swapped pair by pair a burst covers
+  two runs of one build; three fell on android's (1.29 to 1.36 µs a draw,
+  and 1.14 in the merged build's run after one of them) and a lighter one
+  on a run of the merged build alone (1.07).
 
 So a draw costs the thread a tenth less on a phone, not the fifth that was
 aimed at. What is left, in % of the consumer in play on the Thor: the index
