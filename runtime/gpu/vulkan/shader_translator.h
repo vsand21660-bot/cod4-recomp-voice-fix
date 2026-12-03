@@ -87,14 +87,14 @@ namespace shader
         uint32_t constantsRead = 0;
         bool addressedConstants = false;
         uint32_t colourMask = 0;            // colour targets a pixel shader writes
-        // The components of each of those it computes, a bit each (x is bit 0), over every export
-        // the program has, literal 0 and 1 not counted: 8 alone is a program that writes an alpha
-        // and no colour.
-        uint8_t colourComponents[4]{};
         bool writesDepth = false;
         // A pixel shader with a kill instruction of its own: it decides which
         // pixels there are even where nothing it computes is kept.
         bool kills = false;
+        // Vector kills and predicate pushes that name no register for their result
+        // (xenos::Alu::VectorActs): the title's compiler writes `clip()` and the test of an
+        // `if` so. For the renderer's count of the draws they are in.
+        uint32_t unwrittenActs = 0;
         bool writesMemory = false;          // uses the memory export path
         uint32_t instructionCount = 0;
         // Exports the hardware has no output for, dropped rather than failed.
@@ -191,6 +191,11 @@ namespace shader
     // `images`: the length of set 1's image arrays, the binding's
     // (vk::pipeline::ImageCount): bindings::kImageCount but on a driver
     // whose self-test drew only a smaller set (bindings::kSmallerImageCount).
+    // `unclipped`: a vertex program whose depth is clamped into the clip
+    // volume (0..w), for the draws the title makes with clipping off, where
+    // the console clips nothing and clamps the depth to the viewport's range
+    // (bindings::UnclippedProgram). Off, the module is what it was without
+    // the option.
     Translation Translate(Type type, const uint32_t* words, size_t count, bool scaled = false,
                           PixelRecord record = PixelRecord::Subgroup,
                           PixelConstants constants = PixelConstants::Arena,
@@ -198,7 +203,8 @@ namespace shader
                           VertexArena arena = VertexArena::Storage,
                           PixelArena pixels = PixelArena::Storage,
                           uint32_t readBack = 0, bool finitePosition = false, bool untested = false,
-                          bool relaxed = false, uint32_t images = vk::bindings::kImageCount);
+                          bool relaxed = false, uint32_t images = vk::bindings::kImageCount,
+                          bool unclipped = false);
 
     std::string Describe(const Translation& result);
 }

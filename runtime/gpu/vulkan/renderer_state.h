@@ -925,6 +925,16 @@ namespace vk::renderer::detail
         uint64_t missRunMicroseconds = 0;
         int64_t missLastWaitUs = 0, missNoticeUs = 0;
         bool missNoticeShown = false;
+        // The title's clearing rectangles (renderer_draw.cpp). The colour+depth one last
+        // drawn, as the title named it and where it went: the wide half of a pair goes
+        // where the half before it did.
+        struct ClearHalf
+        {
+            uint64_t draw = 0;
+            uint32_t colourTile = 0, depthTile = 0, format = 0;
+            uint32_t pitch = 0, samples = 0;        // as named
+            uint32_t usedPitch = 0, usedSamples = 0;
+        } clearHalf;
         // The look-ahead (MW2_MISS_LOOKAHEAD=1; off unless asked):
         // a draw that finds its pipeline not built has the command stream
         // read on from there (gpu::detail::LookAhead), and the pipelines the
@@ -949,9 +959,21 @@ namespace vk::renderer::detail
             std::unordered_set<PipelineKey, WordsHash> unrecorded;
             // The shaders and registers the last draw foreseen was named
             // from: the draws after it with the same name the same pipeline.
+            // (The clip control's bit is in it: a rectangle list drawn with
+            // clipping off is named with another vertex program.)
             uint64_t lastVertex = 0, lastPixel = 0;
-            uint32_t lastState[11]{};
+            uint32_t lastState[12]{};
             bool lastValid = false;
+            // The clearing rectangle last foreseen and where it would go, and
+            // the draws the reading has passed, drawn or not: the look-ahead's
+            // own State::clearHalf and State::draws. The wide half of a pair
+            // is named with the surface of the half foreseen before it, as it
+            // is drawn into the one the half drawn before it went to; a
+            // reading that begins at a draw is given that draw's half
+            // (DrawInSlot), so that one begun between the two halves names
+            // the second as it is drawn.
+            ClearHalf clearHalf;
+            uint64_t passed = 0;
             // Draws foreseen, the pipelines never built they named (asked of
             // the workers), those of them a draw then used, the draws that
             // missed a pipeline the look-ahead had not named (each of those
@@ -971,8 +993,17 @@ namespace vk::renderer::detail
         uint64_t keptStale = 0, keptEmptied = 0;
         uint32_t arenaPeak = 0;
         uint64_t vertsTraced = 0, vertsMatched = 0;
-        // Draws made with the title's alpha function though its alpha test was off (AlphaFunction).
-        uint64_t alphaOnlyPrepasses = 0, alphaOnlyDepthWrites = 0, alphaOnlyStencil = 0, alphaOnlyBlended = 0;
+        // Wide halves drawn where the half before them was, and those of them the lowest
+        // sample count's surface of the row would have had; colour images a depth-only
+        // rectangle over their tiles cleared whole and in part; rectangle lists in window
+        // coordinates drawn with the title's clipping off, and those with a corner's depth
+        // outside 0..1; draws of a pixel program with a vector kill or predicate push
+        // that names no register (shader::Translation::unwrittenActs).
+        uint64_t clearsPaired = 0, clearsPairedElsewhere = 0, coloursClearedWhole = 0, coloursClearedInPart = 0;
+        uint64_t unclippedRectangles = 0, unclippedOutside = 0, unwrittenActDraws = 0;
+        // Of those cleared whole, the ones the rule before this one left: it wanted the
+        // rectangle across the surface's whole pitch and over every row of tiles of the image.
+        uint64_t coloursClearedAnew = 0;
         uint64_t passFrames = 0;
         std::vector<std::string> targetSummary;   // the report outlives the images
         uint64_t depthResolves = 0, resolveImagesMade = 0;
@@ -1253,7 +1284,11 @@ namespace vk::renderer::detail
                           VkImage into, VkImageView intoView, VkImageLayout before, VkPipelineStageFlags usedBy,
                           VkImageLayout after, VkAccessFlags readAs, VkPipelineStageFlags readBy);
     void ClearAliasedDepth(uint32_t fromTile);
-    void ClearAliasedColour(uint32_t baseTile, uint32_t tilesPerRow, uint32_t rows, uint32_t packed);
+    // How many colour images a depth-only rectangle cleared, whole and in part; `anew`, those
+    // of the whole ones the rule before this one left (State::coloursClearedAnew).
+    struct AliasedClears { uint32_t whole = 0, part = 0, anew = 0; };
+    AliasedClears ClearAliasedColour(uint32_t baseTile, uint32_t tilesPerRow, uint32_t across, uint32_t down,
+                                     bool wholeRow, uint32_t packed);
     void ClearAfterResolve(const gpu::RegisterFile& r, const gpu::CopyControl& control);
 
     // The scene drawn smaller (renderer_scene.cpp). Whether the device and
@@ -1406,9 +1441,10 @@ namespace vk::renderer::detail
     // Translates a shader and compiles it: module and, where the device has
     // them, its stage's pipeline library. `readBack`: the slots a pixel
     // program undoes the console's gamma curve in; `untested`: without the
-    // alpha test. Any thread.
+    // alpha test; `unclipped`: a vertex program with its depth clamped into
+    // the clip volume. Any thread.
     Shader BuildShader(shader::Type type, const uint32_t* code, size_t words, uint32_t readBack = 0,
-                       bool untested = false);
+                       bool untested = false, bool unclipped = false);
     // A shader compiled since the title loaded it, moved into `out`; waits for
     // one still compiling. False if it was never handed over.
     bool TakePrepared(uint64_t hash, Shader& out);

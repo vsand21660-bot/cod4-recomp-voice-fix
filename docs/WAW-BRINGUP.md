@@ -241,6 +241,30 @@ Little Resistance's landing run (a scripted view, daylight).
 - Pictures: `D:\recomp\WawTouchLook\ev\flip-scan` and `ev\pc\scan` (`sheet.png`,
   `pc_scan###.png`), `ev\trees_pc_vs_flip_scan225.png`, `ev\pel1_pc_vs_flip.png`,
   `ev\flip-pel1`, `ev\pc\pel1\frames` (landing run, frames 6720 to 7140).
+- **Found, 2 December 2026 (branch `waw-ocean`, Windows)**: none of the leads
+  above. Three faults of the shared renderer, the first of which is the palms'
+  cause as well:
+  - A vector `kill` whose instruction names no register was not built
+    (`xenos::Alu::VectorActs`). The sea's program `680f607b` ends in one for
+    the pixels past its fade distance, which were written black: the dark
+    band to the horizon at night. The palms' depth prepass `ac8ad35c` ends
+    in a `kill_gt` on its texture's alpha less a constant the same way, so
+    it wrote the depth of whole cards.
+  - The 256x150 surface the sea's reflection is blended into (EDRAM tile
+    2008) was never cleared: D3D's `Clear` of it is a depth-only rectangle
+    over 240x144 and strips in colour with clipping off at z -3.7e-9, and
+    neither reached the image. Each frame was blended over the last frame's
+    bloom, drawn into the same surface: the white surf by day.
+  - The wide half of the scene's clearing pair went into the shadow maps' 1x
+    surface at the same tile and pitch; the scene's own was cleared over 64
+    columns.
+  - Switched off one at a time in a test build (Little Resistance's landing
+    and the Semper Fi beach): without the kill the far sea is black; without
+    the partial clear the surf is white; the strips' clamp and the pair's
+    rule change nothing that shows in those views (the strips are the
+    surface's last 16 columns and 6 rows, and the scene is drawn over whole
+    every frame) and are what the console does.
+  - Pictures and traces: `D:\recomp\WawOcean\ev` (`README.txt`).
 
 ## Open, in order
 

@@ -114,7 +114,8 @@ namespace
         Translator(shader::Type type, const uint32_t* words, size_t count, bool scaled,
                    shader::PixelRecord record, shader::PixelConstants constants,
                    shader::VertexOrder order, shader::VertexArena arena, shader::PixelArena pixels,
-                   uint32_t readBack, bool finitePosition, bool untested, bool relaxed, uint32_t images)
+                   uint32_t readBack, bool finitePosition, bool untested, bool relaxed, uint32_t images,
+                   bool unclipped)
             : m_type(type), m_words(words), m_count(count), m_scaled(scaled),
               m_waterfall(type == shader::Type::Pixel && record == shader::PixelRecord::Subgroup),
               m_uniformConstants(type == shader::Type::Pixel && constants == shader::PixelConstants::Uniform),
@@ -123,6 +124,7 @@ namespace
               m_pixelTexels(pixels == shader::PixelArena::Texels),
               m_readBack(type == shader::Type::Pixel ? readBack : 0),
               m_finitePosition(type == shader::Type::Vertex && finitePosition),
+              m_unclipped(type == shader::Type::Vertex && unclipped),
               m_untested(type == shader::Type::Pixel && untested),
               m_relaxed(type == shader::Type::Pixel && relaxed),
               m_images(images)
@@ -245,6 +247,9 @@ namespace
         // transform: any component a NaN, and the vertex is put far outside
         // the clip volume (shader::Translate's finitePosition).
         bool m_finitePosition;
+        // A vertex program whose depth is kept inside the clip volume
+        // (shader::Translate's unclipped): clamped, where the title has clipping off.
+        bool m_unclipped;
         // A pixel program without the alpha test (shader::Translate's
         // untested): no discard but the microcode's own.
         bool m_untested;
@@ -543,6 +548,8 @@ namespace
                 needed = true;
                 scalarPrecise = false;
             }
+            // What decides whether there is a pixel, or which way the program goes.
+            if (op.VectorActs()) needed = true;
             relax[now.at / 3] = !needed;
             if (needed)
                 for (uint32_t s = 1; s <= 3; s++)
@@ -813,14 +820,7 @@ namespace
                 }
                 else
                 {
-                    if (dest < 4)
-                    {
-                        m_result.colourMask |= 1u << dest;
-                        // What the program computes: the literal 0 and 1 an export may add to the
-                        // components it leaves are not its output (the palms' prepass program
-                        // exports a computed alpha over a literal black).
-                        m_result.colourComponents[dest] |= uint8_t(a.VectorResultMask() | a.ScalarResultMask());
-                    }
+                    if (dest < 4) m_result.colourMask |= 1u << dest;
                     else if (dest == kExportDepth) m_result.writesDepth = true;
                 }
             }
@@ -1880,9 +1880,17 @@ namespace
         m_relax = m_relaxThis;
 
         // The vector unit carries no state between instructions, so a fully masked
-        // operation need not be built. The scalar unit does, so it always runs.
+        // operation need not be built -- unless it is a kill or a predicate push, which
+        // discard the pixel and set the predicate with nowhere to write: `clip()` and the
+        // test of an `if` are compiled so. Left unbuilt, the pixels World at War's sea
+        // discards past its fade distance were written black (its program jumps over the
+        // body there and ends in a `kill_gt` with no destination), and a predicate a push
+        // was to set stayed what it was. The scalar unit carries its result on, so it
+        // always runs.
+        const bool written = op.IsExport() ? op.VectorResultMask() != 0 : op.VectorWriteMask() != 0;
+        if (!written && op.VectorActs()) m_result.unwrittenActs++;
         Id vectorResult = 0;
-        if (op.IsExport() ? op.VectorResultMask() != 0 : op.VectorWriteMask() != 0)
+        if (written || op.VectorActs())
         {
             vectorResult = VectorOperation(op);
             if (op.VectorClamp())
@@ -3770,11 +3778,19 @@ namespace
                                       { Emit(Op::CompositeExtract, m_float,
                                              { ndc, component + 2 }), w }) });
             };
+            // The console clips nothing where the title turned clipping off, and clamps the
+            // depth to the viewport's range; here a depth outside 0..w is outside the clip
+            // volume and takes the primitive with it. D3D's Clear draws the strips round
+            // the tiles it clears whole at a depth a rounding below nought (-3.7e-9): not
+            // one of them was drawn. Only the programs built for such draws (unclipped).
+            Id depth = Emit(Op::CompositeExtract, m_float, { value, 2 });
+            if (m_unclipped)
+            {
+                const Id zero = m_module.ConstantF(0.0f);
+                depth = Glsl450(Glsl::FClamp, m_float, { depth, zero, Glsl450(Glsl::FMax, m_float, { w, zero }) });
+            }
             Module::Emit(m_module.Code(), Op::Store,
-                         { m_position,
-                           Emit(Op::CompositeConstruct, m_float4,
-                                { term(0), term(1),
-                                  Emit(Op::CompositeExtract, m_float, { value, 2 }), w }) });
+                         { m_position, Emit(Op::CompositeConstruct, m_float4, { term(0), term(1), depth, w }) });
         }
 
         // The discard any kill asked for, now that OpKill can terminate a block
@@ -3829,10 +3845,11 @@ namespace
 shader::Translation shader::Translate(Type type, const uint32_t* words, size_t count,
                                       bool scaled, PixelRecord record, PixelConstants constants,
                                       VertexOrder order, VertexArena arena, PixelArena pixels, uint32_t readBack,
-                                      bool finitePosition, bool untested, bool relaxed, uint32_t images)
+                                      bool finitePosition, bool untested, bool relaxed, uint32_t images,
+                                      bool unclipped)
 {
     Translator translator(type, words, count, scaled, record, constants, order, arena, pixels, readBack,
-                          finitePosition, untested, relaxed, images);
+                          finitePosition, untested, relaxed, images, unclipped);
     return translator.Run();
 }
 

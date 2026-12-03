@@ -131,12 +131,21 @@ class Alu:
     def vector_opcode(self):      return _bits(self.w[2], 24, 5)
     def src_is_temp(self, i):     return bool(_bits(self.w[2], {3: 29, 2: 30, 1: 31}[i], 1))
 
-    # The mulsc/addsc/subsc family take a constant register alongside src3; its
-    # index is assembled from bits scattered across the instruction.
+    # The mulsc/addsc/subsc family read a constant and a *temporary*, and neither
+    # is where source 3 says: the constant is c[source 3's register number]
+    # whatever the source-is-temporary bit says, and the temporary's index is
+    # assembled from bits scattered across the instruction.
     @property
-    def scalar_const_reg(self):
+    def scalar_const_form_temp(self):
         return ((self.scalar_opcode & 1) | (_bits(self.w[2], 29, 1) << 1) |
                 (self.src_swizzle(3) & 0x3C))
+
+    # A kill discards the pixel and a push sets the predicate whether or not the
+    # instruction names a register for the number it also produces: the title's
+    # compiler writes `clip()` and the test of an `if` with both write masks
+    # empty. Such an instruction is not a nop.
+    @property
+    def vector_acts(self):        return 20 <= self.vector_opcode <= 27
 
     # -- derived
     @property
@@ -160,9 +169,19 @@ class Alu:
         components = "".join(SWIZZLE[((swizzle >> (2 * c)) + c) & 3] for c in range(4))
         return text + ("" if components == "xyzw" else "." + components)
 
+    def scalar_constant_form(self):
+        """The two operands of mulsc/addsc/subsc: the constant's component, then the temporary's."""
+        swizzle = self.src_swizzle(3)
+        def signed(text):
+            if self.abs_constants: text = f"|{text}|"
+            return ("-" if self.src_negate(3) else "") + text
+        constant = f"c{self.src_reg(3)}.{SWIZZLE[((swizzle >> 6) + 3) & 3]}"
+        temporary = f"r{self.scalar_const_form_temp}.{SWIZZLE[swizzle & 3]}"
+        return f", {signed(constant)}, {signed(temporary)}"
+
     def __repr__(self):
         parts = []
-        if self.vector_write_mask or self.is_export:
+        if self.vector_write_mask or self.is_export or self.vector_acts:
             mask = "".join(SWIZZLE[c] for c in range(4) if self.vector_write_mask & (1 << c))
             dest = f"export{self.vector_dest}" if self.is_export else f"r{self.vector_dest}"
             count = VECTOR_OPERANDS.get(self.vector_opcode, 3)
@@ -172,8 +191,8 @@ class Alu:
             mask = "".join(SWIZZLE[c] for c in range(4) if self.scalar_write_mask & (1 << c))
             dest = f"export{self.vector_dest}" if self.is_export else f"r{self.scalar_dest}"
             count = SCALAR_OPERANDS.get(self.scalar_opcode, 1)
-            operands = "".join(", " + self.source(3) for _ in range(min(count, 1)))
-            if count == 2: operands += f", c{self.scalar_const_reg}"
+            operands = self.scalar_constant_form() if count == 2 else \
+                "".join(", " + self.source(3) for _ in range(count))
             parts.append(f"{self.scalar_name} {dest}.{mask or '_'}{operands}")
         if self.is_predicated:
             parts.append("(p%s)" % ("" if self.predicate_condition else "!"))

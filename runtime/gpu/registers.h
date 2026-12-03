@@ -61,6 +61,7 @@ namespace gpu
         RB_STENCILREFMASK       = 0x210D,
         RB_ALPHA_REF            = 0x210E,   // the value the alpha test compares with
         RB_COLORCONTROL         = 0x2202,
+        PA_CL_CLIP_CNTL         = 0x2204,   // bit 16: the title has clipping off
         PA_SU_SC_MODE_CNTL      = 0x2205,
         PA_CL_VTE_CNTL          = 0x2206,
         RB_MODECONTROL          = 0x2208,
