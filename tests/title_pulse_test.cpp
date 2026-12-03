@@ -1,8 +1,8 @@
 // The title's signs of life (runtime/title_pulse.h): quiet from its start
-// until its main thread first asks for a controller or a thread of its reads
-// a file, from the later of the two after that, and not while the app is
-// behind another; and what a time round hands back for the log. Times are
-// made up, in milliseconds.
+// until its main thread first asks for a controller or another sign comes (a
+// fastfile read, a draw that asks for a new pipeline), from the latest sign
+// after that, and not while the app is behind another; and what a time round
+// hands back for the log. Times are made up, in milliseconds.
 #include "title_pulse.h"
 
 #ifdef NDEBUG
@@ -35,13 +35,14 @@ int main()
         pulse.Start(60 * kSecond);
         assert(pulse.QuietSeconds(70 * kSecond) == 60);
     }
-    // Ghosts' start that stopped in its menus' scripts: a second of reading,
-    // then three threads waiting for each other, no time round and no read.
+    // Ghosts' start that stopped in its menus' scripts on the Thor: a second
+    // of reading and of first pipelines, then three threads waiting for each
+    // other: no time round, no fastfile read, nothing new drawn.
     {
         Pulse pulse;
         pulse.Start(0);
-        pulse.Read(900);
-        pulse.Read(1000);
+        pulse.Sign(900);
+        pulse.Sign(1000);
         assert(pulse.QuietSeconds(1000) == 0);
         assert(pulse.QuietSeconds(31 * kSecond) == 30);
         assert(pulse.QuietSeconds(61 * kSecond) == 60);
@@ -62,14 +63,14 @@ int main()
     }
     // A level being loaded: the main thread away for forty seconds, the
     // database thread reading all the while. Never quiet; the time round says
-    // how long it was, and that no second of it went without a read.
+    // how long it was, and that no second of it went without a sign.
     {
         Pulse pulse;
         pulse.Start(0);
         pulse.Beat(1 * kSecond);
         for (int64_t t = 1 * kSecond + 200; t <= 41 * kSecond; t += 200)
         {
-            pulse.Read(t);
+            pulse.Sign(t);
             assert(pulse.QuietSeconds(t + 199) == 0);
         }
         assert(pulse.QuietSeconds(43 * kSecond) == 2);
@@ -77,15 +78,31 @@ int main()
         assert(round.seconds == 40);
         assert(round.still == 0);
     }
-    // A load that stands still in the middle: reads for ten seconds, nothing
-    // for twelve, reads again, and the main thread back at thirty.
+    // A first frame on a slow driver: the main thread waits ninety seconds
+    // for its frame while every eight seconds another of its draws asks for a
+    // pipeline. Never half a minute quiet.
+    {
+        Pulse pulse;
+        pulse.Start(0);
+        pulse.Beat(1 * kSecond);
+        for (int64_t t = 9 * kSecond; t <= 89 * kSecond; t += 8 * kSecond)
+        {
+            assert(pulse.QuietSeconds(t - 1) == 7);
+            pulse.Sign(t);
+        }
+        const Round round = pulse.Beat(91 * kSecond);
+        assert(round.seconds == 90);
+        assert(round.still == 8);
+    }
+    // A load that stands still in the middle: signs for ten seconds, nothing
+    // for twelve, signs again, and the main thread back at thirty.
     {
         Pulse pulse;
         pulse.Start(0);
         pulse.Beat(0);
-        for (int64_t t = 100; t <= 10 * kSecond; t += 100) pulse.Read(t);
+        for (int64_t t = 100; t <= 10 * kSecond; t += 100) pulse.Sign(t);
         assert(pulse.QuietSeconds(22 * kSecond) == 12);
-        for (int64_t t = 22 * kSecond; t <= 29 * kSecond; t += 100) pulse.Read(t);
+        for (int64_t t = 22 * kSecond; t <= 29 * kSecond; t += 100) pulse.Sign(t);
         Round round = pulse.Beat(30 * kSecond);
         assert(round.seconds == 30);
         assert(round.still == 12);
@@ -145,7 +162,7 @@ int main()
     }
     // The run's own, on the steady clock: not quiet right after a sign.
     title_pulse::Start();
-    title_pulse::Read();
+    title_pulse::Sign();
     const Round round = title_pulse::Beat();
     assert(round.seconds == 0 && round.still == 0);
     assert(title_pulse::QuietSeconds() == 0);

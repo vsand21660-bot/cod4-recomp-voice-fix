@@ -721,7 +721,7 @@ class GameActivity : AppCompatActivity(), NativeListener {
     private fun showTitleStopped() {
         failureShown = true
         val quiet = pictureLook[7]
-        NativeBridge.nativeLog(true, "title: the game's own code stopped while starting: it has asked for no controller and read no file for $quiet s" +
+        NativeBridge.nativeLog(true, "title: the game's own code stopped while starting: for $quiet s it has asked for no controller, read nothing of a fastfile and drawn nothing new," +
             " and what its renderer presents was one colour for 60 s (${frameWatch.counts()}; ${pictureLook[6]} draws);" +
             " not held against the driver [$runDriverId]")
         val dialog = AlertDialog.Builder(this)
