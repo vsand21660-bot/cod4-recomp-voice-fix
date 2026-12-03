@@ -117,6 +117,9 @@
     <string name="dlc_check_unneeded_update">%1$s adalah title update. Game ini tidak memerlukannya: game ini memakai disk apa adanya, jadi jangan sertakan update itu.</string>
     <string name="dlc_check_not_a_package">%1$s bukan paket dari hard disk konsol.</string>
     <string name="dlc_check_twice">%1$s ada dua kali; salinan yang lebih baru yang dipakai.</string>
+    <string name="dlc_unusable">%1$s tercantum di daftar, tetapi tidak dapat dipakai: %2$s. Salin lagi dari konsol Anda.</string>
+    <string name="dlc_unusable_table">tabel filenya tidak dapat dibaca</string>
+    <string name="dlc_unusable_file">%1$s berakhir melewati akhir paket</string>
     <string name="aw_install_disc_needed">Disk game sudah disiapkan. Sekarang pilih image disk kedua, yaitu disk instalasi: game juga memerlukan file-filenya.</string>
     <string name="aw_game_disc_needed">Disk instalasi sudah disiapkan. Sekarang pilih image disk game.</string>
     <string name="install_failed">Instalasi tidak selesai:\n%1$s</string>

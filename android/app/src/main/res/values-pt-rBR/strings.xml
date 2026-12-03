@@ -117,6 +117,9 @@
     <string name="dlc_check_unneeded_update">%1$s é uma atualização do título. Este jogo não precisa de nenhuma: ele usa o disco como está, então deixe a atualização de fora.</string>
     <string name="dlc_check_not_a_package">%1$s não é um pacote do disco rígido de um console.</string>
     <string name="dlc_check_twice">%1$s aparece duas vezes; a cópia mais recente será usada.</string>
+    <string name="dlc_unusable">%1$s está na lista, mas não pôde ser usado: %2$s. Copie-o de novo do seu console.</string>
+    <string name="dlc_unusable_table">a tabela de arquivos dele não pode ser lida</string>
+    <string name="dlc_unusable_file">%1$s termina além do fim do pacote</string>
     <string name="aw_install_disc_needed">O disco do jogo está configurado. Agora escolha a imagem do segundo disco, o disco de instalação: o jogo também precisa dos arquivos dele.</string>
     <string name="aw_game_disc_needed">O disco de instalação está configurado. Agora escolha a imagem do disco do jogo.</string>
     <string name="install_failed">A instalação não terminou:\n%1$s</string>

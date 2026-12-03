@@ -101,4 +101,39 @@ class StfsPackageTest {
             file.delete()
         }
     }
+
+    /** What the runtime opens (volume.cpp, OpenPackage) is what [StfsPackage.unreadable] lets through. */
+    private fun unreadable(data: ByteArray): StfsPackage.Unreadable? {
+        val file = File.createTempFile("package", null)
+        try {
+            file.writeBytes(data)
+            return StfsPackage.unreadable(file)
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun aWholePackageHasNothingToRefuse() {
+        assertNull(unreadable(pack("dlccompat2.id", contents, chain, 201)))
+    }
+
+    @Test
+    fun aPackageWhoseFileLeavesItsEndNamesTheFile() {
+        val whole = pack("dlccompat2.id", contents, chain, 201)
+        assertEquals("dlccompat2.id", unreadable(whole.copyOf(whole.size - 3 * block))?.file)
+    }
+
+    @Test
+    fun aPackageWithNoReadableFileTableSaysSo() {
+        val whole = pack("dlccompat2.id", contents, chain, 201)
+        assertEquals("", unreadable(whole.copyOf(0x400))?.file)
+        "CON ".toByteArray().copyInto(whole)
+        assertEquals("", unreadable(whole)?.file)
+    }
+
+    @Test
+    fun aFileOfNoBlocksNeedsNone() {
+        assertNull(unreadable(pack("dlccompat2.id", ByteArray(0), listOf(1), 2)))
+    }
 }

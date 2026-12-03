@@ -117,6 +117,9 @@
     <string name="dlc_check_unneeded_update">%1$sはタイトルアップデートです。このゲームには不要です。ディスクそのままで動くので、アップデートは入れないでください。</string>
     <string name="dlc_check_not_a_package">%1$s は本体のハードディスクのパッケージではありません。</string>
     <string name="dlc_check_twice">%1$s が重複しています。新しい方を使用します。</string>
+    <string name="dlc_unusable">%1$s は一覧にありますが、使用できませんでした: %2$s。本体からもう一度コピーしてください。</string>
+    <string name="dlc_unusable_table">ファイルテーブルを読み取れません</string>
+    <string name="dlc_unusable_file">%1$s がパッケージの終端を超えています</string>
     <string name="aw_install_disc_needed">ゲームディスクの設定が完了しました。次に2枚目のインストールディスクのイメージを選んでください。ゲームにはこのディスクのファイルも必要です。</string>
     <string name="aw_game_disc_needed">インストールディスクの設定が完了しました。次にゲームディスクのイメージを選んでください。</string>
     <string name="install_failed">インストールが完了しませんでした:\n%1$s</string>

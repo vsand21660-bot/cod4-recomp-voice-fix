@@ -73,6 +73,16 @@ add_executable(log-test
 target_include_directories(log-test PRIVATE "${MW2_RUNTIME}")
 add_test(NAME log COMMAND log-test)
 
+# ---- the names the player's content packages are listed under ---------------
+# Two packs whose file names begin alike for more than the 41 characters the
+# title's record keeps are two names and not one (runtime/kernel/
+# content_names.h): the second was dropped from the list, so the title never
+# mounted it (C0240: Black Ops III's Compatibility Pack 1).
+add_executable(content-names-test
+    "${CMAKE_CURRENT_SOURCE_DIR}/content_names_test.cpp")
+target_include_directories(content-names-test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/..")
+add_test(NAME content-names COMMAND content-names-test)
+
 # ---- the software block-compressed decoder ---------------------------------
 # What a GPU without native BC support samples (bc_decoder.cpp), checked against
 # a decoder written from the formats themselves -- so a wrong index bit order,
