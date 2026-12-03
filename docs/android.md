@@ -137,15 +137,18 @@ now runs the driver self-test on the phone's own driver when the app first
 opens, before the guided setup's disc step (or an older app's install screen)
 can be entered, and shows **one screen** when no driver can run the game:
 
-> **This phone can't run the game.** The app tested this phone's graphics driver
-> before you copy any files. Graphics chip: Mali-G52 MC2. Driver: Mali-G52 MC2
-> v1.r26p0-..., Vulkan 1.1.131. Missing: descriptor indexing, which the game's
-> renderer needs. No setting and no other graphics driver can add it: the chip
-> itself lacks it. The games need a Snapdragon 865 or better, or a Mali-G57 or
-> newer. If you think this is wrong, tap Continue anyway.
+> **This phone can't run the game.** No setting and no other graphics driver can
+> add what the game's renderer needs here. The games need a Snapdragon 865 or
+> better, or a Mali-G57 or newer. Graphics chip: Mali-G52 MC2. Driver: Mali-G52
+> MC2 v1.r26p0, Vulkan 1.1.131. Missing: descriptor indexing. If you think this is
+> wrong, tap Continue anyway.
 
 with **Continue anyway** (nothing is hard-blocked on a wrong verdict; it is
 remembered for this app, catalogue and system build), **Share log** and **Close**.
+The text and the three buttons scroll together in one body (`ScrollDialog`): the
+system dialog's own button bar does not scroll, and at the largest font in
+landscape it cut two of three buttons off (K56, font scale 2.0). The build-tools
+help uses the same.
 The rule (`GraphicsPreflight.decide`):
 
 - no driver of the app's own choosing applies to the chip: `DriverCatalog.ranked` with `auto` entries only has nothing but the phone's own (every Adreno 6xx and 7xx has Turnip, from Android 10; no Mali entry is `auto`, so none has one); and
