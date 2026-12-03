@@ -11,6 +11,11 @@
 //    is in the menus' critical section, asking the database for what the
 //    scripts name, by the time the job asks for the section.
 //
+// MW2_DEBUG_LUI_JOB_YIELD_US=<us> beside it, where that does not suffice:
+// until the first collection is taken, a thread on hardware thread 1 waits
+// <us> at each of its yields, so the database thread has not yet loaded what
+// the menus' scripts ask for when they ask.
+//
 // With the hold taken (MW2_SHARE_PROCESSOR=1; every build before 3 December
 // 2026) such a start stops for good, as the one in processor_share.h: the
 // database thread is held from the moment the worker woke. Without the hold
@@ -28,7 +33,7 @@
 #include <chrono>
 #include <thread>
 
-#if MW2_DIAGNOSTICS && defined(T_LUI_WorkerJob) && defined(T_Job_WakeWait)
+#if MW2_DIAGNOSTICS && defined(T_LUI_WorkerJob) && defined(T_Job_WakeWait) && defined(T_DB_Yield)
 namespace
 {
     constexpr uint32_t kJobs = 8;
@@ -40,6 +45,12 @@ namespace
         return ms;
     }
 
+    uint32_t YieldUs()
+    {
+        static const uint32_t us = uint32_t(diag::Number("MW2_DEBUG_LUI_JOB_YIELD_US"));
+        return us;
+    }
+
     // KPCR.CurrentProcessorNumber, where the title reads it (kernel/threads.cpp).
     bool OnProcessor1(const PPCContext& ctx, uint8_t* base) { return PPC_LOAD_U8(ctx.r13.u32 + 268) == 1; }
 }
@@ -49,6 +60,13 @@ GUEST_HOOK(T_Job_WakeWait)
     GUEST_ORIG(T_Job_WakeWait)(ctx, base);
     if (HoldMs() && g_jobs.load(std::memory_order_relaxed) < kJobs && !OnProcessor1(ctx, base))
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
+}
+
+GUEST_HOOK(T_DB_Yield)
+{
+    if (HoldMs() && YieldUs() && g_jobs.load(std::memory_order_relaxed) == 0 && OnProcessor1(ctx, base))
+        std::this_thread::sleep_for(std::chrono::microseconds(YieldUs()));
+    GUEST_ORIG(T_DB_Yield)(ctx, base);
 }
 
 GUEST_HOOK(T_LUI_WorkerJob)

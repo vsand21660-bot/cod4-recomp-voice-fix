@@ -528,12 +528,14 @@
 // The Lua menus' garbage collection on a worker (worker command 0x22, which
 // sub_821BADA8 queues from the main thread when it can take the menus'
 // critical section, number 0x2A, without waiting): it enters that critical
-// section and waits for it (sub_821AA700). And where a thread waits for work
-// to be queued: the worker's loop between its release of the hold and its
-// taking it, and any thread that waits for a job of its own. Both for
-// MW2_DEBUG_LUI_JOB_HOLD (processor_share.cpp).
+// section and waits for it (sub_821AA700). Where a thread waits for work to
+// be queued: the worker's loop between its release of the hold and its
+// taking it, and any thread that waits for a job of its own. And the yield
+// above, where a thread on hardware thread 1 stops while the hold is taken.
+// All three for MW2_DEBUG_LUI_JOB_HOLD (processor_share.cpp).
 #define T_LUI_WorkerJob        821E8DF8
 #define T_Job_WakeWait         824375A8
+#define T_DB_Yield             82437600
 
 #define T_Com_Error            82427FB0   // 0.996 of the campaign's
 #define T_Cbuf_AddText         82414A80   // the campaign's, 1.00
@@ -654,11 +656,12 @@
 // As the multiplayer's: the handle sub_823CE778 waits on, reset by
 // sub_823CE890 from the worker's loop (sub_8255B810, `if (worker == 2)`),
 // sub_82540598 and sub_82543240; the Lua menus' garbage collection, the
-// multiplayer's sub_821E8DF8 instruction for instruction; and the wait for
-// work, called at the same place of the worker's loop.
+// multiplayer's sub_821E8DF8 instruction for instruction; the wait for
+// work, called at the same place of the worker's loop; and the yield.
 #define T_DATA_Processor1Free  0x839422F8u
 #define T_LUI_WorkerJob        821B12E0
 #define T_Job_WakeWait         823CE720
+#define T_DB_Yield             823CE778
 
 // the engine
 #define T_Com_Error            823C7F80   // AW's sub_82417C20, 1.00
@@ -987,11 +990,12 @@
 // loop (sub_825E1870, `if (worker == 2)`), sub_825C2790 and sub_825C2940.
 // And the Lua menus' garbage collection on a worker, which enters the menus'
 // critical section and waits for it (Ghosts' sub_821E8DF8 with one more
-// check), and the wait for work, called at the same place of the worker's
-// loop.
+// check), the wait for work, called at the same place of the worker's
+// loop, and the yield.
 #define T_DATA_Processor1Free  0x83EF9364u
 #define T_LUI_WorkerJob        821C8D78
 #define T_Job_WakeWait         8241FF18
+#define T_DB_Yield             8241FF70
 
 // the engine
 // MW3's sub_8229D688 (0.99 of its instructions' kinds in order): (code,
