@@ -117,6 +117,9 @@
     <string name="dlc_check_unneeded_update">%1$s to aktualizacja tytułu. Ta gra żadnej nie potrzebuje: używa płyty taką, jaka jest, więc pomiń aktualizację.</string>
     <string name="dlc_check_not_a_package">%1$s nie jest pakietem z dysku twardego konsoli.</string>
     <string name="dlc_check_twice">%1$s występuje dwa razy; używana jest nowsza kopia.</string>
+    <string name="dlc_unusable">%1$s jest na liście, ale nie można go użyć: %2$s. Skopiuj go ponownie z konsoli.</string>
+    <string name="dlc_unusable_table">nie można odczytać jego tabeli plików</string>
+    <string name="dlc_unusable_file">%1$s kończy się poza końcem pakietu</string>
     <string name="aw_install_disc_needed">Płyta z grą jest gotowa. Teraz wybierz obraz drugiej płyty, czyli płyty instalacyjnej: gra potrzebuje też jej plików.</string>
     <string name="aw_game_disc_needed">Płyta instalacyjna jest gotowa. Teraz wybierz obraz płyty z grą.</string>
     <string name="install_failed">Instalacja nie została ukończona:\n%1$s</string>

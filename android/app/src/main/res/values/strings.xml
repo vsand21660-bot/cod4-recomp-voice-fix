@@ -133,6 +133,9 @@
     <string name="dlc_check_unneeded_update">%1$s is a title update. This game needs none: it plays the disc as it is, so leave the update out.</string>
     <string name="dlc_check_not_a_package">%1$s is not a package from a console\'s hard disk.</string>
     <string name="dlc_check_twice">%1$s is here twice; the newer copy is used.</string>
+    <string name="dlc_unusable">%1$s is listed but could not be used: %2$s. Copy it again from your console.</string>
+    <string name="dlc_unusable_table">its file table cannot be read</string>
+    <string name="dlc_unusable_file">%1$s ends past the end of the package</string>
     <string name="aw_install_disc_needed">The game disc is set up. Now choose the image of the second disc, the install disc: the game needs its files too.</string>
     <string name="aw_game_disc_needed">The install disc is set up. Now choose the image of the game disc.</string>
     <string name="install_failed">The install did not finish:\n%1$s</string>
