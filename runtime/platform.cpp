@@ -100,12 +100,12 @@ void platform::PlaceMainThread() {}
 
 // No symbols without a PDB: each frame as its offset in the executable, which
 // `llvm-symbolizer --obj=mw2.exe` turns back into a name on the build machine.
-void platform::PrintBacktrace(const char* why)
+void platform::PrintBacktrace(const char* why, char level)
 {
     void* frames[64];
     const USHORT n = CaptureStackBackTrace(0, 64, frames, nullptr);
     const auto module = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
-    std::fprintf(stderr, "\n[E] ---- %s (%u frames) ----\n", why, unsigned(n));
+    std::fprintf(stderr, "\n[%c] ---- %s (%u frames) ----\n", level, why, unsigned(n));
     for (USHORT i = 0; i < n; i++)
     {
         const auto at = reinterpret_cast<uintptr_t>(frames[i]);
@@ -113,11 +113,11 @@ void platform::PrintBacktrace(const char* why)
         GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                            reinterpret_cast<LPCWSTR>(frames[i]), &owner);
         if (reinterpret_cast<uintptr_t>(owner) == module)
-            std::fprintf(stderr, "[E]   exe+0x%llx\n", (unsigned long long)(at - module));
+            std::fprintf(stderr, "[%c]   exe+0x%llx\n", level, (unsigned long long)(at - module));
         else
-            std::fprintf(stderr, "[E]   %p\n", frames[i]);
+            std::fprintf(stderr, "[%c]   %p\n", level, frames[i]);
     }
-    std::fprintf(stderr, "[E] --------------------------------\n");
+    std::fprintf(stderr, "[%c] --------------------------------\n", level);
     std::fflush(stderr);
 }
 
@@ -495,12 +495,12 @@ namespace
     }
 }
 
-void platform::PrintBacktrace(const char* why)
+void platform::PrintBacktrace(const char* why, char level)
 {
     void* addresses[64];
     Frames frames{ addresses, 0, 64 };
     const bool whole = unwind_guard::Run([&] { _Unwind_Backtrace(&TakeFrame, &frames); });
-    std::fprintf(stderr, "\n[E] ---- %s (%d frames) ----\n", why, int(frames.taken));
+    std::fprintf(stderr, "\n[%c] ---- %s (%d frames) ----\n", level, why, int(frames.taken));
     for (int i = 0; i < frames.taken; i++)
     {
         Dl_info info{};
@@ -510,31 +510,31 @@ void platform::PrintBacktrace(const char* why)
             file = file ? file + 1 : info.dli_fname;
             const uintptr_t offset = uintptr_t(addresses[i]) - uintptr_t(info.dli_fbase);
             if (info.dli_sname)
-                std::fprintf(stderr, "[E]  #%02d %s+0x%zx (%s)\n", i, info.dli_sname,
+                std::fprintf(stderr, "[%c]  #%02d %s+0x%zx (%s)\n", level, i, info.dli_sname,
                              size_t(uintptr_t(addresses[i]) - uintptr_t(info.dli_saddr)), file);
             else
-                std::fprintf(stderr, "[E]  #%02d %s+0x%zx\n", i, file, size_t(offset));
+                std::fprintf(stderr, "[%c]  #%02d %s+0x%zx\n", level, i, file, size_t(offset));
         }
         else
         {
-            std::fprintf(stderr, "[E]  #%02d %p\n", i, addresses[i]);
+            std::fprintf(stderr, "[%c]  #%02d %p\n", level, i, addresses[i]);
         }
     }
     if (!whole)
-        std::fprintf(stderr, "[E]  the walk ended on a fault in the unwinder (a return address that failed"
-                             " its pointer check, case C0062)\n");
-    std::fprintf(stderr, "[E] --------------------------------\n");
+        std::fprintf(stderr, "[%c]  the walk ended on a fault in the unwinder (a return address that failed"
+                             " its pointer check, case C0062)\n", level);
+    std::fprintf(stderr, "[%c] --------------------------------\n", level);
     std::fflush(stderr);
 }
 #else
-void platform::PrintBacktrace(const char* why)
+void platform::PrintBacktrace(const char* why, char level)
 {
     void* frames[64];
     const int n = backtrace(frames, 64);
-    std::fprintf(stderr, "\n[E] ---- %s (%d frames) ----\n", why, n);
+    std::fprintf(stderr, "\n[%c] ---- %s (%d frames) ----\n", level, why, n);
     std::fflush(stderr);
     backtrace_symbols_fd(frames, n, 2);
-    std::fprintf(stderr, "[E] --------------------------------\n");
+    std::fprintf(stderr, "[%c] --------------------------------\n", level);
     std::fflush(stderr);
 }
 #endif

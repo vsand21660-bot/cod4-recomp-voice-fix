@@ -12,6 +12,7 @@
 #include "report.h"
 #include "gpu/internal.h"
 #include "gpu/batch_watch.h"
+#include "stack_dump_level.h"
 #include "gpu/gpu.h"
 #include <ppc_config.h>
 #include <csignal>
@@ -90,19 +91,21 @@ namespace
     std::deque<std::string> g_names;
     thread_local const char* t_name = nullptr;
     std::atomic<bool> g_dumping{ false };
+    // The level the threads poked by DumpOtherThreads write their stacks at.
+    std::atomic<char> g_dumpLevel{ 'E' };
 
-    void DumpBacktrace(const char* why)
+    void DumpBacktrace(const char* why, char level = 'E')
     {
 #if defined(__ANDROID__)
         // The same walk, through the unwinder bionic ships (platform.cpp).
-        platform::PrintBacktrace(why);
+        platform::PrintBacktrace(why, level);
 #else
         void* frames[64];
         int n = backtrace(frames, 64);
-        std::fprintf(stderr, "\n[E] ---- %s (%d frames) ----\n", why, n);
+        std::fprintf(stderr, "\n[%c] ---- %s (%d frames) ----\n", level, why, n);
         std::fflush(stderr);
         backtrace_symbols_fd(frames, n, 2);
-        std::fprintf(stderr, "[E] --------------------------------\n");
+        std::fprintf(stderr, "[%c] --------------------------------\n", level);
         std::fflush(stderr);
 #endif
     }
@@ -456,15 +459,18 @@ namespace
         }
     }
 
-    // Runs on each guest thread when the watchdog pokes it.
+    // Runs on each guest thread when the watchdog pokes it. The level is the
+    // dump's (stack_dump_level.h): set by whoever pokes, before the poke.
     void ThreadDumpHandler(int)
     {
-        DumpBacktrace("thread stack");
+        DumpBacktrace("thread stack", g_dumpLevel.load(std::memory_order_acquire));
         g_dumping.store(false, std::memory_order_release);
     }
 
-    void DumpOtherThreads()
+    void DumpOtherThreads(crash::DumpKind kind = crash::DumpKind::Hang)
     {
+        const char level = crash::DumpLevel(kind);
+        g_dumpLevel.store(level, std::memory_order_release);
         std::vector<ThreadEntry> threads;
         {
             std::lock_guard g(g_threadsLock);
@@ -474,7 +480,7 @@ namespace
         for (const auto& t : threads)
         {
             if (pthread_equal(t.handle, self)) continue;
-            std::fprintf(stderr, "\n[E] ==== %s ====\n", t.name);
+            std::fprintf(stderr, "\n[%c] ==== %s ====\n", level, t.name);
             std::fflush(stderr);
             // On Android only where the diagnostics are built: a stack is
             // written from a signal handler, which a release does not risk.
@@ -488,12 +494,15 @@ namespace
         }
     }
 
-    // SIGUSR2: every thread's stack, and the run goes on -- sent a few times
-    // over a hang, it tells a thread that is stuck from one that is looping.
+    // SIGUSR2: every thread's stack, and the run goes on -- sent by the stall
+    // watch (stutters.cpp) and a few times over a hang by whoever debugs one,
+    // it tells a thread that is stuck from one that is looping. At [I], not
+    // [E]: it is not a fault, and a first visit's slow pipelines raise it
+    // (stack_dump_level.h).
     void SampleHandler(int)
     {
-        DumpBacktrace("sampled, this thread is here");
-        DumpOtherThreads();
+        DumpBacktrace("sampled, this thread is here", crash::DumpLevel(crash::DumpKind::Sample));
+        DumpOtherThreads(crash::DumpKind::Sample);
     }
 
     void AlarmHandler(int)
