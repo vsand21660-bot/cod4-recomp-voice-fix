@@ -477,6 +477,9 @@
     <string name="picture_wrong_title">L’immagine è sbagliata?</string>
     <string name="picture_noise">Il gioco è in esecuzione, ma da 20 secondi l’immagine sembra rumore.</string>
     <string name="picture_flat">Il gioco è in esecuzione, ma da un minuto lo schermo è di un solo colore.</string>
+    <string name="title_stopped_title">Il gioco si è fermato</string>
+    <string name="title_stopped_message">Il gioco si è fermato durante l’avvio: da un minuto lo schermo è di un solo colore e il gioco stesso non va avanti da %1$d secondi. Non dipende dal driver grafico, e un altro driver non servirebbe.\n\nCosa fare: avviare di nuovo il gioco. Se si ferma ancora, inviare il log.\n\nCondividi log invia ciò che serve per segnalare un bug.</string>
+    <string name="title_stopped_restart">Avvia di nuovo</string>
     <string name="picture_fine">L’immagine va bene</string>
     <string name="driver_share_label">Importa come driver grafico</string>
     <string name="import_driver_link">Importa da un link</string>

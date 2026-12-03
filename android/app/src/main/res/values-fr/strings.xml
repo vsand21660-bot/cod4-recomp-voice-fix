@@ -477,6 +477,9 @@
     <string name="picture_wrong_title">L’image est-elle anormale ?</string>
     <string name="picture_noise">Le jeu tourne, mais depuis 20 secondes son image ressemble à du bruit.</string>
     <string name="picture_flat">Le jeu tourne, mais depuis une minute l’écran est d’une seule couleur.</string>
+    <string name="title_stopped_title">Le jeu s’est arrêté</string>
+    <string name="title_stopped_message">Le jeu s’est arrêté pendant son démarrage : depuis une minute l’écran est d’une seule couleur, et le jeu lui-même n’avance plus depuis %1$d secondes. Ce n’est pas le pilote graphique, et un autre pilote n’y changera rien.\n\nÀ faire : relancer le jeu. S’il s’arrête encore, envoyer le journal.\n\nPartager le journal envoie ce qu’il faut pour un rapport de bug.</string>
+    <string name="title_stopped_restart">Relancer</string>
     <string name="picture_fine">L’image est correcte</string>
     <string name="driver_share_label">Importer comme pilote graphique</string>
     <string name="import_driver_link">Importer depuis un lien</string>

@@ -478,6 +478,9 @@
     <string name="picture_wrong_title">Czy obraz jest nieprawidłowy?</string>
     <string name="picture_noise">Gra działa, ale od 20 sekund obraz wygląda jak szum.</string>
     <string name="picture_flat">Gra działa, ale od minuty ekran ma jeden kolor.</string>
+    <string name="title_stopped_title">Gra się zatrzymała</string>
+    <string name="title_stopped_message">Gra zatrzymała się podczas uruchamiania: od minuty ekran ma jeden kolor, a sama gra od %1$d s nie posuwa się dalej. To nie wina sterownika grafiki i inny sterownik nie pomoże.\n\nUruchom grę ponownie. Jeśli znów się zatrzyma, wyślij log.\n\nUdostępnij log wysyła to, czego potrzeba do zgłoszenia błędu.</string>
+    <string name="title_stopped_restart">Uruchom ponownie</string>
     <string name="picture_fine">Obraz jest w porządku</string>
     <string name="driver_share_label">Importuj jako sterownik grafiki</string>
     <string name="import_driver_link">Importuj z linku</string>

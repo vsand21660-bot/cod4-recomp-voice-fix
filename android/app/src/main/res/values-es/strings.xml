@@ -477,6 +477,9 @@
     <string name="picture_wrong_title">¿La imagen se ve mal?</string>
     <string name="picture_noise">El juego está en marcha, pero desde hace 20 segundos la imagen parece ruido.</string>
     <string name="picture_flat">El juego está en marcha, pero desde hace un minuto la pantalla es de un solo color.</string>
+    <string name="title_stopped_title">El juego se ha detenido</string>
+    <string name="title_stopped_message">El juego se ha detenido mientras arrancaba: desde hace un minuto la pantalla es de un solo color y el propio juego lleva %1$d segundos sin avanzar. No es el controlador gráfico, y otro controlador no ayudará.\n\nQué hacer: volver a iniciar el juego. Si se detiene otra vez, enviar el registro.\n\nCompartir registro envía lo que necesita un informe de errores.</string>
+    <string name="title_stopped_restart">Iniciar de nuevo</string>
     <string name="picture_fine">La imagen está bien</string>
     <string name="driver_share_label">Importar como controlador gráfico</string>
     <string name="import_driver_link">Importar desde un enlace</string>

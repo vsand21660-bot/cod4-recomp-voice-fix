@@ -475,6 +475,9 @@
     <string name="picture_wrong_title">Apakah gambarnya salah?</string>
     <string name="picture_noise">Game berjalan, tetapi sudah 20 detik gambarnya tampak seperti noise.</string>
     <string name="picture_flat">Game berjalan, tetapi sudah semenit layar hanya satu warna.</string>
+    <string name="title_stopped_title">Game berhenti</string>
+    <string name="title_stopped_message">Game berhenti saat dimulai: sudah semenit layar hanya satu warna, dan game itu sendiri tidak bergerak maju selama %1$d detik. Ini bukan karena driver grafis, dan driver lain tidak akan membantu.\n\nMulai game lagi. Jika berhenti lagi, kirim log-nya.\n\nBagikan log mengirim semua yang dibutuhkan laporan bug.</string>
+    <string name="title_stopped_restart">Mulai lagi</string>
     <string name="picture_fine">Gambarnya baik-baik saja</string>
     <string name="driver_share_label">Impor sebagai driver grafis</string>
     <string name="import_driver_link">Impor dari tautan</string>

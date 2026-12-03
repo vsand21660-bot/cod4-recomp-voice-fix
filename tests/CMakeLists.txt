@@ -449,6 +449,23 @@ add_executable(stall-watch-test
 target_include_directories(stall-watch-test PRIVATE "${MW2_RUNTIME}")
 add_test(NAME stall-watch COMMAND stall-watch-test)
 
+# ---- a title that has stopped is not a driver that draws nothing -------------
+# When the title's main thread last came round (runtime/title_pulse.h): quiet
+# from its start, from each time it asks for a controller after that, and not
+# while the app is behind another. FrameWatch.kt reads it to tell a minute of
+# black from a stopped title from a driver's.
+add_executable(title-pulse-test
+    "${CMAKE_CURRENT_SOURCE_DIR}/title_pulse_test.cpp")
+target_include_directories(title-pulse-test PRIVATE "${MW2_RUNTIME}")
+add_test(NAME title-pulse COMMAND title-pulse-test)
+
+# Which event's reset is the job worker's hold on the console's hardware
+# thread 1, which is left out (runtime/processor_share.h).
+add_executable(processor-share-test
+    "${CMAKE_CURRENT_SOURCE_DIR}/processor_share_test.cpp")
+target_include_directories(processor-share-test PRIVATE "${MW2_RUNTIME}")
+add_test(NAME processor-share COMMAND processor-share-test)
+
 # ---- progress read as unlocked, saved as earned -----------------------------
 # The rule of a value the menus read where it lives (runtime/unlock_raised.h):
 # raised between the title's reads and writes, the player's own to a script

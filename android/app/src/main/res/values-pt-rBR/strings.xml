@@ -477,6 +477,9 @@
     <string name="picture_wrong_title">A imagem está errada?</string>
     <string name="picture_noise">O jogo está rodando, mas há 20 segundos a imagem parece ruído.</string>
     <string name="picture_flat">O jogo está rodando, mas há um minuto a tela está de uma cor só.</string>
+    <string name="title_stopped_title">O jogo parou</string>
+    <string name="title_stopped_message">O jogo parou enquanto iniciava: há um minuto a tela está de uma cor só, e o próprio jogo não avança há %1$d segundos. Não é o driver gráfico, e outro driver não vai ajudar.\n\nO que fazer: iniciar o jogo de novo. Se ele parar outra vez, enviar o log.\n\nCompartilhar log envia o que um relatório de bug precisa.</string>
+    <string name="title_stopped_restart">Iniciar de novo</string>
     <string name="picture_fine">A imagem está normal</string>
     <string name="driver_share_label">Importar como driver gráfico</string>
     <string name="import_driver_link">Importar de um link</string>

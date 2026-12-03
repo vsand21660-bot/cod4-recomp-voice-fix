@@ -476,6 +476,9 @@
     <string name="picture_wrong_title">Stimmt das Bild nicht?</string>
     <string name="picture_noise">Das Spiel läuft, aber seit 20 Sekunden sieht das Bild wie Rauschen aus.</string>
     <string name="picture_flat">Das Spiel läuft, aber seit einer Minute ist der Bildschirm einfarbig.</string>
+    <string name="title_stopped_title">Das Spiel ist stehen geblieben</string>
+    <string name="title_stopped_message">Das Spiel ist beim Starten stehen geblieben: Seit einer Minute ist der Bildschirm einfarbig, und das Spiel selbst ist seit %1$d Sekunden nicht weitergekommen. Das liegt nicht am Grafiktreiber, ein anderer Treiber hilft hier nicht.\n\nStarte das Spiel neu. Wenn es wieder stehen bleibt, schick das Log.\n\nLog teilen sendet alles, was ein Fehlerbericht braucht.</string>
+    <string name="title_stopped_restart">Neu starten</string>
     <string name="picture_fine">Das Bild ist in Ordnung</string>
     <string name="driver_share_label">Als Grafiktreiber importieren</string>
     <string name="import_driver_link">Über einen Link importieren</string>

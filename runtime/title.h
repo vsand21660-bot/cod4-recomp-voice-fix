@@ -81,6 +81,13 @@
 #define MW2_TITLE_NAME  "AW multiplayer (title update 17)"
 #define T_ENTRY_POINT   0x82145960u          // the XEX header's ENTRY_POINT
 
+// Where the title keeps the handle of the event its job worker on the
+// console's hardware thread 1 holds the database thread with
+// (processor_share.h): what sub_82440708 waits on after its Sleep(0) when
+// the processor it is on is 1. The reset is not a thunk here but inline, in
+// the worker's loop (sub_8227ED18, `if (worker == 2)`) and in sub_82294830.
+#define T_DATA_Processor1Free  0x83B2E6D0u
+
 #define T_Com_Error            82450EF8   // the first eight instructions of the disc's; of the functions that leave by longjmp (821ED5F0) the one with 592 callers
 #define T_Cbuf_AddText         82472B80   // the disc's first twelve instructions, and the same "p<digit> " prefix parse (112, 80, 48, 50, 32)
 #define T_D3D_Present          82119608   // the disc's, instruction for instruction (2096 bytes)
@@ -511,6 +518,23 @@
 #define MW2_TITLE_NAME  "Ghosts multiplayer"
 #define T_ENTRY_POINT   0x826CF8A8u          // the XEX header's ENTRY_POINT
 
+// Where the title keeps the handle of the event its job worker on the
+// console's hardware thread 1 holds the database thread with
+// (processor_share.h): what the database thread's yield, sub_82437600, waits
+// on after its Sleep(0) when the processor it is on is 1. sub_82437718 resets
+// it and sub_82437728 sets it, from the worker's loop (sub_8262AEF8, `if
+// (worker == 2)`), sub_8260F4D8 and sub_826121B8.
+#define T_DATA_Processor1Free  0x835343A4u
+// The Lua menus' garbage collection on a worker (worker command 0x22, which
+// sub_821BADA8 queues from the main thread when it can take the menus'
+// critical section, number 0x2A, without waiting): it enters that critical
+// section and waits for it (sub_821AA700). And where a thread waits for work
+// to be queued: the worker's loop between its release of the hold and its
+// taking it, and any thread that waits for a job of its own. Both for
+// MW2_DEBUG_LUI_JOB_HOLD (processor_share.cpp).
+#define T_LUI_WorkerJob        821E8DF8
+#define T_Job_WakeWait         824375A8
+
 #define T_Com_Error            82427FB0   // 0.996 of the campaign's
 #define T_Cbuf_AddText         82414A80   // the campaign's, 1.00
 #define T_Lua_Error            82172168   // the campaign's, 1.00; 855 callers (its twin sub_821720B0 has 147)
@@ -627,6 +651,15 @@
 #define MW2_TITLE_NAME  "Ghosts campaign"
 #define T_ENTRY_POINT   0x825B6D48u          // the XEX header's ENTRY_POINT
 
+// As the multiplayer's: the handle sub_823CE778 waits on, reset by
+// sub_823CE890 from the worker's loop (sub_8255B810, `if (worker == 2)`),
+// sub_82540598 and sub_82543240; the Lua menus' garbage collection, the
+// multiplayer's sub_821E8DF8 instruction for instruction; and the wait for
+// work, called at the same place of the worker's loop.
+#define T_DATA_Processor1Free  0x839422F8u
+#define T_LUI_WorkerJob        821B12E0
+#define T_Job_WakeWait         823CE720
+
 // the engine
 #define T_Com_Error            823C7F80   // AW's sub_82417C20, 1.00
 #define T_Cbuf_AddText         823BC588   // AW's sub_82408B70, 1.00
@@ -718,6 +751,13 @@
 
 #define MW2_TITLE_NAME  "AW multiplayer"
 #define T_ENTRY_POINT   0x8213A6D0u          // the XEX header's ENTRY_POINT
+
+// Where the title keeps the handle of the event its job worker on the
+// console's hardware thread 1 holds the database thread with
+// (processor_share.h): what sub_82471920 waits on after its Sleep(0) when
+// the processor it is on is 1. The reset is inline, in the worker's loop
+// (sub_8227E230, `if (worker == 2)`) and in sub_82295DB0.
+#define T_DATA_Processor1Free  0x839DB034u
 
 // The campaign's entries below, each found in this executable from the
 // campaign's function: the D3D9 ones match instruction for instruction.
@@ -939,6 +979,19 @@
 
 #define MW2_TITLE_NAME  "AW campaign"
 #define T_ENTRY_POINT   0x8263ED28u          // the XEX header's ENTRY_POINT
+
+// Where the title keeps the handle of the event its job worker on the
+// console's hardware thread 1 holds the database thread with
+// (processor_share.h): what sub_8241FF70 waits on after its Sleep(0) when
+// the processor it is on is 1; sub_82420088 resets it, from the worker's
+// loop (sub_825E1870, `if (worker == 2)`), sub_825C2790 and sub_825C2940.
+// And the Lua menus' garbage collection on a worker, which enters the menus'
+// critical section and waits for it (Ghosts' sub_821E8DF8 with one more
+// check), and the wait for work, called at the same place of the worker's
+// loop.
+#define T_DATA_Processor1Free  0x83EF9364u
+#define T_LUI_WorkerJob        821C8D78
+#define T_Job_WakeWait         8241FF18
 
 // the engine
 // MW3's sub_8229D688 (0.99 of its instructions' kinds in order): (code,
@@ -1985,6 +2038,13 @@
 #define MW2_TITLE_NAME  "MW3 multiplayer"
 #define T_ENTRY_POINT   0x824DBAE0u          // the XEX header's ENTRY_POINT
 
+// Where the title keeps the handle of the event its job worker on the
+// console's hardware thread 1 holds the database thread with
+// (processor_share.h): what sub_822A8DB8 waits on after its Sleep(0) when
+// the processor it is on is 1; sub_822A8ED0 resets it, from the worker's
+// loop (sub_82425890, `if (worker == 2)`), sub_8240BE38 and sub_8240BFE8.
+#define T_DATA_Processor1Free  0x830B0ED8u
+
 // the engine
 // The campaign's sub_8229D688: the first 136 instructions are equal, and the
 // multiplayer's makes one call fewer before it leaves (560 bytes against 564).
@@ -2648,6 +2708,11 @@
 
 #define MW2_TITLE_NAME  "MW3 campaign"
 #define T_ENTRY_POINT   0x82459E58u          // the XEX header's ENTRY_POINT
+
+// As the multiplayer's: the handle sub_822A35E0 waits on, reset by
+// sub_822A36F8 from the worker's loop (sub_824023F0, `if (worker == 2)`),
+// sub_823E8878 and sub_823E8A28.
+#define T_DATA_Processor1Free  0x83803980u
 
 // the engine
 #define T_Com_Error            8229D688   // logs the error and who raised it; takes (code, format, ...) as MW2's does
@@ -3617,6 +3682,12 @@
 #else
 #define T_PROTOCOL_LOW         136u
 #endif
+#endif
+
+// The title's hold on the console's hardware thread 1, where it has one
+// (processor_share.h).
+#ifndef T_DATA_Processor1Free
+#define T_DATA_Processor1Free  0u
 #endif
 
 // The console's processors, as XSetThreadProcessor numbers them, whose

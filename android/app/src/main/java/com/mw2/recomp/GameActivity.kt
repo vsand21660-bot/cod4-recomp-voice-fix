@@ -171,7 +171,7 @@ class GameActivity : AppCompatActivity(), NativeListener {
 
     /** Whether the run's first frames are a picture (FrameWatch.kt), and the runtime's last look at one. */
     private val frameWatch = FrameWatch()
-    private val pictureLook = IntArray(7)
+    private val pictureLook = IntArray(8)
     private var pictureSettled = false
 
     /**
@@ -642,13 +642,14 @@ class GameActivity : AppCompatActivity(), NativeListener {
      * here and neither this run nor a later one on it is looked at again;
      * speckle for twenty seconds or one colour for a minute is put to the
      * player, who may take the next driver or say the picture is fine. The
-     * app never switches for it by itself.
+     * app never switches for it by itself. One colour for a minute from a
+     * title whose main thread has stopped is said as that (showTitleStopped).
      */
     private fun watchPicture() {
         if (pictureSettled || failureShown || isFinishing) return
         NativeBridge.nativePictureProbe(pictureLook)
         val look = pictureLook
-        when (val verdict = frameWatch.look(look[0], look[1] != 0, look[2], look[3], look[4], look[6])) {
+        when (val verdict = frameWatch.look(look[0], look[1] != 0, look[2], look[3], look[4], look[6], look[7])) {
             FrameWatch.Verdict.WATCHING -> Unit
             FrameWatch.Verdict.GOOD -> {
                 settlePicture()
@@ -661,6 +662,7 @@ class GameActivity : AppCompatActivity(), NativeListener {
                 )
             }
             FrameWatch.Verdict.NOISE, FrameWatch.Verdict.FLAT -> showPictureWrong(verdict == FrameWatch.Verdict.NOISE)
+            FrameWatch.Verdict.STOPPED -> showTitleStopped()
         }
     }
 
@@ -704,6 +706,34 @@ class GameActivity : AppCompatActivity(), NativeListener {
             builder.setPositiveButton(getString(R.string.driver_try_next, nextName)) { _, _ -> switchDriver(why) }
         }
         val dialog = builder.show()
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+            LogShare.share(this, LogSummary.whole(this, NativeBridge.nativeLogTail()))
+        }
+    }
+
+    /**
+     * A minute of one colour from a title whose main thread has not come
+     * round for half of it (FrameWatch.Verdict.STOPPED): the game's own code
+     * stopped while starting, which no driver mends. Nothing is written
+     * against the driver; the player may start the run again, go on waiting
+     * or send the log.
+     */
+    private fun showTitleStopped() {
+        failureShown = true
+        val quiet = pictureLook[7]
+        NativeBridge.nativeLog(true, "title: the game's own code stopped while starting: its main thread has not come round for $quiet s" +
+            " and what its renderer presents was one colour for 60 s (${frameWatch.counts()}; ${pictureLook[6]} draws);" +
+            " not held against the driver [$runDriverId]")
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.title_stopped_title)
+            .setMessage(getString(R.string.title_stopped_message, quiet))
+            .setCancelable(false)
+            .setNeutralButton(R.string.share_log, null)
+            .setPositiveButton(R.string.title_stopped_restart) { _, _ ->
+                restartRun("the run starts again on the same driver: the title had stopped while starting, which is not the driver's doing")
+            }
+            .setNegativeButton(R.string.keep_waiting) { _, _ -> goFullscreen() }
+            .show()
         dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
             LogShare.share(this, LogSummary.whole(this, NativeBridge.nativeLogTail()))
         }

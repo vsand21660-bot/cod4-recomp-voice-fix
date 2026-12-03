@@ -476,6 +476,9 @@
     <string name="picture_wrong_title">Görüntü bozuk mu?</string>
     <string name="picture_noise">Oyun çalışıyor ama görüntü 20 saniyedir parazit gibi görünüyor.</string>
     <string name="picture_flat">Oyun çalışıyor ama ekran bir dakikadır tek renk.</string>
+    <string name="title_stopped_title">Oyun durdu</string>
+    <string name="title_stopped_message">Oyun başlarken durdu: ekran bir dakikadır tek renk ve oyunun kendisi %1$d saniyedir ilerlemiyor. Sorun grafik sürücüsünde değil, başka bir sürücü de işe yaramaz.\n\nOyunu yeniden başlat. Yine durursa günlüğü gönder.\n\nGünlüğü paylaş, bir hata raporu için gereken her şeyi gönderir.</string>
+    <string name="title_stopped_restart">Yeniden başlat</string>
     <string name="picture_fine">Görüntü düzgün</string>
     <string name="driver_share_label">Grafik sürücüsü olarak içe aktar</string>
     <string name="import_driver_link">Bağlantıdan içe aktar</string>

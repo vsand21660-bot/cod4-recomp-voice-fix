@@ -29,6 +29,7 @@
 #include "adaptive.h"
 #include "report.h"
 #include "settings.h"
+#include "title_pulse.h"
 #if MW2_SPLIT_GAME
 #include "android/game_library.h"
 #endif
@@ -382,6 +383,7 @@ int mw2::Run(int argc, char** argv)
     // Its own cores (MainThread) come later (PlaceMainThread): the threads
     // it starts in the meantime take its cores with them.
     platform::NoteMainThread();
+    title_pulse::Start();
     fn(ctx, guest::Base());
     LOGI("--------------------------------------------------");
     LOGI("guest returned, r3 = %08X", ctx.r3.u32);

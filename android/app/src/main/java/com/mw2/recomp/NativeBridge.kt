@@ -212,10 +212,11 @@ object NativeBridge {
 
     /**
      * The runtime's last look at a frame of the run (FrameWatch.kt), into
-     * [out], seven numbers: how many frames have been looked at, 1 for one
+     * [out], eight numbers: how many frames have been looked at, 1 for one
      * colour, per thousand the samples unlike all their neighbours, those of
      * the ground's colour and those unlike their neighbours as they were at
-     * the look before, the brightness, the frame's draws.
+     * the look before, the brightness, the frame's draws, and the seconds
+     * since the title's main thread last came round.
      */
     external fun nativePictureProbe(out: IntArray)
 

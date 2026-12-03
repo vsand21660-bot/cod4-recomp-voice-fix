@@ -168,6 +168,36 @@ class FrameWatchTest {
         assertEquals("1 looks judged: 1 one colour, 0 speckle", watch.counts())
     }
 
+    @Test
+    fun aMinuteOfOneColourFromAStoppedTitleIsTheTitlesNotTheDrivers() {
+        // Ghosts' start that stopped in its menus' scripts on the Thor: black with draws in it twice a
+        // second, and a main thread that never came round, so the quiet grows with the run.
+        val stopped = FrameWatch()
+        var verdict = FrameWatch.Verdict.WATCHING
+        for (look in 1..FrameWatch.FLAT_LOOKS) {
+            verdict = stopped.look(look, true, 0, 1000, 0, 49, quiet = look / 2)
+            if (look < FrameWatch.FLAT_LOOKS) assertEquals(FrameWatch.Verdict.WATCHING, verdict)
+        }
+        assertEquals(FrameWatch.Verdict.STOPPED, verdict)
+        // The same frames from a title that comes round every frame are the driver's to answer for.
+        val alive = FrameWatch()
+        assertEquals(FrameWatch.Verdict.FLAT, feed(alive, 1, List(FrameWatch.FLAT_LOOKS) { black }))
+        // Half a minute is where the line is.
+        val under = FrameWatch()
+        repeat(FrameWatch.FLAT_LOOKS) { under.look(it + 1, true, 0, 1000, 0, 49, quiet = FrameWatch.STOPPED_SECONDS - 1) }
+        assertEquals(FrameWatch.Verdict.FLAT, under.verdict)
+        val at = FrameWatch()
+        repeat(FrameWatch.FLAT_LOOKS) { at.look(it + 1, true, 0, 1000, 0, 49, quiet = FrameWatch.STOPPED_SECONDS) }
+        assertEquals(FrameWatch.Verdict.STOPPED, at.verdict)
+        // A picture stays a picture and speckle stays the driver's, however quiet the title is.
+        val picturesFirst = FrameWatch()
+        assertEquals(FrameWatch.Verdict.GOOD, feed(picturesFirst, 1, List(FrameWatch.GOOD_LOOKS) { picture }))
+        assertEquals(FrameWatch.Verdict.GOOD, picturesFirst.look(100, true, 0, 1000, 0, 49, quiet = 600))
+        val noise = FrameWatch()
+        repeat(FrameWatch.NOISE_LOOKS) { noise.look(it + 1, false, 158, 587, 12, 60, quiet = 600) }
+        assertEquals(FrameWatch.Verdict.NOISE, noise.verdict)
+    }
+
     /** A fixture's recordings: a line each, `name<TAB>looks`; a look `isolated.ground.stable[.draws]` or `F[.draws]`. */
     private fun recordings(resource: String): Map<String, List<Look>> {
         val stream = javaClass.classLoader!!.getResourceAsStream(resource) ?: error("$resource is not among the test's resources")

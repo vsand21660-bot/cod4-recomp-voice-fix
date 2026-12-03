@@ -22,6 +22,7 @@
 #include "../menu_pointer.h"
 #include "../mouse_look.h"
 #include "../title.h"
+#include "../title_pulse.h"
 #include "../env.h"
 
 #ifdef MW2_ANDROID
@@ -777,7 +778,9 @@ namespace
 PPC_FUNC(__imp__XamInputGetState)
 {
     // The title polls input once a frame from its main thread, which makes this
-    // the cheapest place to hand the engine a scripted console command.
+    // the cheapest place to hand the engine a scripted console command, and
+    // what says its main thread still comes round (title_pulse.h).
+    title_pulse::Beat();
     online::Frame();
     console::Pump(ctx, base);
 
