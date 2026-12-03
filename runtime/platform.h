@@ -46,7 +46,9 @@ namespace platform
 
     // The calling thread's host stack to stderr. The recompiled functions are
     // named sub_XXXXXXXX, so where symbols resolve this is the guest's stack.
-    void PrintBacktrace(const char* why);
+    // `level` is the letter of each line: [E], as a fault's report is, unless
+    // the caller says otherwise (stack_dump_level.h: a stall's sample is [I]).
+    void PrintBacktrace(const char* why, char level = 'E');
 
     // What a bug report says about the machine's load (report.cpp).
     // A clock of the calling thread's processor time that any thread can read;

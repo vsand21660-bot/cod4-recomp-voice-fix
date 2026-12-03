@@ -83,8 +83,9 @@ namespace
     // A stall: play was going and no world frame has come for a second, not
     // counting the app's pause (stall_watch.h). What the time went on is not
     // the renderer's to say, so every guest thread's wait and every thread's
-    // stack go to the log, once a stall, as
-    // `kill -USR2` gives them.
+    // stack go to the log, once a stall, as `kill -USR2` gives them: the
+    // waits at [w], the stacks at [I] (stack_dump_level.h), since a stall is
+    // no fault and a first visit's slow pipelines cause one on a Mali.
     std::atomic<int64_t> g_lastWorldUs{ -1 };
     std::atomic<bool> g_ending{ false };
     void WatchForStalls()

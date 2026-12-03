@@ -509,6 +509,13 @@ add_executable(processor-share-test
 target_include_directories(processor-share-test PRIVATE "${MW2_RUNTIME}")
 add_test(NAME processor-share COMMAND processor-share-test)
 
+# The level a stack dump is written at (runtime/stack_dump_level.h): a fault's
+# report and a hang's dump stay [E]; a stall's sample is [I].
+add_executable(stack-dump-level-test
+    "${CMAKE_CURRENT_SOURCE_DIR}/stack_dump_level_test.cpp")
+target_include_directories(stack-dump-level-test PRIVATE "${MW2_RUNTIME}")
+add_test(NAME stack-dump-level COMMAND stack-dump-level-test)
+
 # ---- progress read as unlocked, saved as earned -----------------------------
 # The rule of a value the menus read where it lives (runtime/unlock_raised.h):
 # raised between the title's reads and writes, the player's own to a script
