@@ -23,6 +23,29 @@ namespace gpu::detail
     // ---- command_processor.cpp
     // Executes `dwords` of the ring starting at `readIndex`.
     void ExecuteRing(uint32_t base, uint32_t readIndex, uint32_t mask, uint32_t dwords);
+    // The look-ahead, from inside a draw on the ring consumer's thread: the
+    // stream from the consumer's place to the ring's write pointer is read
+    // without being run, and each draw it holds is told to the renderer with
+    // the registers as the stream will have left them (vk::renderer::Foresee),
+    // so that a pipeline never built is compiled before the consumer reaches
+    // its draw. With `fresh` false, a reading the consumer has not yet passed
+    // the end of is carried on from there: only what the title has written
+    // since is read. `fresh` reads from the consumer's place again, for a draw
+    // the last reading did not foresee.
+    void LookAhead(bool fresh);
+    // What it has read so far, for the report: readings begun at the
+    // consumer's place and those carried on along the ring, the packets, draws
+    // and swaps in them, the calls that reached the bound on one call's work,
+    // and the fresh readings asked for at a place an earlier one had read past
+    // (a draw it read whose pipeline it did not name).
+    struct LookAheadCounts
+    {
+        uint64_t readings = 0, carriedOn = 0, packets = 0, draws = 0, swaps = 0, cutShort = 0, passed = 0;
+    };
+    LookAheadCounts LookAheadSoFar();
+    // Whether the consumer is at a place of the stream the look-ahead has
+    // read: a draw there that misses a pipeline was read and not named.
+    bool LookAheadReadHere();
     // A register the command stream may never have written: then the value the
     // CPU put in the aperture.
     uint32_t RegisterOrAperture(uint32_t index);
@@ -50,6 +73,11 @@ namespace gpu::detail
         uint32_t readIndex;
         uint32_t wptr;
         uint64_t elapsedMs;
+        // Of that, how long the consumer stood still for pipelines, the one
+        // it stands for now included, and for how many
+        // (vk::renderer::StoodForPipelines).
+        uint64_t pipelineMs;
+        uint64_t pipelines;
     };
     BatchStatus CurrentBatchStatus();
 

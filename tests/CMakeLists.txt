@@ -186,6 +186,16 @@ add_executable(miss-budget-test
 target_include_directories(miss-budget-test PRIVATE "${MW2_RUNTIME}/gpu/vulkan")
 add_test(NAME miss-budget COMMAND miss-budget-test)
 
+# ---- what a ring batch that has run for seconds is ----------------------------
+# The hang monitor's rule (runtime/gpu/batch_watch.h): a batch that took its
+# seconds standing still for a level's pipelines is not a hang, whatever stage
+# the consumer has reached when it is looked at; four seconds of anything else
+# is one.
+add_executable(batch-watch-test
+    "${CMAKE_CURRENT_SOURCE_DIR}/batch_watch_test.cpp")
+target_include_directories(batch-watch-test PRIVATE "${MW2_RUNTIME}/gpu")
+add_test(NAME batch-watch COMMAND batch-watch-test)
+
 # ---- how far the pipeline warm-up has got -----------------------------------
 # The shaders counter (runtime/gpu/vulkan/warmup_progress.h): done is never more
 # than the total, and reaches it however each pipeline came out (Discord C0137,

@@ -76,5 +76,10 @@ namespace vk::shaders
     Built Build(shader::Type type, const uint32_t* code, size_t words, bool scaled, VkFormat depthFormat,
                 uint32_t readBack = 0, bool untested = false);
     void Destroy(Built& built);
+    // What Build has taken so far, on every thread: the shaders it was asked
+    // for, the time translating them and the driver's time making their
+    // modules (microseconds). For the report's cost of a shader against a
+    // pipeline's. Any thread.
+    void BuildTimes(uint64_t& built, uint64_t& translateMicroseconds, uint64_t& moduleMicroseconds);
 }
 #endif
