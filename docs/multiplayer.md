@@ -132,7 +132,9 @@ sockets, ports -- and asks the service only for what a service does:
 The launcher's NETWORK screen writes it, with the server's address and
 password, to `.env`. Every build has every backend; a backend is a function
 that makes it (`online::MakeLan`), and `online::Get()` tries the chosen one's
-list in `service.cpp` and keeps the first whose `Start()` succeeds: `steam` is
+list in `service.cpp` and keeps the first whose `Start()` succeeds (the relay
+server's runs beside the title, which never waits for it: [When the network is
+slow or dead](#when-the-network-is-slow-or-dead)): `steam` is
 Steam and then lan, so a player whose Steam is not running plays over the local
 network instead, as another player (below). The log names the service. Only
 steam joins the Flatpak Steam's namespace at the start
@@ -219,8 +221,8 @@ the broadcasts without one, so none is taken.
 copy says Hello with its title id and protocol number
 ([Versions](#versions)), answers the
 relay's challenge with the token it was given, which every later packet
-carries, and gets its id, 48 bits; one that has none within five seconds does not start,
-and the title stays offline. "To all" is everyone on the relay with the same
+carries, and gets its id, 48 bits; one that has none within five seconds has not
+started, and the title is offline until a try has ([below](#when-the-network-is-slow-or-dead)). "To all" is everyone on the relay with the same
 title and protocol, and every
 packet goes through it, so nobody needs an open port and nobody learns another
 player's address. A thread says Alive every second, so a copy stays known while
@@ -268,6 +270,113 @@ join it with. Until 26 November 2026 the lobby's "Invite friends" invited
 every player the transport heard, which on the public relay were other
 people's copies too. A copy of before that date still announces its own
 private match to everyone on a relay, and is invited as before.
+
+### When the network is slow or dead
+
+The relay server's start is the one that needs the network, and it runs beside
+the title. `online::StartBeside()` (`runtime/online/service.cpp`) starts it on
+a thread of its own at the beginning of the run -- before the executable is
+read where nothing changes the working directory, after `install::Prepare` on
+a PC's player start, which does -- and the title starts when its own start-up
+is done, whether the service is up or not. On 4 December 2026 a Retroid Flip 2
+whose Wi-Fi was joined but carried nothing sat 40.0 s (Ghosts), 41.0 s (Black
+Ops III) and 57.4 s (Black Ops) at the step "online" of the start, with a black
+screen and then the launcher's "no picture yet": the one `getaddrinfo` of
+`mw3.yassin.app` (`Server::Resolve`) was made on the thread that starts the
+title, and the system's lookup has no timeout to set. It said "no such
+address", and only then did the title start, offline. Now:
+
+- The lookup is `online::Lookup` (`lookup.h`): one in flight at any time, on a
+  thread that nothing waits for at shutdown, with an answer that is given once.
+  It is never destroyed, so that a start that is waiting on the relay when the
+  process exits (the launcher's hand-over, `HalReturnToFirmware`, a bug check)
+  is stopped by the static destructor of its owner without touching an object
+  that is already gone. A try that has waited 15 s for it goes on beside the
+  title (the log says "the name lookup has not answered in N s"), and the next
+  try joins the lookup that is still out instead of starting another. An
+  address that comes late is kept for that try; a "no" that comes when nobody
+  waits for it any more is not, and the next try looks again.
+- `online::BackgroundStart` (`background_start.h`) tries again after 5 s, then
+  10, 20, 40 and every 60 s, for as long as the network may be what was wrong
+  (no address, no socket, no Welcome), counted from the end of the try that is
+  out: a try made on a dead network lasts as long as the system's lookup does,
+  up to 57 s on the Flip 2. It does not try again for what no waiting helps: no
+  Winsock, no `MW2_SERVER`, a password that is too long, a relay that refuses
+  the copy. The log says "the title is offline for now; the network service is
+  tried again in N s" and, when one comes up, "the network service came up N s
+  into the run".
+- How long the title waits for the start (`online::Settle()`, once the
+  renderer is up and just before the title's own code): **the first second of
+  the start, and no more, when the server's name has not been found by then**
+  -- the dead resolver of the incident, which therefore costs a title with a
+  PC's start about 0.3 s and a phone's about half a second (going by the Flip
+  2's logs; not measured on a phone yet). **When the name has been found, for
+  the end of the start's first try**: a network that works and is distant
+  (one Hello lost, a relay 400 ms away: 1.7 s in the loopback test) is a
+  start that is up when the title starts, as it was before, and not one that
+  comes later. That wait is bounded by the handshake's own limits -- the
+  Welcome within 5 s of the first Hello, the playlists within 5 s of the
+  Welcome -- and a second of margin: **at most 12 s into the run in the worst
+  case**, which is a relay whose name resolves and that answers the Hello and
+  then not the playlists; a relay that is down and whose name resolves holds
+  the title for the 5 s of the Welcome wait it always had (about 6 s into the
+  run). A first try that says no ends the wait at once. `MW2_DEBUG_ONLINE_WAIT_MS`
+  sets the first second (0 for no wait at all, 10 s at most).
+- Shutdown never waits for a lookup or a try that is out: `online::Stop()`
+  ends the wait between tries and the wait for the relay, the threads are
+  detached, and it is called on every way out of the run (the hand-over to
+  the launcher, an error return, the end).
+- Nothing on the start's own thread reads the process. The environment
+  (`MW2_SERVER`, `MW2_SERVER_PASSWORD`, `MW2_NAME`, `MW2_LAN_*`,
+  `MW2_DEBUG_DNS`), the saves folder, the profile there (`signin::First()`)
+  and the copy of the folder this is are read once, on the thread that starts
+  the run, after the working directory is settled and before Android's GPU
+  start can call `setenv`, and handed to the thread (`online::Inputs()`).
+
+**What a service that comes up after the title has started brings, and what it
+does not.** The sign-in, the online player ids and the stats file they select
+must not change under a title that is running, and no title has been tried
+with that. So `online::Live()` is asked once, when the title starts, and kept
+for the run (`online/arrival.h`, `LiveOnce`): a title that started without the
+network service is without Xbox LIVE for that run, **and Xbox LIVE needs the
+game started again once the network is back** -- it waits for the next start,
+which is what a start that failed meant before. The player's number is settled
+at the start in the same way: the profile's plus which copy of the save folder
+this is (`copy<N>.lock`), taken then and the same before the service is up and
+after, so a second copy of one folder is a second player from its first moment
+and its ids do not change when its service comes. What does come when the
+service does (`kernel::OnlineArrived`, `runtime/kernel/net.cpp`):
+
+- System Link over the relay, and the relay's lists.
+- The Ethernet link, for the titles whose link follows the service
+  (Modern Warfare 3's multiplayer, Advanced Warfare's, Black Ops III's, the
+  co-op of World at War and Black Ops): the link change is posted, and
+  `XNetGetEthernetLinkStatus` says up from then on. Not for the titles whose
+  link is always up, and not when `MW2_NET_LINK` forces it. A link notice that
+  nobody was listening for is told to the first listener the title makes
+  afterwards.
+- The lobbies the title made before the service was there -- a System Link
+  game, the matchmaking listing -- are advertised to it (`kernel::RepublishSessions`).
+
+The sign-in, the connection and the player's state are not posted
+(`LiveMayArriveLate()`, off for all eight titles; a title is released from it
+one by one once a phone run has shown that it takes a sign-in changing under
+it). The log says "xam: the title took the notice ..." once for each of the
+link, connection and sign-in notices the title takes, so that a run shows it.
+
+Until the service is up a title sees what it sees on a copy with no network:
+the link down where it follows the service, no address of its own, no relay,
+no other players; Xbox LIVE's and System Link's lists over the relay are
+empty and fill when the service is up (the lists, not the sign-in). The
+Android overlay's count of other copies reads 0; the guide says "Server:
+connecting"; the friends screen says that the network is not up yet and that
+Xbox LIVE needs the game started again once it is back; and the sign-in
+screen's reason (`online::WhyNotLive`) says plainly "the network is back, but
+this run started without it: Xbox LIVE needs the game started again", as does
+Black Ops III's Play Online text. `MW2_DEBUG_DNS=fail:<s>` (the lookup blocks
+`<s>` seconds and says no), `late:<s>` (blocks, then answers) and `hang`
+(never answers) put a dead resolver in the process for testing, on Windows
+and, from the game folder's `.env`, on a phone.
 
 ### Steam
 

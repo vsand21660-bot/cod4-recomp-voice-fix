@@ -17,8 +17,19 @@ namespace online
     public:
         virtual ~Transport() = default;
 
-        // Opens it, and logs why when it cannot.
+        // Opens it, and logs why when it cannot. It may wait on the network
+        // (the server's takes a name lookup and a handshake): the server's is
+        // called on a thread of its own, never the title's (service.cpp); lan's
+        // waits on nothing.
         virtual bool Open() = 0;
+        // From any thread: an Open that is waiting on the network ends now and
+        // says no, and a later one does the same. For a start that is going away.
+        virtual void Cancel() {}
+        // After an Open that said no: whether the network coming back could
+        // make it say yes, as with a name that did not answer or a server that
+        // did not reply. False for what the player has to change: no server
+        // set, a password the server refused.
+        virtual bool Retry() const { return false; }
         // "lan", "server": for the log.
         virtual const char* Name() const = 0;
         // Where the others reach this copy, stable for the run.
@@ -56,4 +67,10 @@ namespace online
     // The transports, each in its own file.
     std::unique_ptr<Transport> MakeLanTransport();
     std::unique_ptr<Transport> MakeServerTransport();
+
+    // The lookup the server transport makes of MW2_SERVER's host (lookup.h): the
+    // one object of the process, so that one lookup is out at a time, and with a
+    // resolver a test can replace (tests/online_server_test.cpp).
+    class Lookup;
+    Lookup& ServerLookup();
 }

@@ -72,6 +72,7 @@ namespace online
 {
     Service* Get() { return g_haveService ? &g_service : nullptr; }
     bool Live() { return g_live; }
+    uint64_t Account() { return g_first.id; }
     bool Trace() { return false; }
     // No lobby server here: the title-server enumerator lists nothing.
     namespace demonware

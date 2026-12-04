@@ -66,7 +66,7 @@ namespace
     uint64_t LocalAccount()
     {
         auto* service = online::Get();
-        return (service ? service->Account() : signin::First().id) & 0xFFFFFFFFFFFFull;
+        return (service ? service->Account() : online::Account()) & 0xFFFFFFFFFFFFull;
     }
     uint64_t LocalXuid() { return 0xE000000000000000ull | LocalAccount(); }
 
@@ -185,12 +185,22 @@ namespace
     // An invitation accepted before the title listens for Live -- as when the
     // console starts a game to take one up -- waits for its first listener.
     bool g_inviteUnheard = false;
+    // XN_LIVE_LINK_STATE_CHANGED and XN_SYS_SIGNINCHANGED: what the service's
+    // arrival may post (kernel::OnlineArrived).
+    constexpr uint32_t kLinkStateChanged = 0x02000003, kSignInChangedNotice = 0x0000000A;
+    bool g_linkUnheard = false;   // the link came up and nobody was listening
 }
 
 void kernel::PostNotification(uint32_t id, uint32_t param)
 {
     std::lock_guard g(g_listenersLock);
     PostLocked(id, param);
+}
+
+void kernel::PostLinkArrived()
+{
+    std::lock_guard g(g_listenersLock);
+    g_linkUnheard = !PostLocked(kLinkStateChanged, 1);
 }
 
 // (areas, version)
@@ -212,6 +222,13 @@ PPC_FUNC(__imp__XamNotifyCreateListener)
             listener->waiting.emplace_back(XN_LIVE_INVITE_ACCEPTED, 0);
             g_inviteUnheard = false;
         }
+        // A link that came up when nobody was listening is told to the first
+        // that does, as an invitation is.
+        if (g_linkUnheard && (listener->areas & AreaOf(kLinkStateChanged)))
+        {
+            listener->waiting.emplace_back(kLinkStateChanged, 1);
+            g_linkUnheard = false;
+        }
     }
     ctx.r3.u64 = InsertHandle(listener);
 }
@@ -232,6 +249,17 @@ PPC_FUNC(__imp__XNotifyGetNext)
     {
         if (only && it->first != only) continue;
         if (it->first == XN_LIVE_INVITE_ACCEPTED) LOGI("xam: the title heard of the accepted invitation");
+        if (it->first == kLinkStateChanged || it->first == XN_LIVE_CONNECTIONCHANGED || it->first == kSignInChangedNotice)
+        {
+            // One line for each kind, so that a run shows whether the title took
+            // what the service's arrival posted.
+            static std::atomic<unsigned> said{ 0 };
+            const unsigned bit = it->first == kLinkStateChanged ? 1u : it->first == XN_LIVE_CONNECTIONCHANGED ? 2u : 4u;
+            if (!(said.fetch_or(bit) & bit))
+                LOGI("xam: the title took the notice %08x (%s), parameter %08x", it->first,
+                     bit == 1 ? "the link changed" : bit == 2 ? "the Xbox LIVE connection changed" : "who is signed in changed",
+                     it->second);
+        }
         if (id) *id = it->first;
         if (param) *param = it->second;
         listener->waiting.erase(it);
@@ -354,11 +382,20 @@ namespace
         "connection and start the game again. Without it choose FIND LAN GAME, which lists the games "
         "hosted on the network chosen in the port's settings.";
     static_assert(sizeof kPlayOnlineText <= T_LIVE_ERROR_ROOM);
+    // The network was chosen and had not answered when the title started: this
+    // run has no Xbox LIVE, and says so even when the network is back. Shorter
+    // than the text above, so it fits wherever that does.
+    constexpr char kPlayOnlineLateText[] =
+        "Play Online needs the port's online server, which this run started without: check the connection "
+        "and start the game again. Until then choose FIND LAN GAME, which lists the games hosted on the network.";
+    static_assert(sizeof kPlayOnlineLateText <= T_LIVE_ERROR_ROOM);
 
     bool SayPlayOnlineIsShut(uint32_t flags)
     {
         if (!(flags & kSigninOnlineOnly) || online::Live()) return false;
-        std::memcpy(GuestPtr<char>(T_DATA_LiveErrorText), kPlayOnlineText, sizeof kPlayOnlineText);
+        const bool late = online::StartedWithoutService() || online::Status() == online::Progress::Starting;
+        const char* text = late ? kPlayOnlineLateText : kPlayOnlineText;
+        std::memcpy(GuestPtr<char>(T_DATA_LiveErrorText), text, late ? sizeof kPlayOnlineLateText : sizeof kPlayOnlineText);
         *GuestPtr<uint8_t>(T_DATA_LiveErrorPending) = 1;
         LOGI("online: Play Online was chosen; the title says where the other players are (Find LAN Game)");
         return true;
@@ -1842,4 +1879,14 @@ PPC_FUNC(__imp__ExGetXConfigSetting)
     }
     if (auto* out = GuestPtr<be16>(ctx.r7.u32)) *out = uint16_t(width);
     ctx.r3.u64 = X_ERROR_SUCCESS;
+}
+
+void kernel::RepublishSessions()
+{
+    // The three that tell the service what the title's sessions are (above):
+    // until the service was up each returned at once, and nothing else tells
+    // it again. A lobby made on a dead network is advertised when it is back.
+    PublishHosted();
+    PublishListing();
+    PublishJoinable();
 }
