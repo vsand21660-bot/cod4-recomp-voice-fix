@@ -108,7 +108,8 @@ class ConsoleBoxTest {
             assertTrue("${folder.name} has no console_hint_no_cheats", found != null)
             val hint = found!!.groupValues[1]
             assertFalse("${folder.name}: $hint", hint.contains("god") || hint.contains("give"))
-            assertTrue("${folder.name}: $hint", hint.contains("cg_fov 85") && hint.contains("cg_drawFPS 1"))
+            assertTrue("${folder.name}: $hint", hint.contains("cg_fov 85"))
+            assertFalse("${folder.name}: $hint", hint.contains("cg_drawFPS"))
             seen++
         }
         assertEquals(14, seen)

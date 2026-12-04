@@ -773,8 +773,8 @@
     <string name="hud_lan">로컬 네트워크에서 감지된 플레이어: %1$d명</string>
     <string name="console_title">콘솔 명령어</string>
     <string name="console_run">실행</string>
-    <string name="console_hint">예: god, give all, cg_fov 85, cg_drawFPS 1…</string>
-    <string name="console_hint_no_cheats">예: cg_fov 85, cg_drawFPS 1…</string>
+    <string name="console_hint">예: god, give all, cg_fov 85…</string>
+    <string name="console_hint_no_cheats">예: cg_fov 85…</string>
     <string name="console_fov_wide">넓은 시야 (85°)</string>
     <string name="console_fov_default">기본 시야 (65°)</string>
     <string name="console_show_fps">FPS 표시</string>

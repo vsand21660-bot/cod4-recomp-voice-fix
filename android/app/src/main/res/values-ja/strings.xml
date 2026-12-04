@@ -773,8 +773,8 @@
     <string name="hud_lan">ローカルネットワーク上のプレイヤー: %1$d</string>
     <string name="console_title">コンソールコマンド</string>
     <string name="console_run">実行</string>
-    <string name="console_hint">例：god、give all、cg_fov 85、cg_drawFPS 1…</string>
-    <string name="console_hint_no_cheats">例：cg_fov 85、cg_drawFPS 1…</string>
+    <string name="console_hint">例：god、give all、cg_fov 85…</string>
+    <string name="console_hint_no_cheats">例：cg_fov 85…</string>
     <string name="console_fov_wide">広い視野（85°）</string>
     <string name="console_fov_default">標準の視野（65°）</string>
     <string name="console_show_fps">FPSを表示</string>

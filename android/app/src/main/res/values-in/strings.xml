@@ -773,8 +773,8 @@
     <string name="hud_lan">Pemain terdeteksi di jaringan lokal: %1$d</string>
     <string name="console_title">Perintah konsol</string>
     <string name="console_run">Jalankan</string>
-    <string name="console_hint">mis. god, give all, cg_fov 85, cg_drawFPS 1…</string>
-    <string name="console_hint_no_cheats">mis. cg_fov 85, cg_drawFPS 1…</string>
+    <string name="console_hint">mis. god, give all, cg_fov 85…</string>
+    <string name="console_hint_no_cheats">mis. cg_fov 85…</string>
     <string name="console_fov_wide">Pandangan lebar (85°)</string>
     <string name="console_fov_default">Pandangan default (65°)</string>
     <string name="console_show_fps">Tampilkan FPS</string>

@@ -778,8 +778,8 @@
     <string name="hud_lan">اللاعبون المرصودون على الشبكة المحلية: %1$d</string>
     <string name="console_title">أمر وحدة التحكم</string>
     <string name="console_run">تشغيل</string>
-    <string name="console_hint">مثال: god، give all، cg_fov 85، cg_drawFPS 1…</string>
-    <string name="console_hint_no_cheats">مثال: cg_fov 85، cg_drawFPS 1…</string>
+    <string name="console_hint">مثال: god، give all، cg_fov 85…</string>
+    <string name="console_hint_no_cheats">مثال: cg_fov 85…</string>
     <string name="console_fov_wide">رؤية واسعة (85°)</string>
     <string name="console_fov_default">الرؤية الافتراضية (65°)</string>
     <string name="console_show_fps">إظهار FPS</string>

@@ -773,8 +773,8 @@
     <string name="hud_lan">局域网中发现的玩家：%1$d</string>
     <string name="console_title">控制台命令</string>
     <string name="console_run">运行</string>
-    <string name="console_hint">例如 god、give all、cg_fov 85、cg_drawFPS 1…</string>
-    <string name="console_hint_no_cheats">例如 cg_fov 85、cg_drawFPS 1…</string>
+    <string name="console_hint">例如 god、give all、cg_fov 85…</string>
+    <string name="console_hint_no_cheats">例如 cg_fov 85…</string>
     <string name="console_fov_wide">广视角（85°）</string>
     <string name="console_fov_default">默认视角（65°）</string>
     <string name="console_show_fps">显示 FPS</string>
