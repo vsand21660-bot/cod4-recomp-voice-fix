@@ -99,9 +99,15 @@ internal object ConsoleBox {
         }
     }
 
-    /** The box's example line: the one that names `god` and `give all` only where those are entries. */
-    fun hint(game: Game, multiplayer: Boolean): Int =
-        if (hasCheatCommands(game, multiplayer)) R.string.console_hint else R.string.console_hint_no_cheats
+    /**
+     * The box's example line: the one that names `god` and `give all` only where those are entries. Black Ops III
+     * takes neither those nor `cg_fov` (no cheat entries, no field of view entries), so it has no example: 0.
+     */
+    fun hint(game: Game, multiplayer: Boolean): Int = when {
+        game == Game.BO3 -> 0
+        hasCheatCommands(game, multiplayer) -> R.string.console_hint
+        else -> R.string.console_hint_no_cheats
+    }
 
     /** This app's title. */
     fun game(): Game = when {

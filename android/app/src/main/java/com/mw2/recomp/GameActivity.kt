@@ -1249,7 +1249,7 @@ class GameActivity : AppCompatActivity(), NativeListener {
         }
 
         val input = EditText(this).apply {
-            hint = getString(ConsoleBox.hint(ConsoleBox.game(), isMultiplayer))
+            ConsoleBox.hint(ConsoleBox.game(), isMultiplayer).takeIf { it != 0 }?.let { hint = getString(it) }
             setTextColor(Color.WHITE)
             setHintTextColor(Color.GRAY)
             setPadding(pad(12), pad(10), pad(12), pad(10))

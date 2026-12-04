@@ -32,7 +32,9 @@ class ConsoleBoxTest {
         // The reports of C0301 and seven more: God mode and All weapons that do nothing.
         for (game in listOf(Game.BO3, Game.AW, Game.GHOSTS, Game.MW3)) for (multiplayer in listOf(false, true)) {
             assertTrue("$game $multiplayer", chips(game, multiplayer).none { it in cheats })
-            assertEquals("$game $multiplayer", R.string.console_hint_no_cheats, ConsoleBox.hint(game, multiplayer))
+            // Black Ops III has no example line at all: it takes neither the cheats nor cg_fov.
+            val line = if (game == Game.BO3) 0 else R.string.console_hint_no_cheats
+            assertEquals("$game $multiplayer", line, ConsoleBox.hint(game, multiplayer))
         }
     }
 
