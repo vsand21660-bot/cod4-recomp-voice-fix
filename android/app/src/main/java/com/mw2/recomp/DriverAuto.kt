@@ -8,6 +8,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
+import kotlin.concurrent.thread
 
 /**
  * Files fetched for the driver screen: the catalog, a driver the catalog
@@ -23,6 +24,8 @@ object DriverFetch {
         val url = URL(address)
         val beside = BuildConfig.DEBUG && url.host == "127.0.0.1"
         if (url.protocol != "https" && !beside) throw IOException("not an https address")
+        // The name is looked up here, and given up on after a while: the connection's own timeouts begin once it has an address.
+        NameLookup.resolve(url.host)
         val connection = url.openConnection() as HttpURLConnection
         connection.connectTimeout = 20_000
         connection.readTimeout = 30_000
@@ -129,6 +132,7 @@ object DriverAuto {
     private const val CATALOG_ASSET = "drivers/catalog.json"
     private const val CATALOG_FILE = "driver-catalog.json"
     private const val CATALOG_EVERY_MS = 24L * 60 * 60 * 1000
+    private const val CATALOG_WAIT_MS = 3_000L
     private val lock = Any()
     private const val NOT_STARTED = DriverSelfTest.NOT_STARTED
 
@@ -149,7 +153,9 @@ object DriverAuto {
 
     /**
      * Asks the project's release for a newer catalog, once a day at the
-     * most. Blocks; a failure leaves what there is.
+     * most. Blocks, for as long as the network takes (the name lookup for at
+     * most NameLookup.WITHIN_MS, the connection's own timeouts after it); a
+     * failure leaves what there is.
      */
     fun refreshCatalog(context: Context, prefs: Prefs, now: Long = System.currentTimeMillis(), force: Boolean = false) {
         if (BuildConfig.DRIVER_CATALOG_URL.isEmpty()) return
@@ -159,13 +165,24 @@ object DriverAuto {
             val text = DriverFetch.catalogText(BuildConfig.DRIVER_CATALOG_URL)
             val fetched = DriverCatalog.parse(text) ?: throw IOException("not a catalog this app reads")
             if (fetched.version > catalog(context).version) {
-                File(context.filesDir, CATALOG_FILE).writeText(text)
+                // Whole or not at all: the pass reads this file while the fetch, on a thread of its own, may still be at it.
+                val file = File(context.filesDir, CATALOG_FILE)
+                val partial = File(file.path + ".part")
+                partial.writeText(text)
+                if (!partial.renameTo(file)) {
+                    partial.delete()
+                    throw IOException("the catalog could not be kept")
+                }
                 log(context, "catalog ${fetched.version} fetched (${fetched.drivers.size} drivers)")
             }
         } catch (error: Exception) {
             log(context, "the catalog could not be fetched: ${error.message}")
         }
     }
+
+    /** [refreshCatalog] on a thread of its own, for a pass that must not wait for the network (run). */
+    private fun refreshCatalogBeside(context: Context, prefs: Prefs): Thread =
+        thread(name = "catalog-refresh", isDaemon = true) { refreshCatalog(context, prefs) }
 
     fun metered(context: Context): Boolean =
         (context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).isActiveNetworkMetered
@@ -298,7 +315,11 @@ object DriverAuto {
      */
     fun run(context: Context, prefs: Prefs, allowMetered: Boolean = false, force: Boolean = false): Outcome = synchronized(lock) {
         val app = context.applicationContext
-        refreshCatalog(app, prefs)
+        // The catalog is asked for beside this pass and waited for a moment: a network that answers does so in a
+        // fraction of a second, so the first start still chooses with the newest list, and one that does not (a Wi-Fi
+        // that carries nothing: the name lookup alone ran 40 to 57 seconds on a phone) holds the start no longer than
+        // CATALOG_WAIT_MS. What arrives after that is used from the next pass: key() has the catalog's version.
+        refreshCatalogBeside(app, prefs).join(CATALOG_WAIT_MS)
         val catalog = catalog(app)
         val text = gpuText(app)
         val gpu = Gpu.parse(text)
@@ -334,16 +355,24 @@ object DriverAuto {
         log(app, "ranked: " + ranked.joinToString(", ") { "${it.id} (${it.score}${if (it.knownGood) ", known good" else ""})" }.ifEmpty { "nothing" })
         var wants: DriverCatalog.Entry? = null
         var unfinished = false
+        var networkDown = false
         var firstFailure: String? = null
         for (choice in ranked) {
             val entry = choice.entry
             val driver = if (entry == null) null else try {
                 val unpacked = DriverStore(app).ofCatalog(entry, prefs)
                 val carried = entry.asset.isNotEmpty() && carries(app, entry)
-                if (unpacked == null && !carried && metered(app) && !allowMetered) {
+                val download = unpacked == null && !carried
+                if (download && metered(app) && !allowMetered) {
                     // Not fetched without leave: the next choice serves until the player answers.
                     if (wants == null) wants = entry
                     log(app, "${entry.id} is a download and the phone is on a metered network: the player is asked")
+                    continue
+                }
+                if (download && networkDown) {
+                    // A fetch of this pass found the network not answering: the ones after it are not each made to wait.
+                    log(app, "${entry.id} is a download and the network is not answering: not asked again in this pass")
+                    unfinished = true
                     continue
                 }
                 install(app, prefs, entry)
@@ -351,6 +380,7 @@ object DriverAuto {
                 log(app, "${entry.id} could not be made ready: ${error.message}")
                 // A file that is not the catalog's is never tried again; no network is.
                 if (error is HashMismatch) prefs.noteDriverVerdict(entry.id, "fail: ${error.message}") else unfinished = true
+                if (NameLookup.down(error)) networkDown = true
                 continue
             }
             val result = test(app, prefs, driver, choice.id)

@@ -123,6 +123,9 @@ namespace
             return true;
         }
 
+        void Cancel() override { transport_->Cancel(); }
+        bool Retry() override { return transport_->Retry(); }
+
         uint64_t LocalId() override { return transport_->LocalId(); }
         uint64_t Account() override { return account_; }
         std::string LocalName() override { return name_; }

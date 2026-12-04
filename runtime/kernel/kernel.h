@@ -107,6 +107,13 @@ namespace kernel
 
     // XNotify: queues a notification for every listener that asked for its area.
     void PostNotification(uint32_t id, uint32_t param);
+    // The online service came up after the title may have asked for it (the
+    // relay server's start runs beside the title, online/service.cpp): what the
+    // console tells a title whose network comes up -- the link, the Xbox LIVE
+    // connection and the signed-in player's state changed -- is posted to every
+    // listener, and what the kernel answers the title is already the new state
+    // (nothing of it is latched). Any thread.
+    void OnlineArrived();
     // An accepted Xbox LIVE invitation: XInviteGetAcceptedInfo reports it from
     // here on, and the title is told it arrived.
     void AcceptInvite(uint64_t inviterAccount, const uint8_t* session60, bool fromInvite);

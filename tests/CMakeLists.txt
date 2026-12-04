@@ -447,6 +447,48 @@ add_executable(copy-lock-test
 target_include_directories(copy-lock-test PRIVATE "${MW2_RUNTIME}")
 add_test(NAME copy-lock COMMAND copy-lock-test)
 
+# ---- a network that does not answer never holds the title ---------------------
+# The relay server's start runs beside the title (runtime/online/service.cpp): a
+# phone with a Wi-Fi that carried nothing sat 40 to 57 seconds in the one name
+# lookup of the start, with a black screen, because the lookup was made on the
+# thread that starts the game. Three checks, each with the resolver, the tries
+# or the relay under the test's hand:
+#   online-lookup: the lookup (lookup.h): answers at once and late, fails,
+#     blocks; one in flight whatever the askers; gone in a moment with the
+#     resolver out.
+#   online-start: the retrying start (background_start.h): not delayed whether
+#     the try blocks, fails, works late or works at once; waits that double and
+#     are never a loop; the owner returns at once with a try blocked.
+#   online-server: the transport (server.cpp) against a relay of the test's on
+#     the loopback: welcomed, a name that answers late, fails or does not come
+#     back, a relay that refuses or says nothing, Cancel.
+find_package(Threads REQUIRED)
+add_executable(online-lookup-test
+    "${CMAKE_CURRENT_SOURCE_DIR}/online_lookup_test.cpp")
+target_include_directories(online-lookup-test PRIVATE "${MW2_RUNTIME}")
+target_link_libraries(online-lookup-test PRIVATE Threads::Threads)
+if(WIN32)
+    target_link_libraries(online-lookup-test PRIVATE ws2_32)
+endif()
+add_test(NAME online-lookup COMMAND online-lookup-test)
+set_tests_properties(online-lookup PROPERTIES TIMEOUT 60)
+add_executable(online-start-test
+    "${CMAKE_CURRENT_SOURCE_DIR}/online_start_test.cpp")
+target_include_directories(online-start-test PRIVATE "${MW2_RUNTIME}")
+target_link_libraries(online-start-test PRIVATE Threads::Threads)
+add_test(NAME online-start COMMAND online-start-test)
+set_tests_properties(online-start PROPERTIES TIMEOUT 60)
+add_executable(online-server-test
+    "${CMAKE_CURRENT_SOURCE_DIR}/online_server_test.cpp"
+    "${MW2_RUNTIME}/online/server.cpp")
+target_include_directories(online-server-test PRIVATE "${MW2_RUNTIME}" "${CMAKE_CURRENT_SOURCE_DIR}/.." "${CMAKE_CURRENT_SOURCE_DIR}/stubs")
+target_link_libraries(online-server-test PRIVATE Threads::Threads)
+if(WIN32)
+    target_link_libraries(online-server-test PRIVATE ws2_32)
+endif()
+add_test(NAME online-server COMMAND online-server-test)
+set_tests_properties(online-server PROPERTIES TIMEOUT 60)
+
 # ---- whose a slot is, in a match with bots ----------------------------------
 # The test the title's own kick is overruled by (runtime/bot_slot.h, bots.cpp):
 # Call of Duty 4's script kicks a client with no stats in an online game, which

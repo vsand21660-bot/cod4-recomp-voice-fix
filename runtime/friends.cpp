@@ -71,11 +71,15 @@ void friends::Ask()
     g_focus = 0;
     g_message.clear();
     g_service = service && service->Friends(g_list) ? service : nullptr;
-    if (!g_service)
+    const bool starting = !g_service && online::Status() == online::Progress::Starting;
+    if (starting)
+        g_message = { "The network is not up yet:", "the server has not answered.", "Try again in a moment." };
+    else if (!g_service)
         g_message = { "Inviting players needs a network:", "LAN, SERVER or STEAM", "in the launcher's NETWORK." };
     g_open = true;
     g_version++;
-    LOGI("friends: the screen opens%s", g_service ? "" : ", with a message: there is no network");
+    LOGI("friends: the screen opens%s", g_service ? "" : starting ? ", with a message: the network is not up yet"
+                                                                  : ", with a message: there is no network");
 }
 
 bool friends::Input(uint32_t user, uint16_t buttons)

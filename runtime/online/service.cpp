@@ -1,5 +1,7 @@
 #include "service.h"
+#include "background_start.h"
 #include "../console.h"
+#include "../diagnostics.h"
 #include "../env.h"
 #include "../kernel/kernel.h"
 #include "../log.h"
@@ -9,6 +11,8 @@
 #include <atomic>
 #include <chrono>
 #include <cstring>
+#include <memory>
+#include <mutex>
 
 namespace
 {
@@ -52,41 +56,198 @@ bool online::EnterServiceNamespace(int& exitCode)
 
 namespace
 {
-    const char* g_name = nullptr;   // the backend that started
+    using Clock = std::chrono::steady_clock;
+
+    std::atomic<const char*> g_name{ nullptr };   // the backend that started
     std::atomic<online::Service*> g_started{ nullptr };
+    std::atomic<online::Progress> g_progress{ online::Progress::None };
+    std::once_flag g_begun;
+    Clock::time_point g_beganAt;
+    std::atomic<bool> g_titleStarted{ false };
+
+    // What publishing and stopping take turns at: a service that came up as
+    // the run ended is not kept, and nobody is told of it.
+    std::mutex g_publishLock;
+    bool g_stopping = false;
+    std::shared_ptr<online::Service> g_service;   // what g_started points at
+    // The relay server's start, while it goes on beside the title.
+    std::unique_ptr<online::BackgroundStart> g_beside;
+
+    double SinceBegan() { return std::chrono::duration<double>(Clock::now() - g_beganAt).count(); }
+
+    // The service came up: Get() has it from here. `beside`: it came up on the
+    // start's own thread, which the title may have outrun, so the kernel is
+    // told to tell the title.
+    void Publish(std::shared_ptr<online::Service> service, const char* name, bool beside)
+    {
+        {
+            std::lock_guard lock(g_publishLock);
+            if (g_stopping) return;
+            g_service = std::move(service);
+            g_name.store(name, std::memory_order_relaxed);
+            g_started.store(g_service.get(), std::memory_order_release);
+            g_progress.store(online::Progress::Up, std::memory_order_release);
+            LOGI("online: the service is %s", name);
+        }
+        // A title that has not started asks for the state when it does, and
+        // finds this one; one that has may have asked already.
+        if (!beside || !g_titleStarted.load())
+        {
+            if (beside) LOGI("online: the network service came up %.1f s into the run, before the title started", SinceBegan());
+            return;
+        }
+        LOGI("online: the network service came up %.1f s into the run, after the title had started: it is told", SinceBegan());
+        kernel::OnlineArrived();
+    }
+
+    // What a try of the relay server's start hands the thread that is trying
+    // it, so that Stop reaches a Start that is waiting on the network.
+    struct Trying
+    {
+        std::mutex lock;
+        std::shared_ptr<online::Service> service;
+        void Cancel()
+        {
+            std::lock_guard guard(lock);
+            if (service) service->Cancel();
+        }
+    };
+
+    online::Attempt TryServer(Trying& trying, const Backend& backend, const std::atomic<bool>& stop,
+                              std::chrono::milliseconds retryIn)
+    {
+        std::shared_ptr<online::Service> made = backend.make();
+        {
+            std::lock_guard guard(trying.lock);
+            if (stop) return online::Attempt::Later;
+            trying.service = made;
+        }
+        const bool up = made->Start();
+        {
+            std::lock_guard guard(trying.lock);
+            trying.service.reset();
+        }
+        if (stop) return online::Attempt::Later;   // the run is ending
+        if (up)
+        {
+            Publish(std::move(made), backend.name, true);
+            return online::Attempt::Up;
+        }
+        LOGW("online: %s did not start", backend.name);
+        if (made->Retry())
+        {
+            LOGW("online: the title is offline for now; the network service is tried again in %lld s",
+                 static_cast<long long>(std::chrono::duration_cast<std::chrono::seconds>(retryIn).count()));
+            return online::Attempt::Later;
+        }
+        LOGW("online: no service started; the title stays offline");
+        g_progress.store(online::Progress::Failed, std::memory_order_release);
+        return online::Attempt::Never;
+    }
+
+    // The relay server, beside the title: its lookup and its handshake take as
+    // long as the network does, and the title's start was held for all of it.
+    void StartServerBeside(const Backend& backend)
+    {
+        g_progress.store(online::Progress::Starting, std::memory_order_release);
+        const char* where = env::Text("MW2_SERVER");
+        LOGI("online: server %s is looked up and joined beside the title, which does not wait for it", where ? where : "(none set)");
+        auto trying = std::make_shared<Trying>();
+        g_beside = std::make_unique<online::BackgroundStart>(
+            [trying, backend](const std::atomic<bool>& stop, std::chrono::milliseconds retryIn) {
+                return TryServer(*trying, backend, stop, retryIn);
+            },
+            online::Pace{}, [trying] { trying->Cancel(); });
+    }
+}
+
+void online::Begin()
+{
+    std::call_once(g_begun, [] {
+        g_beganAt = Clock::now();
+        const Backend* const chosen = Chosen();
+        if (!chosen->make)
+        {
+            LOGI("online: no network chosen; system link stays on this machine");
+            return;
+        }
+        if (chosen == kServer)
+        {
+            StartServerBeside(*chosen);
+            return;
+        }
+        // Steam and lan are where they were: before anything else runs, on
+        // this thread, as Steam reads the app id from the environment the
+        // service sets.
+        g_progress.store(Progress::Starting, std::memory_order_release);
+        for (const Backend* backend = chosen; backend->make; backend++)
+        {
+            std::shared_ptr<Service> made = backend->make();
+            if (made->Start())
+            {
+                Publish(std::move(made), backend->name, false);
+                return;
+            }
+            LOGW("online: %s did not start", backend->name);
+        }
+        LOGW("online: no service started; the title stays offline");
+        g_progress.store(Progress::Failed, std::memory_order_release);
+    });
+}
+
+void online::StartBeside()
+{
+    if (Chosen() == kServer) Begin();
+}
+
+void online::Settle()
+{
+    const BackgroundStart* start = g_beside.get();
+    if (start && start->state() == BackgroundStart::State::Starting)
+    {
+        // A network that answers does so in a fraction of a second (0.3 s on a
+        // phone's Wi-Fi), so the title waits for what is left of the first
+        // second of the start, and the start has had the executable's reading
+        // and the renderer's coming up to run beside: on a PC nothing is left
+        // to wait for. A network that does not answer holds the title for no
+        // more than that.
+        const auto limit = std::chrono::milliseconds(int64_t(diag::Number("MW2_DEBUG_ONLINE_WAIT_MS", 1000)));
+        const bool settled = limit.count() > 0 && start->Settle(start->began() + limit);
+        const double waited = SinceBegan();
+        if (settled)
+            LOGI("online: the title waited for the network service until %.1f s into the run", waited);
+        else
+            LOGW("online: the network service has not come up %.1f s into the run; the title starts offline and goes online when it does", waited);
+    }
+    // From here a service that comes up is news to the title (Publish).
+    g_titleStarted.store(true);
+}
+
+void online::Stop()
+{
+    std::lock_guard lock(g_publishLock);
+    g_stopping = true;
+    if (g_beside) g_beside->Stop();
 }
 
 online::Service* online::Get()
 {
-    static Service* const service = [] {
-        static std::unique_ptr<Service> made;
-        const Backend* const chosen = Chosen();
-        for (const Backend* backend = chosen; backend->make; backend++)
-        {
-            made = backend->make();
-            if (made->Start())
-            {
-                LOGI("online: the service is %s", backend->name);
-                g_name = backend->name;
-                g_started.store(made.get(), std::memory_order_release);
-                return made.get();
-            }
-            made.reset();
-            LOGW("online: %s did not start", backend->name);
-        }
-        if (chosen->make) LOGW("online: no service started; the title stays offline");
-        else LOGI("online: no network chosen; system link stays on this machine");
-        return static_cast<Service*>(nullptr);
-    }();
-    return service;
+    Begin();
+    return Started();
 }
 
 online::Service* online::Started() { return g_started.load(std::memory_order_acquire); }
 
 const char* online::Name()
 {
-    Get();
-    return g_name;
+    Begin();
+    return g_name.load(std::memory_order_relaxed);
+}
+
+online::Progress online::Status()
+{
+    Begin();
+    return g_progress.load(std::memory_order_acquire);
 }
 
 // MW3's multiplayer is signed in to Live on a relay ("server"), where its
@@ -101,16 +262,17 @@ const char* online::Name()
 // (demonware.cpp), and Play Local in its menu still leads to Find LAN Game.
 bool online::Live()
 {
-    static const bool live = [] {
-        auto* service = Get();
+    // Not latched: with the relay server the service comes up after the title
+    // may have asked, and Live is then false until it does.
+    auto* service = Get();
+    if (!service) return false;
 #if defined(MW3_TITLE_MP) || defined(AW_TITLE_MP) || defined(BO3_TITLE)
-        const bool wanted = env::Text("MW2_LIVE") ? env::Flag("MW2_LIVE")
-                                                  : g_name && std::strcmp(g_name, "server") == 0;
-        if (!wanted) return false;
+    static const bool asked = env::Text("MW2_LIVE") != nullptr, forced = env::Flag("MW2_LIVE");
+    const char* name = g_name.load(std::memory_order_relaxed);
+    const bool wanted = asked ? forced : name && std::strcmp(name, "server") == 0;
+    if (!wanted) return false;
 #endif
-        return service && service->Lobbies();
-    }();
-    return live;
+    return service->Lobbies();
 }
 
 std::string online::WhyNotLive()
@@ -120,10 +282,20 @@ std::string online::WhyNotLive()
         return "Xbox LIVE is not carried for this game on\n"
                "this network. Other players are found\n"
                "under SYSTEM LINK (FIND LAN GAME).";
-    if (Chosen() != kNone)
+    switch (Status())
+    {
+    case Progress::Starting:
+        return "The network is not up yet: the server has\n"
+               "not answered, so this run is offline for now.\n"
+               "It goes online by itself when the server\n"
+               "answers. Check the connection if it does not.";
+    case Progress::Failed:
         return "The network did not start, so this run is\n"
                "offline. Check the connection and the\n"
                "server's address, then start the game again.";
+    default:
+        break;
+    }
     return "This run has no network, so it cannot go\n"
            "online. Multiplayer, and the Zombies and\n"
            "co-op of World at War and Black Ops: choose\n"

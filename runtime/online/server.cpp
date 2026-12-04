@@ -7,7 +7,12 @@
 //
 // The relay challenges a copy's first Hello with a token, and gives it its id
 // when it says Hello again with it (relay/protocol.h); a copy that cannot get
-// one in kAnswerWithin does not start, and the title stays offline. The Hello
+// one in kAnswerWithin does not start, and is tried again a few seconds later,
+// the title staying offline until one does. None of this is the title's to wait
+// for: Open runs on the start's own thread (service.cpp), and the name of the
+// server is looked up on one of its own (lookup.h), so a resolver that takes
+// as long as the system's does with no network (40 to 57 seconds on a phone)
+// holds back neither the title nor the shutdown. The Hello
 // says which game the copy is and its protocol number (online::TitleId,
 // NetworkVersion): the relay keeps copies that differ in either apart, so
 // "everyone" is everyone this copy could play with. A thread says Alive once
@@ -22,7 +27,9 @@
 // it, so the round trip between two players is the sum of their two ways. The
 // playlists are fetched once, before the title can ask for them.
 #include "transport.h"
+#include "lookup.h"
 #include "udp.h"
+#include "../diagnostics.h"
 #include "../env.h"
 #include "../log.h"
 #include "../../relay/protocol.h"
@@ -53,6 +60,48 @@ namespace
     constexpr auto kSearchAgainAfter = std::chrono::seconds(1);
     constexpr auto kSearchWithin = std::chrono::seconds(3);
     constexpr int kWithdrawals = 3;
+    // How long a start waits for the name lookup before it says so and tries
+    // again; the lookup itself goes on, and the try joins it. A lookup that is
+    // merely slow (a congested link) is waited for, one that hangs is not
+    // waited for beyond this.
+    constexpr auto kLookupWithin = std::chrono::seconds(15);
+
+    // MW2_SERVER's host and port as the system's resolver has them: the first
+    // IPv4 address of the host.
+    bool SystemResolver(const std::string& host, const std::string& port, sockaddr_in& out)
+    {
+        addrinfo hints{};
+        hints.ai_family = AF_INET;
+        hints.ai_socktype = SOCK_DGRAM;
+        addrinfo* found = nullptr;
+        if (getaddrinfo(host.c_str(), port.c_str(), &hints, &found) != 0 || !found) return false;
+        std::memcpy(&out, found->ai_addr, sizeof out);
+        freeaddrinfo(found);
+        return true;
+    }
+
+    // MW2_DEBUG_DNS=fail:<seconds> | late:<seconds> | hang (diagnostics
+    // builds): a resolver that behaves as a phone's does when its Wi-Fi is up
+    // and carries nothing. fail blocks that long and then says no, as
+    // Android's did after 40 to 57 seconds; late blocks and then looks the
+    // name up for real; hang never comes back. For seeing the title start
+    // with a lookup that does not answer, on a machine whose network works
+    // and which nobody changes the settings of.
+    online::Resolver MakeResolver()
+    {
+        const char* mode = diag::Text("MW2_DEBUG_DNS");
+        if (!mode) return SystemResolver;
+        const char* colon = std::strchr(mode, ':');
+        const double seconds = colon ? std::strtod(colon + 1, nullptr) : 0.0;
+        const bool hang = std::strncmp(mode, "hang", 4) == 0, fail = std::strncmp(mode, "fail", 4) == 0;
+        LOGW("online: MW2_DEBUG_DNS=%s: the lookup of the server's name does not behave", mode);
+        return [hang, fail, seconds](const std::string& host, const std::string& port, sockaddr_in& out) {
+            if (hang)
+                for (;;) std::this_thread::sleep_for(std::chrono::hours(1));
+            std::this_thread::sleep_for(std::chrono::milliseconds(int64_t(seconds * 1000)));
+            return !fail && SystemResolver(host, port, out);
+        };
+    }
 
     struct PendingSearch
     {
@@ -82,6 +131,8 @@ namespace
 
         bool Open() override
         {
+            retry_ = false;
+            if (cancelled_) return false;
             if (!udp::Startup()) { LOGE("online: no Winsock"); return false; }
             const char* where = env::Text("MW2_SERVER");
             if (!where || !*where) { LOGE("online: server chosen, but no server set (MW2_SERVER)"); return false; }
@@ -101,7 +152,7 @@ namespace
             // (seen from a PC with an AYN Thor in a match on the same
             // network, while every other port was answered).
             own_ = udp::OpenSocket(0, false);
-            if (own_ == kNoSocket) { LOGE("online: server could not open a socket"); return false; }
+            if (own_ == kNoSocket) { LOGE("online: server could not open a socket"); retry_ = true; return false; }
 
             char text[INET_ADDRSTRLEN];
             inet_ntop(AF_INET, &relay_.sin_addr, text, sizeof text);
@@ -109,7 +160,7 @@ namespace
             const auto deadline = Clock::now() + kAnswerWithin;
             auto hello = Clock::time_point{};
             std::vector<uint8_t> packet(relay::LARGEST);
-            while (Clock::now() < deadline)
+            while (Clock::now() < deadline && !cancelled_)
             {
                 if (Clock::now() - hello >= kHelloEvery)
                 {
@@ -137,10 +188,12 @@ namespace
                 }
                 if (got < 0) std::this_thread::sleep_for(std::chrono::milliseconds(10));
             }
+            if (cancelled_) return false;
             if (!id_)
             {
                 LOGE("online: server %s did not answer within %lld seconds", where_.c_str(),
                      static_cast<long long>(std::chrono::duration_cast<std::chrono::seconds>(kAnswerWithin).count()));
+                retry_ = true;
                 return false;
             }
             LOGI("online: server %s welcomes this copy as %012llx", where_.c_str(), static_cast<unsigned long long>(id_));
@@ -148,6 +201,17 @@ namespace
             alive_ = std::thread([this] { KeepAlive(); });
             return true;
         }
+
+        // A start that is going away (service.cpp, Stop): the handshake and the
+        // playlists' fetch end at their next look, and the lookup is no longer
+        // waited for.
+        void Cancel() override
+        {
+            cancelled_ = true;
+            online::ServerLookup().Cancel();
+        }
+
+        bool Retry() const override { return retry_; }
 
         const char* Name() const override { return "server"; }
         uint64_t LocalId() const override { return id_; }
@@ -314,7 +378,10 @@ namespace
         }
 
     private:
-        // MW2_SERVER's host and port, the first IPv4 address of the host.
+        // MW2_SERVER's host and port, the first IPv4 address of the host: found
+        // by a lookup that runs on a thread of its own (lookup.h), so that a
+        // resolver which does not answer holds this start for kLookupWithin and
+        // nothing else for longer, and the process not at all.
         bool Resolve()
         {
             std::string host = where_, port = std::to_string(relay::DEFAULT_PORT);
@@ -323,18 +390,24 @@ namespace
                 host = where_.substr(0, colon);
                 port = where_.substr(colon + 1);
             }
-            addrinfo hints{};
-            hints.ai_family = AF_INET;
-            hints.ai_socktype = SOCK_DGRAM;
-            addrinfo* found = nullptr;
-            if (getaddrinfo(host.c_str(), port.c_str(), &hints, &found) != 0 || !found)
+            online::Lookup& lookup = online::ServerLookup();
+            switch (lookup.Ask(host, port, kLookupWithin, relay_))
             {
-                LOGE("online: server %s: no such address", where_.c_str());
+            case online::Lookup::Answer::Found:
+                return true;
+            case online::Lookup::Answer::Failed:
+                LOGE("online: server %s: no such address (the lookup took %.1f s)", where_.c_str(),
+                     std::chrono::duration<double>(lookup.Took()).count());
+                retry_ = true;
+                return false;
+            case online::Lookup::Answer::Pending:
+                if (!cancelled_)
+                    LOGW("online: server %s: the name lookup has not answered in %lld s, and goes on beside the title",
+                         where_.c_str(), static_cast<long long>(std::chrono::duration_cast<std::chrono::seconds>(lookup.Running()).count()));
+                retry_ = true;
                 return false;
             }
-            std::memcpy(&relay_, found->ai_addr, sizeof relay_);
-            freeaddrinfo(found);
-            return true;
+            return false;
         }
 
         bool Say(relay::Kind kind, uint64_t peer, const void* bytes, size_t size)
@@ -410,7 +483,7 @@ namespace
             size_t total = 0;
             std::vector<uint8_t> file;
             std::vector<uint8_t> packet(relay::LARGEST);
-            while (Clock::now() < deadline)
+            while (Clock::now() < deadline && !cancelled_)
             {
                 if (Clock::now() - asked >= kAskAgainAfter)
                 {
@@ -559,6 +632,8 @@ namespace
         std::mutex stopLock_;
         std::condition_variable stop_;
         bool stopping_ = false;
+        std::atomic<bool> cancelled_{ false };   // Cancel: the start is going away
+        bool retry_ = false;                     // after an Open that said no: the network may be what was wrong
 
         std::vector<uint8_t> playlists_;         // set before the title can ask
 
@@ -572,6 +647,12 @@ namespace
         std::array<uint16_t, 8> ways_{};         // the last round trips to the relay, in ms
         size_t wayNext_ = 0;
     };
+}
+
+online::Lookup& online::ServerLookup()
+{
+    static Lookup lookup(MakeResolver());
+    return lookup;
 }
 
 std::unique_ptr<online::Transport> online::MakeServerTransport() { return std::make_unique<Server>(); }

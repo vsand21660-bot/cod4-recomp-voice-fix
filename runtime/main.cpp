@@ -93,6 +93,7 @@ void crash::RequestExit(const char* why)
         LOGI("--------------------------------------------------");
         LOGI("exiting: %s", why);
         crash::StopHangMonitor();
+        online::Stop();
         stutters::Ending();
         // Nothing held at the pause gate: the shutdown joins the ring
         // consumer and the blank timer.
@@ -279,6 +280,13 @@ int mw2::Run(int argc, char** argv)
         _exit(exitCode);
     }
 
+    // The relay server's name lookup and handshake take as long as the network
+    // takes, and the title's start used to stand still for all of it (40 to 57
+    // seconds, one lookup, on a phone with a dead Wi-Fi). They begin here,
+    // beside the executable's reading and the renderer's coming up. Steam and
+    // lan start where they always did, below.
+    online::StartBeside();
+
     // A player starts the executable with no arguments (runtime/install/); a
     // development run names the image, a flat PE or the XEX, and the game folder.
     install::Launch launch;
@@ -382,6 +390,13 @@ int mw2::Run(int argc, char** argv)
     if (!fn) { LOGE("no recompiled function at entry point %08X", entry); return 1; }
 
     LOGI("thread block (r13) at %08X", pcr);
+    // The relay server's start has run beside everything above: a network that
+    // answers is up by now, a PC's start-up being longer than its lookup and
+    // handshake, and what the title is then asked is what it always was. One
+    // that has not answered in the first second of the start is left to go on
+    // beside the title, which starts offline instead of at a black screen for
+    // as long as the resolver takes (online/service.h).
+    online::Settle();
     StartDeadline();
     StartArrivalDeadline();
     away::StartSchedule();
@@ -395,6 +410,8 @@ int mw2::Run(int argc, char** argv)
     fn(ctx, guest::Base());
     LOGI("--------------------------------------------------");
     LOGI("guest returned, r3 = %08X", ctx.r3.u32);
+
+    online::Stop();
 
     gpu::Shutdown();
     ReportAll();

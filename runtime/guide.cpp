@@ -91,11 +91,13 @@ namespace
 
     std::string Plural(int count, const char* one) { return std::to_string(count) + " " + one + (count == 1 ? "" : "s"); }
 
-    // "Steam: 2 friends playing, 5 online", or the network alone.
+    // "Steam: 2 friends playing, 5 online", or the network alone; "Server:
+    // connecting" while the relay server's start is still going on beside the
+    // title (online/service.h).
     std::string Network(online::Service* service)
     {
         const char* name = online::Name();
-        if (!name) return "No network: system link on this PC";
+        if (!name) return online::Status() == online::Progress::Starting ? "Server: connecting" : "No network: system link on this PC";
         if (std::strcmp(name, "lan") == 0) return "LAN";
         if (std::strcmp(name, "server") == 0) return "Server";
         if (!service || !service->Friends(g_friends) || !g_friends.version) return "Steam";
