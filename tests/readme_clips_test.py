@@ -76,11 +76,20 @@ class ReadmeClipsTest(unittest.TestCase):
                 self.assertLessEqual(len(data), LIMIT)
 
     def test_every_readme_shows_its_clip(self):
-        for game, name in README.items():
+        # The private repository has the eight READMEs. A public mirror has its own game's only, as README.md (tools/release/release.py
+        # renames that one and drops the others), and this file cannot tell which game that is: it has to show one clip of the eight.
+        present = {game: name for game, name in README.items() if (ROOT / name).is_file()}
+        self.assertTrue(present, "no README at all")
+        mirror = len(present) == 1
+        for game, name in present.items():
             with self.subTest(readme=name):
                 text = (ROOT / name).read_text(encoding="utf-8")
                 clips = re.findall(r"docs/media/[\w-]+-cutscene\.\w+", text)
-                self.assertEqual(clips, [f"docs/media/{game}-cutscene.avif"])
+                if mirror:
+                    self.assertEqual(len(clips), 1)
+                    self.assertIn(clips[0], [f"docs/media/{other}-cutscene.avif" for other in GAMES])
+                else:
+                    self.assertEqual(clips, [f"docs/media/{game}-cutscene.avif"])
                 self.assertTrue((ROOT / clips[0]).is_file())
 
     def test_no_clip_is_left_in_the_old_format(self):
