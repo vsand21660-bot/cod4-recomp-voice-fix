@@ -20,27 +20,42 @@ object DriverFetch {
     const val DRIVER_LIMIT = 96L * 1024 * 1024
     private const val CATALOG_LIMIT = 1L * 1024 * 1024
 
+    private const val MOST_REDIRECTS = 3
+    private val REDIRECTS = setOf(301, 302, 303, 307, 308)
+
+    /**
+     * The connection to [address], answered 200. Redirects are followed here, by hand, at most [MOST_REDIRECTS],
+     * each to an HTTPS address only, and the name of every hop is looked up through [NameLookup]: a release asset
+     * is served from another host than the one its link is on, and the connection's own lookup of that one
+     * would have no limit.
+     */
     private fun open(address: String): HttpURLConnection {
-        val url = URL(address)
-        val beside = BuildConfig.DEBUG && url.host == "127.0.0.1"
-        if (url.protocol != "https" && !beside) throw IOException("not an https address")
-        // The name is looked up here, and given up on after a while: the connection's own timeouts begin once it has an address.
-        NameLookup.resolve(url.host)
-        val connection = url.openConnection() as HttpURLConnection
-        connection.connectTimeout = 20_000
-        connection.readTimeout = 30_000
-        connection.setRequestProperty("User-Agent", "recomp-android")
-        val code = connection.responseCode
-        // A redirect is followed only to another HTTPS address (HttpURLConnection never changes protocol).
-        if (connection.url.protocol != "https" && !beside) {
-            connection.disconnect()
-            throw IOException("redirected away from https")
+        var url = URL(address)
+        for (hop in 0..MOST_REDIRECTS) {
+            val beside = BuildConfig.DEBUG && url.host == "127.0.0.1"
+            if (url.protocol != "https" && !beside) throw IOException(if (hop == 0) "not an https address" else "redirected away from https")
+            // The name is looked up here, and given up on after a while: the connection's own timeouts begin once it has an address.
+            NameLookup.resolve(url.host)
+            val connection = url.openConnection() as HttpURLConnection
+            connection.instanceFollowRedirects = false
+            connection.connectTimeout = 20_000
+            connection.readTimeout = 30_000
+            connection.setRequestProperty("User-Agent", "recomp-android")
+            val code = connection.responseCode
+            if (code in REDIRECTS) {
+                val location = connection.getHeaderField("Location")
+                connection.disconnect()
+                if (location.isNullOrEmpty()) throw IOException("the server redirected without saying where")
+                url = URL(url, location)
+                continue
+            }
+            if (code != HttpURLConnection.HTTP_OK) {
+                connection.disconnect()
+                throw IOException("the server answered $code")
+            }
+            return connection
         }
-        if (code != HttpURLConnection.HTTP_OK) {
-            connection.disconnect()
-            throw IOException("the server answered $code")
-        }
-        return connection
+        throw IOException("too many redirects")
     }
 
     /** The file at [address] into [target]; returns its SHA-256. [progress] hears the bytes done and their number (-1 unknown). */
