@@ -616,7 +616,11 @@ from nothing.
 
   A copy with no save device (a bare Windows run) puts "Unable to write to
   Default Save Device" up in `rog`: Down, A (`70:down,72:a`) takes it
-  away. `sv_cheats 1` then `ufo` flies (`setviewpos` does nothing here).
+  away. `sv_cheats 1` then `ufo` does not fly (run on Windows for the
+  Console box: `ufo` before and after `sv_cheats 1`, then looking down
+  and walking, moved the player along the ground only, with no text;
+  `god`, `give all` and `noclip` showed nothing either; docs/android.md,
+  "The Console box"). `setviewpos` does nothing here.
 - **The `rog` scene turns by the right stick.** With the exe's
   finger-turn path run as before 89ed0085 (the angle alone: a scratch
   switch on `MW2_TOUCH_LOOK=1`, not kept) the orbital view stayed on its

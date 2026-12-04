@@ -774,7 +774,8 @@
     <string name="hud_lan">Yerel ağda görülen oyuncular: %1$d</string>
     <string name="console_title">Konsol komutu</string>
     <string name="console_run">Çalıştır</string>
-    <string name="console_hint">ör. god, give all, cg_fov 85, cg_drawFPS 1…</string>
+    <string name="console_hint">ör. god, give all, cg_fov 85…</string>
+    <string name="console_hint_no_cheats">ör. cg_fov 85…</string>
     <string name="console_fov_wide">Geniş görüş (85°)</string>
     <string name="console_fov_default">Varsayılan görüş (65°)</string>
     <string name="console_show_fps">FPS\'yi göster</string>
