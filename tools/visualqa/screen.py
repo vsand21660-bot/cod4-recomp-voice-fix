@@ -47,6 +47,13 @@ def shows(text, phrase):
     return False
 
 
+def absent(phrase):
+    """The phrase a screen shows when it shows none of the alternatives of `phrase` (`a|b` -> `!a&!b`): a menu
+    known by several of its words is gone only when every one of them is. `!` before a list would only negate its
+    first alternative."""
+    return "&".join("!" + part for part in phrase.split("|"))
+
+
 def read(device, folder=None):
     """The text on the phone's screen now."""
     folder = folder or tempfile.gettempdir()

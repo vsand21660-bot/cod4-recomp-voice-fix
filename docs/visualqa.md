@@ -49,20 +49,38 @@ folder; `visualqa-out/` is ignored).
    even when it is free; the one it names takes it and removes the file.
 2. Installs the test app and its game code under the package suffix `.vq`
    (`<game>.vq.apk`, `<game>-game.vq.apk`: the debug build, which reads
-   `options.txt`), fresh, beside the owner's app. The executables are copied
-   from the owner's installed game, which is only read, and the game is
-   played from the disc image in the phone's Download folder. Advanced
-   Warfare is not read from the owner's app (its install is eleven
-   gigabytes): its two executables and its install disc's two packages are
-   pushed once to `/sdcard/Download/visualqa-aw` (from a set-up checkout:
-   `aw/tu0/default.xex`, `default_mp.xex` and the two files under
-   `aw/install/content/`), and it is played from the Game Disc's image in
-   Download like the others. The two packages are moved into the test
-   app's `dlc` folder for the run and back when the app is removed: the
+   `options.txt`), fresh, beside the owner's app. The owner's app and its
+   folders are never read: each game's two executables are pushed once to
+   `/sdcard/Download/visualqa-<game>` (`scenarios.TEST_FILES`; from a
+   set-up checkout: `<game>/tu0/default.xex` and `default_mp.xex`), and the
+   game is played from the disc image in the phone's Download folder. A
+   run whose game has no executables there stops with a message that says
+   what to push where; `--owner-files` copies them from the owner's
+   installed game instead (read only), for a run the owner asked for.
+   Advanced Warfare's folder also has its install disc's two packages (its
+   install is eleven gigabytes): the files under `aw/install/content/`,
+   and it is played from the Game Disc's image in
+   Download like the others. The two packages are lent to the test
+   app's `dlc` folder for the run and put back when the app is removed: the
    launcher starts a game only when its setup is whole, which for Advanced
-   Warfare means the install disc's packages beside the game folder, and
-   a copy would be four gigabytes a run. A game whose image or files are
-   not on the phone is skipped and said.
+   Warfare means the install disc's packages beside the game folder. The lend
+   is a copy that is checked, not a `mv`: Download and the app's folder are
+   two mounts, so a `mv` between them is a copy and unlink, and on the Flip 2
+   (3 December 2026, a 2 GB file of random bytes of our own) it ended 1.3 GB
+   long with exit status 0 and the old date when the phone had less free space
+   than the file, and a copy cut after 3 s left 1.3 GB in `dlc` that the `mv`
+   back put over the whole file. That is the signature of the Flip 2's short
+   packages of `visualqa-aw` (the game's log: "is incomplete: 1853.0 of
+   2133.8 MB are there; it is not used"). `Device.lend` writes the sha-256 and
+   size of each package in the marker, needs its size and 256 MB free, copies
+   through a `.part` file, renames it only when size and sha-256 are right and
+   removes the original only then; `Device.restore_lent` (at `remove` and
+   before the next `provision`) keeps a whole file in Download and only
+   deletes the copy in `dlc`, puts back the copy from `dlc` where Download's is
+   missing or short, and stops with the package's name (leaving both) when
+   neither is whole; the app is not removed over it. A lend takes 40 s to 2
+   minutes longer than the `mv` did (two sha-256 reads and a copy for each
+   package). A game whose disc image is not on the phone is skipped and said.
 3. Writes the scenario's switches (`MW2_CONSOLE`, `MW2_INPUT_SCRIPT`,
    `MW2_RUN_SECONDS`, `MW2_REPORT`, `MW2_REPORT_SECONDS`, `MW2_STUTTERS`,
    `MW2_DUMP_FRAMES`) and starts the title.
@@ -111,21 +129,46 @@ screen with neither the team menu nor a dialog), within `passed_timeout` seconds
 it did not come, at most `repeat` presses in all, and a menu that is still there then stops the script with the
 step's `fail` name in the report (`never left team select`), not as a scene of another kind. A line of a step's
 `send` that starts with `!` is a console command (`!bots 6`), written as a line of the live script of its own.
-`mw3-bots` is made so (`_MW3_MATCH_STEPS`): the title, the lobby and Start Game are by the clock (they come
-before the level loads), then the team menu, the class menu and the match are steps; nothing is sent before the
-match is on screen. The first visit of the level holds the title for 15 s on a Mali (the picture frozen, the
-presses kept and made when it ends), and the fixed script's stick holds, meant as walking, then moved the
+`mw3-bots` is made so (`_MW3_MATCH_STEPS`, built by `_match_menus`): the title, the lobby and Start Game are by the
+clock (they come before the level loads), then the team menu, the class menu and the match are steps; nothing is
+sent before the match is on screen. The first visit of the level holds the title for 15 s on a Mali (the picture
+frozen, the presses kept and made when it ends), and the fixed script's stick holds, meant as walking, then moved the
 menu's cursor onto END GAME on three of three after-side K56 runs of 3 December 2026: the run was a menu scene
-at 4,600 draws a frame and read as a 20% slower renderer. The other bots and match scenarios (`mw2-bots`,
-`cod4-bots`, `waw-bots` with `_INTO_MATCH`, `bo1-bots`, `ghosts-bots`, `aw-match`) still press by the clock;
-gating them needs the phrases their menus show, which have not been read from a phone yet.
+at 4,600 draws a frame and read as a 20% slower renderer. The other scenarios that go through a match's menus are
+made the same way, with the words each title's screens read on the Flip 2 (probe runs of 3 December 2026, every
+screen read logged with its time; the recognition's noise is in the tests, `tests/visualqa_test.py`, which check each
+phrase against every read of the run):
+
+| scenario | menus (steps) | words a menu is known by (any one shows it; it is gone when none of them and none of the dialog's is on screen) | by the clock |
+|---|---|---|---|
+| `mw2-bots` | team select, class select | `choose team`, `auto assign` (the recognition loses `choose team` in some reads and garbles `auto assign` in others, never both); `choose class`, `riot control` | the title (A at 18 s), `map` at 16 s |
+| `cod4-bots` | team select, class select | `choose team`, `auto assign`, `opfor marines`; `choose class`, `pointman marksman` (the class menu's perks, STOPPING POWER and MARTYRDOM, come back on a death screen of the match) | the title, the local match (`onlinegame 0`, `systemlink 1`, `map` at 30 to 33 s) |
+| `waw-bots` | team select, class select | `change team`, `wehrmacht red army`, `auto assign`; `choose class`, `demolitionist infiltrator` (its perks are still in the read of the frame after the menu) | the title, the local match |
+| `aw-match` | team select, class select | `change team`, `spectator`, `sentinel atlas` (`auto assign` reads `assi n`); `change loadout`, `wildcard`; the lobby's `start game` is the dialog | the main menu, System Link, Create Game, Start Game (A at 20 to 54 s) |
+| `ghosts-bots` | team select, class select | `change team`, `auto assign`, `ghosts federation`; `change loadout`, `strike package`; the lobby's `start the match` is the dialog | the main menu down, Local Play, Join Game, Continue, Start Match (A at 20 to 34 s) |
+| `bo1-bots` | class select only: the match opens on CHOOSE CLASS, there is no team menu | `choose class`, `custom 1 custom 2`, `select equipment` | nothing |
+
+Bots come 36 s after the walk begins in the matches that are empty at first (`mw2-bots`, `cod4-bots`, `waw-bots`); in
+`aw-match` the player never fires; in `ghosts-bots` and `bo1-bots` the title's own bots are in the match from its
+start. Still by the clock is what comes before the match loads: the title screen, the main menu and lobby presses of
+Advanced Warfare and Ghosts (their screens read well: MAIN MENU, LOCAL PLAY, START MATCH, SYSTEM LINK, START GAME;
+not made steps yet) and the console lines that load the map. A press there that is lost leaves the match unstarted,
+and the run then fails as `team select` (its wait runs out), not as play; the walk's stick, which a menu cannot take, is
+written only once the match is on screen. `aw-shadows` and
+`ghosts-extinction` have the same menus as `aw-match` and `ghosts-bots` and still press by the clock too. The menus
+had stood long on screen before the clock's first A (Advanced Warfare's team menu 38 s, Black Ops' class menu 50 s on
+the Flip 2).
 
 One read of a frame is not a verdict: the recognition loses a menu's words now and then, and on two of six Thor runs
 of `mw3-bots` (`mb-f1`, `mb-f3`, Thor120Sweep's gate) one read without the menu's words (a garbled or a transitional frame; the recordings show CHOOSE TEAM on screen) right after CHOOSE TEAM was taken for a screen already past it, nothing
 was pressed, and the walk's stick moved the cursor of the team menu for 20 s of what was judged as play (both runs
 PASSED; `steps.txt` lacked "team select" and "class select", the recordings showed the menu). A step with `only_if`
 and `passed` now takes its menu for gone only when three more reads, 0.7 s apart, do not show it either (`stays`),
-and a `passed` screen counts only when it stays on the next two reads (`wait_stable`). A menu that really was gone
+and a `passed` screen counts only when it stays on the next two reads (`wait_stable`). An `only_if` of several words
+(`a|b|c`, a menu known by any of them) is gone only when none of them is on screen (`screen.absent`: `!a&!b&!c`;
+`!a|b|c` reads "no a, or b, or c", which three reads of the menu itself satisfy through `b`, so one read that lost all
+its words would have been confirmed as the menu gone).
+A menu that really was gone
 is listed in `steps.txt` as "team select (passed without a press)", so every PASS lists the same steps. The play
 window of a scenario whose menus are steps begins at the second the game read the live script of the step marked
 `begins_play` ("in the match": the walk; the game logs it as `input: live at <second> s`), if that is later than the
