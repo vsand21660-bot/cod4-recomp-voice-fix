@@ -292,11 +292,13 @@ def drive(scenario, target, clock, stopped, made, started, sends=None):
 def matched_at(scenario, sends, log_text):
     """The second of the run at which the game read the live script of the step that begins play (`begins_play`),
     or None when there is no such step or its script was not read: the game's log has a line `input: live at
-    <second> s` for each live script, in the order they were written (`sends`)."""
+    <second> s` for each live script, in the order they were written (`sends`). The second is the log line's own
+    time (the run's clock, as `in play at` is), not the `<second>` in it: that one counts from when the title first
+    reads its input, which was 14.6 s into a Black Ops III run on the Thor."""
     names = [step.name for step in scenario.steps if step.begins_play]
     if not names:
         return None
-    seconds = [float(second) for second in re.findall(r"input: live at ([\d.]+) s", log_text)]
+    seconds = [float(second) for second in re.findall(r"^\s*([\d.]+) \[\w\] input: live at [\d.]+ s", log_text, re.M)]
     for index, name in enumerate(sends):
         if name in names and index < len(seconds):
             return seconds[index]
