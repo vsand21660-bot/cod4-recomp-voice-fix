@@ -439,6 +439,13 @@ def hidden_from(spec, include=()):
     }
 
 
+def forget_filter_repo_state(clone):
+    """What git filter-repo kept of a run before (another private commit's, a dry run's, or one of a day ago) is no history of this
+    branch: left there, the next run takes it for its own and stops on an assertion, or, when it is over a day old, asks 'Treat
+    this run as a continuation (Y/N)?' and ends on EOF, which is how the sync of 4 December stopped on the Ghosts mirror."""
+    shutil.rmtree(Path(clone) / run("git", "rev-parse", "--git-dir", cwd=clone) / "filter-repo", ignore_errors=True)
+
+
 def filter_private(clone, private, repository=REPOSITORY, include=()):
     """The clone's branch refilter, made of the private commit: the history the mirrors of the released games
     share (or, with `include`, that of the mirror that has those games of unreleased.json as well), without what
@@ -446,9 +453,7 @@ def filter_private(clone, private, repository=REPOSITORY, include=()):
     hidden = hidden_from(unreleased(repository, private), include)
     run("git", "fetch", "--no-tags", repository, f"+{private}:refs/heads/private-android", cwd=clone)
     run("git", "checkout", "-q", "-B", "refilter", "private-android", cwd=clone)
-    # What git filter-repo kept of a run before (another private commit's, or a dry run's) is no history of this
-    # branch: left there, the next run takes it for its own and stops on an assertion.
-    shutil.rmtree(Path(clone) / run("git", "rev-parse", "--git-dir", cwd=clone) / "filter-repo", ignore_errors=True)
+    forget_filter_repo_state(clone)
     paths = []
     for path in DROPPED_FOLDERS + DROPPED_FILES + hidden["paths"] + [UNRELEASED]:
         paths += ["--path", path]
@@ -1083,6 +1088,7 @@ class Release:
         if game in RECOMPS:
             rename.append(f"{RECOMPS[game]}:.recomp.json")
         args = [arg for path in drop for arg in ("--path", path)] + [arg for pair in rename for arg in ("--path-rename", pair)]
+        forget_filter_repo_state(clone)
         run("git", "filter-repo", "--force", "--refs", "refilter", "--invert-paths", *args, cwd=clone)
 
     def add_to_main(self, game, clone, public, private, replace):
