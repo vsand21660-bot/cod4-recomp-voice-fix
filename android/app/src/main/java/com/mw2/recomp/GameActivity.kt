@@ -1249,7 +1249,7 @@ class GameActivity : AppCompatActivity(), NativeListener {
         }
 
         val input = EditText(this).apply {
-            hint = getString(R.string.console_hint)
+            ConsoleBox.hint(ConsoleBox.game(), isMultiplayer).takeIf { it != 0 }?.let { hint = getString(it) }
             setTextColor(Color.WHITE)
             setHintTextColor(Color.GRAY)
             setPadding(pad(12), pad(10), pad(12), pad(10))
@@ -1264,16 +1264,7 @@ class GameActivity : AppCompatActivity(), NativeListener {
             orientation = LinearLayout.HORIZONTAL
         }
 
-        val presets = listOf(
-            "cg_fov 85" to getString(R.string.console_fov_wide),
-            "cg_fov 65" to getString(R.string.console_fov_default),
-            "cg_drawFPS 1" to getString(R.string.console_show_fps),
-            "god" to getString(R.string.console_god),
-            "give all" to getString(R.string.console_all_weapons),
-            "ufo" to getString(R.string.console_ufo),
-            "r_fullbright 1" to getString(R.string.console_full_bright),
-            "cg_drawGun 0" to getString(R.string.console_hide_gun),
-        )
+        val presets = ConsoleBox.chips(ConsoleBox.game(), isMultiplayer).map { it.command to getString(it.label) }
 
         for ((cmd, label) in presets) {
             val chip = Button(this).apply {
