@@ -19,9 +19,11 @@ class ConsoleBoxTest {
     private fun chips(game: Game, multiplayer: Boolean = false) = ConsoleBox.chips(game, multiplayer)
 
     @Test
-    fun theFieldOfViewIsOfferedInEveryTitleAndMode() {
+    fun theFieldOfViewIsOfferedInEveryTitleAndModeButBlackOpsThree() {
+        // Black Ops III's picture did not move for cg_fov 85 in a Windows run of Zombies.
         for (game in Game.entries) for (multiplayer in listOf(false, true)) {
-            assertTrue("$game $multiplayer", chips(game, multiplayer).containsAll(listOf(Chip.FOV_WIDE, Chip.FOV_DEFAULT)))
+            val offered = chips(game, multiplayer).containsAll(listOf(Chip.FOV_WIDE, Chip.FOV_DEFAULT))
+            assertEquals("$game $multiplayer", game != Game.BO3, offered)
         }
     }
 
@@ -87,7 +89,7 @@ class ConsoleBoxTest {
 
     @Test
     fun theEntriesThatStayKeepTheirOrderAndTheirCommands() {
-        assertEquals(listOf("cg_fov 85", "cg_fov 65", "cg_drawFPS 1"), chips(Game.BO3).map { it.command })
+        assertEquals(listOf("cg_drawFPS 1"), chips(Game.BO3).map { it.command })
         assertEquals(
             listOf("cg_fov 85", "cg_fov 65", "cg_drawFPS 1", "god", "give all", "ufo", "r_fullbright 1", "cg_drawGun 0"),
             chips(Game.COD4).map { it.command },

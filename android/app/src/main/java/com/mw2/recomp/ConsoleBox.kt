@@ -51,10 +51,12 @@ internal object ConsoleBox {
     }
 
     /**
-     * `cg_drawFPS 1` drew the counter in Modern Warfare 2, Call of Duty 4 and
-     * Black Ops (every mode) and in Black Ops III (BO3-BRINGUP.md). It drew
-     * nothing in World at War (campaign, Zombies, multiplayer), Modern Warfare
-     * 3 (both), Advanced Warfare's multiplayer or Ghosts' campaign.
+     * `cg_drawFPS 1` drew the counter in Modern Warfare 2, Call of Duty 4,
+     * Black Ops (every mode) and Black Ops III's Zombies ("60fps" over the
+     * picture). It drew nothing in World at War (campaign, Zombies,
+     * multiplayer), Modern Warfare 3 (both), Advanced Warfare's multiplayer
+     * or Ghosts' campaign. `cg_fov` changed the view in every title but Black
+     * Ops III, where the picture did not move (`chips`).
      */
     private fun hasFpsCounter(game: Game): Boolean = when (game) {
         Game.MW2, Game.COD4, Game.BO1, Game.BO3 -> true
@@ -66,7 +68,8 @@ internal object ConsoleBox {
      * Duty 4, World at War and Black Ops' campaign and Zombies. Advanced
      * Warfare's multiplayer and Ghosts' campaign did not change. In Black Ops'
      * multiplayer the dvar is cheat protected and setting it is a fatal
-     * `Com_Error` that ends the game. Black Ops III was not measured.
+     * `Com_Error` that ends the game. Black Ops III's was not reached (its
+     * `cg_drawGun` ended the run first).
      */
     private fun hasFullBright(game: Game, multiplayer: Boolean): Boolean = when (game) {
         Game.MW2, Game.MW3, Game.COD4, Game.WAW -> true
@@ -76,9 +79,9 @@ internal object ConsoleBox {
 
     /**
      * `cg_drawGun 0` took the weapon off the screen in every title measured
-     * but Black Ops' multiplayer (the same fatal "cheat protected"
-     * `Com_Error`). Ghosts' first level has no weapon to hide and Black Ops III
-     * was not measured, so neither is offered.
+     * but Black Ops' multiplayer and Black Ops III's Zombies, where it is a
+     * fatal "cheat protected" `Com_Error` that ends the game. Ghosts' first
+     * level has no weapon to hide.
      */
     private fun hasHideGun(game: Game, multiplayer: Boolean): Boolean = when (game) {
         Game.MW2, Game.MW3, Game.COD4, Game.WAW, Game.AW -> true
@@ -92,7 +95,7 @@ internal object ConsoleBox {
             Chip.SHOW_FPS -> hasFpsCounter(game)
             Chip.FULL_BRIGHT -> hasFullBright(game, multiplayer)
             Chip.HIDE_GUN -> hasHideGun(game, multiplayer)
-            Chip.FOV_WIDE, Chip.FOV_DEFAULT -> true
+            Chip.FOV_WIDE, Chip.FOV_DEFAULT -> game != Game.BO3
         }
     }
 
