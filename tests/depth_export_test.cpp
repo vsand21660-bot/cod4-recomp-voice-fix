@@ -12,7 +12,10 @@
 // title's words. Its module is then run, instruction by instruction, on the
 // numbers a pixel would have, and the depth it stores is compared with the
 // arithmetic above. A second program exports its depth under the predicate:
-// where the export does not run, the depth is the pixel's own.
+// where the export does not run, the depth is the pixel's own. A third takes
+// its depth from the scalar half and exports no colour, the shape of Modern
+// Warfare 2's and World at War's `particle_zdownsample` (BEB96E2441E4CF74 and
+// E0FF104CD86EA111), which the same refusal kept out.
 #include "bindings.h"
 #include "shader_translator.h"
 
@@ -59,7 +62,7 @@ namespace
     constexpr uint32_t kAbsolute = 0x80;
 
     // An ALU pair's three words (xenos::Alu).
-    constexpr uint32_t kScalarSgts = 8, kScalarRcp = 19, kScalarSetpEq = 27, kScalarRetainPrev = 50;
+    constexpr uint32_t kScalarMaxs = 5, kScalarSgts = 8, kScalarRcp = 19, kScalarSetpEq = 27, kScalarRetainPrev = 50;
     constexpr uint32_t kVectorMul = 1, kVectorMax = 2, kVectorMad = 11;
     constexpr uint32_t kExportDepth = 61;
     struct AluFields
@@ -68,7 +71,7 @@ namespace
         bool exportTo = false;
         bool zeroRest = false;          // on an export: the components neither half writes are the literal 0
         uint32_t vectorMask = 0, scalarMask = 0;
-        bool vectorClamp = false;
+        bool vectorClamp = false, scalarClamp = false;
         uint32_t scalarOp = kScalarRetainPrev, vectorOp = kVectorMax;
         bool predicated = false, predicateCondition = false;
         Source a, b, c;
@@ -76,7 +79,8 @@ namespace
     void Emit(std::vector<uint32_t>& out, const AluFields& f)
     {
         out.push_back(f.vectorDest | (f.scalarDest << 8) | (uint32_t(f.zeroRest) << 14) | (uint32_t(f.exportTo) << 15) |
-                      (f.vectorMask << 16) | (f.scalarMask << 20) | (uint32_t(f.vectorClamp) << 24) | (f.scalarOp << 26));
+                      (f.vectorMask << 16) | (f.scalarMask << 20) | (uint32_t(f.vectorClamp) << 24) |
+                      (uint32_t(f.scalarClamp) << 25) | (f.scalarOp << 26));
         out.push_back(f.c.swizzle | (f.b.swizzle << 8) | (f.a.swizzle << 16) | (uint32_t(f.c.negate) << 24) |
                       (uint32_t(f.b.negate) << 25) | (uint32_t(f.a.negate) << 26) |
                       (uint32_t(f.predicateCondition) << 27) | (uint32_t(f.predicated) << 28));
@@ -165,6 +169,23 @@ namespace
         colour.vectorMask = 0xF;
         colour.a = colour.b = { kInterpolator, true, 0 };
         Emit(p, colour);
+        return p;
+    }
+
+    // alloc colours; exec_end 1, 1: maxs_sat export61.x, r2.yyyy. The depth from the scalar half and no colour at
+    // all: what is left of `particle_zdownsample` without the fetch that fills its register.
+    std::vector<uint32_t> ScalarProgram()
+    {
+        std::vector<uint32_t> p;
+        Emit(p, Alloc(kAllocColours), ExecEnd(1, 1));
+        AluFields depth;
+        depth.vectorDest = kExportDepth;
+        depth.exportTo = true;
+        depth.scalarMask = 1;
+        depth.scalarClamp = true;
+        depth.scalarOp = kScalarMaxs;
+        depth.c = { kInterpolator, true, kYYYY };
+        Emit(p, depth);
         return p;
     }
 
@@ -633,6 +654,25 @@ int main()
         ran = Shade(guarded, Floats({ 0.0f, 7.0f, 0.0f, 1.0f }), Floats({ 0.0f, 0.0f, 0.0f, 0.0f }), 0.75f, depth, colour);
         Check(ran && depth == 1.0f, "an export that names no clamp is kept to the buffer's range: " + guarded.error);
         Check(guarded.readUnwritten.empty(), "the depth is never read before it is written");
+    }
+
+    // ---- the depth from the scalar half, and no colour ----------------------
+    const std::vector<uint32_t> scalar = ScalarProgram();
+    const shader::Translation alone = Pixel(scalar, kRun);
+    Check(alone.ok && alone.writesDepth && alone.colourMask == 0,
+          "the scalar program translates, writes the depth and no colour: " + alone.error);
+    if (alone.ok)
+    {
+        Machine copied(alone.spirv);
+        Check(!copied.At(kStorageOutput, 0), "its module has no colour output");
+        float depth = -1.0f;
+        Value colour;
+        bool ran = Shade(copied, Floats({ 9.0f, 0.4375f, 9.0f, 9.0f }), Floats({ 0.0f, 0.0f, 0.0f, 0.0f }), 0.75f, depth, colour);
+        Check(ran && Near(depth, 0.4375f), "the depth is the scalar half's: " + copied.error);
+        ran = Shade(copied, Floats({ 9.0f, 3.0f, 9.0f, 9.0f }), Floats({ 0.0f, 0.0f, 0.0f, 0.0f }), 0.75f, depth, colour);
+        Check(ran && depth == 1.0f, "and is kept to the buffer's range: " + copied.error);
+        Check(copied.stores[copied.BuiltIn(kBuiltInFragDepth)] == 1, "gl_FragDepth is stored once by it");
+        Check(copied.readUnwritten.empty(), "it reads no variable before it is written");
     }
 
     // ---- a program with no depth of its own is left alone -------------------
