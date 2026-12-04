@@ -1,0 +1,18 @@
+Call of Duty: Black Ops III for Android v0.1.4
+
+Nothing is rebuilt: update the app and play. Your game code, saves and settings are kept.
+
+New
+- Two Compatibility Packs under long file names are both used; Add DLC and setup name a pack the game would refuse, and why.
+- Mali: a multiplayer map is drawn whole (tested on a Mali-G57); no crash on MediaTek chips, no black screen on Arm's r32 driver.
+- A phone whose graphics chip cannot run the games is told on the first screen. A Wi-Fi that carries nothing no longer holds the start for 40 seconds (about a second instead).
+- A wrong title update is named by number. The Console box offers Show FPS only; a game left in the background stops fully.
+- Achievements (popup and screen); a hideable Menu button; a 4:3 picture.
+
+Known issues
+- Only two devices play it at full speed (AYN Thor, 103 to 118 FPS, and Retroid Pocket Flip 2); a Mali-G57 manages 16 FPS.
+- The zombies were played only to round 1 or 2, by a script; the first minutes stutter while shaders compile.
+- Typing r_fullbright 1 or cg_drawGun 0 into the Console box ends the game.
+- No network at the start: Xbox LIVE needs a restart once it is back. Play Online after a late network was not seen; the fast start was timed in other games.
+
+Official downloads are only on GitHub Releases. Never share the game code you build: it contains the game. Unofficial fan project, not affiliated with Activision, Treyarch or Microsoft.

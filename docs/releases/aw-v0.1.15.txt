@@ -1,0 +1,19 @@
+Call of Duty: Advanced Warfare for Android v0.1.15
+
+Nothing is rebuilt: update the app and play. Your game code, saves and settings are kept.
+
+New
+- Terminus no longer draws a dark picture (Retroid Flip 2); the jet mission's cockpit panels are see-through again and Armada's aiming mark is sharp (Flip 2, AYN Thor).
+- Mali: no crash on MediaTek chips, no black screen on Arm's r32 driver, no grey first-visit picture; the left arm is drawn.
+- A phone whose graphics chip cannot run the games is told on the first screen. A Wi-Fi that carries nothing no longer holds the start for 40 seconds (about a second instead).
+- Console box: field of view and hide gun in multiplayer, the entries that work.
+- Achievements (popup and screen); a hideable Menu button; a 4:3 picture.
+
+Known issues
+- Adreno 8xx and gyro aiming haven't been tried on a device yet.
+- Mali fixes: tried on one Mali-G57 phone, none on a MediaTek; Terminus, the jet panels and the aiming mark on no Mali.
+- No network at the start: Xbox LIVE needs a restart once it is back. The fast start was timed in other games only.
+- Dark or grey late-campaign pictures on MediaTek Mali may remain; a candidate fix is not seen to work.
+- Multiplayer over the internet needs a relay server; see the README.
+
+Official downloads are only on GitHub Releases. Never share the game code you build: it contains the game. Unofficial fan project, not affiliated with Activision or Microsoft.

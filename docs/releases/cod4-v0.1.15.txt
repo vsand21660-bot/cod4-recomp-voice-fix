@@ -1,0 +1,21 @@
+Call of Duty 4: Modern Warfare for Android v0.1.15
+
+Nothing is rebuilt: update the app and play. Your game code, saves and settings are kept.
+
+New
+- Mali: no crash on MediaTek chips, no black screen on Arm's r32 driver, no grey first-visit picture.
+- A phone whose graphics chip cannot run the games is told on the first screen. A Wi-Fi that carries nothing no longer holds the start for 40 seconds (about a second instead).
+- Bots stay in an Xbox LIVE private match, as in System Link.
+- The Console box keeps all eight entries in both modes; God mode is confirmed.
+- Achievements (popup and screen); a hideable Menu button; a 4:3 picture; a game left in the background stops.
+
+Known issues
+- Adreno 8xx and gyro aiming haven't been tried on a device yet.
+- The Mali fixes were tried on one Mali-G57 phone, none on a MediaTek; the bot fix on Windows only; the fast start in Modern Warfare 3, Black Ops and Ghosts only.
+- No network at the start: Xbox LIVE needs a restart once it is back.
+- Snapdragon 8 Gen 2: a garbled picture was reported on some phones; not reproduced.
+- On small Mali chips, black specks can show along The Bog's horizon.
+- Map packs are experimental.
+- Multiplayer over the internet needs a relay server; see the README.
+
+Official downloads are only on GitHub Releases. Never share the game code you build: it contains the game. Unofficial fan project, not affiliated with Activision or Microsoft.

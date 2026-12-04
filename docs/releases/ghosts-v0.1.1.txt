@@ -1,0 +1,19 @@
+Call of Duty: Ghosts for Android v0.1.1
+
+Nothing is rebuilt: update the app and play. Your game code, saves and settings are kept.
+
+New
+- No black screen about a second into some starts; a stop inside the game is told as the game's, not the driver's.
+- A voice language other than English no longer has the Rorke Files' audio read out of English's pack.
+- Scenes that read the right stick ("Use RS to aim and RT to fire") answer a swipe or the gyroscope.
+- With the lookup blocked as on a Wi-Fi that carries nothing, the first picture came at 1.8 s, not 41.3 s (Retroid Flip 2). Mali: no black screen on Arm's r32 driver.
+- The Console box offers field of view only: Ghosts ignores the other commands.
+- Achievements (popup and screen); a hideable Menu button; a 4:3 picture.
+
+Known issues
+- Squads (Safeguard): no round with enemies was survived in tests; an unlocked squad member's match was not played.
+- No level was played to its end; sound was not judged by ear; the voice fix was checked by a file test, the right-stick hook not seen to answer.
+- No title update or map packs. On a Mali (Skyth K56) it runs at 22 to 25 FPS, with black patches in Ghost Stories.
+- No network at the start: Xbox LIVE needs a restart once it is back.
+
+Official downloads are only on GitHub Releases. Never share the game code you build: it contains the game. Unofficial fan project, not affiliated with Activision, Infinity Ward or Microsoft.

@@ -1,0 +1,20 @@
+Modern Warfare 3 for Android v0.1.20
+
+Nothing is rebuilt: update the app and play. Your game code, saves and settings are kept.
+
+New
+- Mali: no crash on MediaTek chips, no black screen on Arm's r32 driver, no grey first-visit picture.
+- A phone whose graphics chip cannot run the games is told on the first screen. A Wi-Fi that carries nothing no longer holds the start for 40 seconds (about a second instead).
+- Hunter Killer: a swipe steers the underwater vehicle; scenes that read the right stick answer a swipe or the gyroscope.
+- The Console box offers field of view, full bright and hide gun, and each works.
+- Achievements (popup and screen); a hideable Menu button; a 4:3 picture; a game left in the background stops.
+
+Known issues
+- Adreno 8xx and gyro aiming haven't been tried on a device yet.
+- The Mali fixes were tried on one Mali-G57 phone, none on a MediaTek; the right-stick hook was not seen to answer in the scenes that read it.
+- No network at the start: Xbox LIVE needs a restart once it is back.
+- Snapdragon 8 Gen 2: a garbled picture was reported on some phones; not reproduced.
+- Map packs are experimental; on Parish, buildings can be missing just after a respawn.
+- Multiplayer over the internet needs a relay server; see the README.
+
+Official downloads are only on GitHub Releases. Never share the game code you build: it contains the game. Unofficial fan project, not affiliated with Activision or Microsoft.

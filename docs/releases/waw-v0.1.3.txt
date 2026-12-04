@@ -1,0 +1,19 @@
+Call of Duty: World at War for Android v0.1.3
+
+Nothing is rebuilt: update the app and play. Your game code, saves and settings are kept.
+
+New
+- The sea is water out to the horizon, not a black band at night or white by day; palms and banana plants are leaves with the sky between them.
+- Two-player Zombies: the fog sits behind the walls and the weapon, not over them (seen on an AYN Thor).
+- Mali: no black screen on Arm's r32 driver, no grey first-visit picture.
+- A phone whose graphics chip cannot run the games is told on the first screen. A Wi-Fi that carries nothing no longer holds the start for 40 seconds (about a second instead).
+- A finger's swipe turns the view by its own angle. The Console box offers seven entries in every mode.
+- Achievements (popup and screen); a hideable Menu button; a 4:3 picture.
+
+Known issues
+- No level has been played to its end by a person; most were never opened. No map packs or title update.
+- On Mali it runs but is not smooth (tried on one Mali-G57 phone); the first minutes stutter while shaders compile.
+- The sea and palm fixes were checked on Windows, not yet seen on a phone.
+- No network at the start: Xbox LIVE needs a restart once it is back. The fast start was timed in other games only.
+
+Official downloads are only on GitHub Releases. Never share the game code you build: it contains the game. Unofficial fan project, not affiliated with Activision, Treyarch or Microsoft.
