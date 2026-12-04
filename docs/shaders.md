@@ -543,7 +543,9 @@ Warfare's `dof_depthhack` (B0152EA4B37DCB0B, drawn while the player aims with
 the depth of field on) and the `particle_zdownsample` of Modern Warfare 2
 (BEB96E2441E4CF74) and World at War (E0FF104CD86EA111), which fills the
 half-size depth buffer the half-resolution particles are tested against
-(`tests/depth_export_test.cpp`).
+(`tests/depth_export_test.cpp`). Skipped, those particles were tested against a
+buffer nothing had filled: World at War's fog in split screen, where the title
+turns them on, lay over the walls and the weapon.
 
 Memory export has nowhere to land: set 2 is the frame arena, holding copies of
 the vertex data each draw reads, not guest memory. The geometry such a program
