@@ -419,12 +419,15 @@ SUITE = [
     # Deathmatch, which is its default. Each step waits for the screen of the one before (a Flip 2 takes seconds
     # longer than a Thor to load the lobby, and a profile that has not chosen a specialist meets Choose
     # Specialist there: a tutorial that waits for RB, the left stick to the right, then A, A; and one that has no
-    # settings yet asks for the brightness and the safe area first). The match is the
-    # log's third level and opens on Choose Class (A takes the first class); the bots are in it from its start.
+    # settings yet asks for the brightness and the safe area first). After Start Game the map loads (the log's
+    # first world frames come 40 to 70 s later), then the team intro (map flyover, COP / BLACK OPS, the loading tip)
+    # stands still for 5.1 to 5.3 s (the standstill: Thor, five runs, e9d85c06 and 5bf2df8c; every thread waiting
+    # was read in one run only), and then Choose Class comes: play is judged from the A that takes the first class, as `begins_play` says, not from the first
+    # world frame after the load. The bots are in the match from its start.
     # The menus take a Thor 80 s and a Flip 2 170 s, and the match loads 60 to 80 s more, hence the length.
     Scenario("bo3-bots", "bo3", "CAMPAIGN", 260, "", "", 100,
              "Black Ops III, Combine: Team Deathmatch, local, with three bots a side", prepared=True,
-             level=2, level_skips="1:a,4:a", level_walk_from=8.0, combat_after=0,
+             level=2, level_skips="", level_walk_from=8.0, combat_after=0,
              steps=_BO3_START + (
                  Step("main menu", "0.2:down,0.9:down,1.6:down", wait="play local", timeout=60, settle=2.5),
                  Step("Play Local", "0:a", settle=1.5),
@@ -446,6 +449,8 @@ SUITE = [
                  Step("close the Setup Game menu", "0:b", wait="change game mode", timeout=20, settle=2),
                  Step("up to Start Game", "0:up", wait="!change game mode", timeout=20, settle=1.5),
                  Step("Start Game", "0:a", settle=1, starts_level=True),
+                 Step("team intro and loading", wait="choose class", timeout=240, settle=0.5),
+                 Step("Choose Class", "0:a,3:a", settle=4, begins_play=True),
              )),
 ]
 

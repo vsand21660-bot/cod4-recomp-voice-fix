@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": 2026112901,
+  "version": 2026120401,
   "about": "Graphics drivers the apps may fetch (docs/android.md, The driver catalog). Checked by tools/driver_catalog.py verify. Proprietary drivers are linked to, never carried or chosen automatically.",
   "drivers": [
     {
@@ -421,7 +421,7 @@
         }
       ],
       "rank": 20,
-      "note": "Experimental; for a Mali whose own driver fails the app's test frame. On a Galaxy A35 (Mali-G68 MC5, Android 17) the phone's own driver (r38p1, Vulkan 1.3.219) failed it (white blended over red came out black) and this one passed it (PanVK 27.0.0-devel, Vulkan 1.4.363) (MW2 0.1.14 log, mw2-recomp #2). On a Mali-G57 it draws the game grey, without colour (below).",
+      "note": "Experimental; for a Mali whose own driver fails the app's test frame. On a Galaxy A35 (Mali-G68 MC5, Android 17) the phone's own driver (r38p1, Vulkan 1.3.219) failed it (white blended over red came out black) and this one passed it (PanVK 27.0.0-devel, Vulkan 1.4.363) (MW2 0.1.14 log, mw2-recomp #2). On a Mali-G57 and on a Mali-G77 it passes the test frame and then draws the game as flat grey with black marks, without colour (below); the same build (git 58f2c55854) in every log.",
       "reports": [
         {
           "gpus": [
@@ -434,6 +434,18 @@
           "game": "*",
           "result": "broken",
           "source": "the project's K56 (Mali-G57): Advanced Warfare's intro grey without colour where the phone's own driver (r41p0) draws it in colour, 2 Dec 2026; a player's Mali-G57 MC2 drew grey on it too (Discord C0130)"
+        },
+        {
+          "gpus": [
+            {
+              "vendor": "mali",
+              "from": 77,
+              "to": 77
+            }
+          ],
+          "game": "*",
+          "result": "broken",
+          "source": "players' Mali-G77 MC9 phones (r32p1), the same build as the G57 reports (PanVK 27.0.0-devel git 58f2c55854, Vulkan 1.4.363, self-test passed, swapchain made, then grey streaks on black): World at War 0.1.2 on a TECNO CK8n (Discord C0251, screenshot and log) and on an Infinix X6739 (waw-recomp #4, screenshot, log with a PanVK 27 run of 1,500 frames), and a Dimensity 8050 player's same report on waw-recomp #4 (no log)"
         }
       ]
     }

@@ -591,8 +591,12 @@ class Scenarios(unittest.TestCase):
         bots = scenarios.named("bo3-bots")
         # A step that follows a first run's menus only is made after the one that found them.
         self.assertTrue(any(step.after for step in bots.steps))
-        # The last step starts the match; the level's own walk is written after its `in play at`.
-        self.assertEqual(bots.steps[-1].name, "Start Game")
+        # Start Game starts the match's load; the team intro stands still and Choose Class follows: the A that takes
+        # the class begins play, so the intro's wait is never judged; the level's own walk is written after it.
+        names = [step.name for step in bots.steps]
+        self.assertEqual(names[-3:], ["Start Game", "team intro and loading", "Choose Class"])
+        self.assertTrue(bots.steps[-1].begins_play)
+        self.assertEqual(bots.steps[-2].wait, "choose class")
 
 
 class OwnerFiles(unittest.TestCase):
@@ -1043,6 +1047,17 @@ class MatchMenuTests:
         self.assertEqual(visualqa.matched_at(scenario, sends, text), seconds[sends.index("in the match")])
         self.assertIsNone(visualqa.matched_at(scenario, sends, ""))
         self.assertIsNone(visualqa.matched_at(scenarios.named("mw3-survival"), [], text))
+
+    def test_play_begins_at_the_log_time_when_the_scripts_clock_started_late(self):
+        # bo3-bots on the Thor (4 December 2026): the title's input clock started 14.58 s after the log's, so
+        # `input: live at 90.90 s` was written at 105.478 s of the run, after the first world frame at 94.849 s.
+        scenario = scenarios.named("bo3-bots")
+        sends = ["main menu", "Play Local", "Choose Class"]
+        lines = [(19.167, 4.59), (24.047, 9.47), (105.478, 90.90)]
+        text = "\n".join(f"  {at:.3f} [i] input: live at {on:.2f} s: x" for at, on in lines)
+        self.assertEqual(visualqa.matched_at(scenario, sends, text), 105.478)
+        # Not the second the line says: that is before the world frame, and the intro's standstill was judged as play.
+        self.assertGreater(visualqa.matched_at(scenario, sends, text), 94.849)
 
     def test_the_scenario_has_no_walk_by_the_clock_and_its_menus_are_steps(self):
         scenario = scenarios.named(self.SCENARIO)
