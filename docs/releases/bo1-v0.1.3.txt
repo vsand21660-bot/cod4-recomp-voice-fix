@@ -11,7 +11,7 @@ New
 
 Known issues
 - Zombies from the app's entry start with the opening movie; Start on a controller skips it.
-- Operation 40 is slower the first time, while its shaders compile; on a Mali-G57 it runs at 10 to 16 FPS, with a few objects black for a moment at a first visit.
+- Operation 40 is slower the first time, while its shaders compile; on a Mali-G57 it runs at 10 to 16 FPS.
 - No title update, no map packs. Tested on the AYN Thor and the Retroid Pocket Flip 2; the L2 and R2 fix was not tried on a Retroid Pocket 5.
 - No network at the start: Xbox LIVE needs a restart once it is back.
 
