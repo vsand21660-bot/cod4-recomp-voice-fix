@@ -847,6 +847,7 @@ int main()
         assert(Open("D:\\spanish\\sub\\spa_seoul.ff") == X_STATUS_OBJECT_NAME_NOT_FOUND);
         assert(contents("D:\\english\\eng_soundfile1.pak") == "english chatter");
         assert(Open("D:\\english\\eng_patch_seoul.ff") == X_STATUS_OBJECT_NAME_NOT_FOUND);
+#ifndef GHOSTS_TITLE
         // A level's fastfile having been English's (spa_seoul.ff, above), the
         // language's soundfile1.pak is read from English's where English's
         // chatter begins, 3071908 bytes in, and stays its own below that.
@@ -870,6 +871,24 @@ int main()
             assert(Read(o.handle, 16, 100).information == 16 && Bytes(16) == std::string(16, 'E'));
             CloseHandle(o.handle);
         }
+#else
+        // Ghosts' soundfile1.pak has the Rorke Files' streams past that place: a level's
+        // fastfile having been English's, the language's pack is still read as it is.
+        {
+            constexpr uint32_t kRorkeAt = 3071908;
+            const std::string spanishPack(kRorkeAt + 1000, 'S'), englishPack(kRorkeAt + 5000, 'E');
+            { std::ofstream(spanish / "spa_soundfile1.pak", std::ios::binary) << spanishPack; }
+            { std::ofstream(english / "eng_soundfile1.pak", std::ios::binary) << englishPack; }
+            Opened o = Create("update:\\spanish\\spa_soundfile1.pak", GENERIC_READ, FILE_OPEN);
+            assert(o.status == X_STATUS_SUCCESS);
+            assert(QueryInfo(o.handle, 5) == X_STATUS_SUCCESS && uint64_t(*GuestPtr<be64>(kInfo + 8)) == spanishPack.size());
+            assert(Read(o.handle, 16, 100).information == 16 && Bytes(16) == std::string(16, 'S'));
+            assert(Read(o.handle, 16, kRorkeAt - 8).information == 16 && Bytes(16) == std::string(16, 'S'));
+            assert(Read(o.handle, 16).information == 16 && Bytes(16) == std::string(16, 'S'));
+            assert(Read(o.handle, 8192, kRorkeAt + 500).information == 500 && Bytes(500) == std::string(500, 'S'));
+            CloseHandle(o.handle);
+        }
+#endif
 #endif
     }
 #endif

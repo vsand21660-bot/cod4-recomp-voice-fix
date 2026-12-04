@@ -207,3 +207,34 @@ second 70 to 205, ran at 119.8 frames a second told Spanish and 120.0 told
 English. Fusion opened with `spa_fusion.ff` answered with English's;
 title update 17's multiplayer looked for `spa_code_post_gfx_mp.ff`, did not
 find it, and took a System Link match on Riot in English.
+
+### Ghosts' voice language
+
+Ghosts is built as Advanced Warfare is (`AW_TITLE`), so it has the same
+**Voice language** setting (`GameLanguage.forThisGame`: `Title.isAw` is true
+for it) and the same answers: told Russian (`MW2_LANGUAGE=12`, locale 37) the
+title reads `russian\rus_code_post_gfx.ff`, `rus_common.ff` and `rus_ui.ff` of
+the install disc (menus, tips, the films' voice track), and for a level asks
+for `russian\rus_<level>.ff` and `rus_soundfile<n>.pak`, which no disc has: the
+game disc is English only. `LanguageName` answers them with English's, so the
+levels' text, subtitles and voices are English while the menus are Russian.
+Seen on the AYN Thor on 4 December with English's files copied under
+`russian\` (`rus_code_post_gfx.ff`, `rus_common.ff`, `rus_ui.ff`,
+`rus_soundfile1.pak`) and the setting on Russian: `android: MW2_LANGUAGE=12`,
+`language: russian has no russian\rus_patch_code_post_gfx.ff; English's answers
+it`, `russian\rus_prologue.ff -> english\eng_prologue.ff`,
+`russian\rus_soundfile20.pak -> english\eng_soundfile20.pak`.
+
+What the localised `soundfile1.pak` holds (English's, 11,968,512 bytes, read
+on the Thor): 268 XMA2 clips of 4 to 41 KB, then, from 2,314,132 bytes in, one
+stereo stream (299 KB) and 20 mono ones (174 to 813 KB). By their length and
+number they are the audio of the 18 slots of the Campaign menu's RORKE FILES
+[inferred: no file was played, all 18 slots are locked on a new profile and the
+first file is in Ghost Stories after the hill and the scene in space]. Which
+clips a level names in this pack is not known: the prologue read none of a
+language's. Advanced Warfare's rule of answering a language's `soundfile1.pak`
+from English's pack past 3,071,908 bytes once a level has been English's
+(`kEnglishChatterAt`) is not Ghosts' layout: it lands inside the second long
+stream and takes 19 of the 21 from English's pack at the language's places.
+`LANGUAGE_CHATTER_PACK` in `runtime/kernel/files.cpp` leaves Ghosts out
+(`kernel_files_ghosts_test`).

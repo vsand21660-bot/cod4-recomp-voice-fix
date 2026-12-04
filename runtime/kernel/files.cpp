@@ -38,6 +38,16 @@
 using namespace kernel;
 namespace fs = std::filesystem;
 
+// Advanced Warfare's answer for another language's soundfile1.pak (kEnglishChatterAt, below):
+// its first clips are the language's own and the squad's chatter follows. Ghosts is built as
+// Advanced Warfare is (AW_TITLE) but its soundfile1.pak is another layout: English's has 268
+// clips of 4 to 41 KB, then 21 streams of 174 to 813 KB from 2314132 bytes in (by their length
+// the Rorke Files' audio, docs/languages.md). Read from English's pack at Advanced Warfare's
+// place, once a level had been English's, those streams of a language's pack came out of other bytes.
+#if defined(AW_TITLE) && !defined(GHOSTS_TITLE)
+#define LANGUAGE_CHATTER_PACK 1
+#endif
+
 namespace
 {
     // By the path's own characters: on Windows a narrow path is in the ANSI
@@ -98,7 +108,7 @@ namespace
         std::vector<Listed> listing;
         size_t listed = 0;
         bool listingRead = false;
-#ifdef AW_TITLE
+#ifdef LANGUAGE_CHATTER_PACK
         // Another language's soundfile1.pak: where its bytes are read for
         // levels whose fastfiles are English's, English's pack answers
         // (ChatterFromEnglish).
@@ -396,6 +406,7 @@ namespace
         return english;
     }
 
+#ifdef LANGUAGE_CHATTER_PACK
     // The squad's battle chatter ("dds_*") is named by each level's localised
     // fastfile, by where it lies in the language's soundfile1.pak. Every
     // language's pack holds the same 350 lines, but at its own places: its
@@ -428,6 +439,7 @@ namespace
         Seek(f.handle, int64_t(at));
         return std::fread(out, 1, length, f.handle);
     }
+#endif
 #endif
 
     // Where a name that is not there yet would go. Only ever used under a mount,
@@ -565,6 +577,8 @@ namespace
         const fs::path& root = at.root;
 #ifdef AW_TITLE
         if (!writable) relative = LanguageName(at, relative);
+#endif
+#ifdef LANGUAGE_CHATTER_PACK
         // English's pack beside another language's (kEnglishChatterAt).
         std::shared_ptr<FileObject> englishChatter;
         if (!writable && IsLanguageChatterPack(relative) && Exists(at, relative))
@@ -628,7 +642,7 @@ namespace
             f->size = entry->size;
             f->isDirectory = entry->directory;
             if (!entry->directory) f->descriptor = found.volume->Acquire();
-#ifdef AW_TITLE
+#ifdef LANGUAGE_CHATTER_PACK
             attachEnglishChatter(*f);
 #endif
             information = FILE_OPENED;
@@ -691,7 +705,7 @@ namespace
                 return X_STATUS_OBJECT_NAME_NOT_FOUND;
             }
             f->size = truncate ? 0 : fs::file_size(resolved, ec);
-#ifdef AW_TITLE
+#ifdef LANGUAGE_CHATTER_PACK
             attachEnglishChatter(*f);
 #endif
             information = !existed ? FILE_CREATED
@@ -841,7 +855,7 @@ PPC_FUNC(__imp__NtReadFile)
         if (bounce.size() < length) bounce.resize(length);
         size_t got;
         const double began = movies::On() ? movies::Clock() : 0.0;
-#ifdef AW_TITLE
+#ifdef LANGUAGE_CHATTER_PACK
         const uint64_t from = offset >= 0 ? uint64_t(offset) : file->entry ? file->position : Tell(file->handle);
         if (file->english && g_englishLevelZones && from + length > kEnglishChatterAt)
         {
