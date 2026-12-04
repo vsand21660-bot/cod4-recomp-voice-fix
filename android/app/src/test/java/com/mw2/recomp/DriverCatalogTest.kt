@@ -129,12 +129,22 @@ class DriverCatalogTest {
         assertFalse(g57.toString(), "panvk-kbase-27.0.0-r10-jimvulkan" in g57)
         // Nor is PanVK 26.3.1: the K56 draws the test frame with it and cannot make a swapchain for the screen.
         assertFalse(g57.toString(), "panvk-kbase-26.3.1-zenithblue" in g57)
-        // Another Mali still lists PanVK 27 (a G77, where 26.3.1 failed the same way as on the G57).
-        val g77 = "Mali-G77 (ARM), OpenGL ES 3.2 v1.r44p0"
-        val others = catalog.listed(Gpu.parse(g77), 34, "aw", g77).map { it.id }
-        assertTrue(others.toString(), "panvk-kbase-27.0.0-r10-jimvulkan" in others)
-        assertFalse(others.toString(), "panvk-kbase-26.3.1-zenithblue" in others)
-        // A newer Mali (a G610, which the report does not name) lists both.
+        // So is it on a G77: players' PanVK 27 runs there drew grey streaks on black (C0251, waw-recomp #4), the same build as the G57's.
+        val g77 = "Mali-G77 MC9 (ARM), OpenGL ES 3.2 v1.r32p1-01eac0.efd03ef21f136842c0935bd4f493fe81; Vulkan 1.1.0 declared"
+        val onG77 = catalog.listed(Gpu.parse(g77), 34, "waw", g77).map { it.id }
+        assertFalse(onG77.toString(), "panvk-kbase-27.0.0-r10-jimvulkan" in onG77)
+        assertFalse(onG77.toString(), "panvk-kbase-26.3.1-zenithblue" in onG77)
+        assertNotNull(catalog.brokenHere("panvk-kbase-27.0.0-r10-jimvulkan", Gpu.parse(g77), "waw", g77))
+        // Not wider than the logs: a G68 (the A35, whose own driver failed the test frame and PanVK 27 passed it), a G610 and a
+        // G720 still list PanVK 27, and a G52 and a G76 (self-test failures of their own, not this picture) are not called broken for it here.
+        for (chip in listOf("Mali-G68 (ARM), OpenGL ES 3.2 v1.r38p1", "Mali-G610 (ARM), OpenGL ES 3.2 v1.r44p0", "Mali-G720 MC8 (ARM), OpenGL ES 3.2 v1.r49p1")) {
+            val listed = catalog.listed(Gpu.parse(chip), 34, "aw", chip).map { it.id }
+            assertTrue("$chip: $listed", "panvk-kbase-27.0.0-r10-jimvulkan" in listed)
+        }
+        for (chip in listOf("Mali-G52 MC2 (ARM), OpenGL ES 3.2 v1.r49p1", "Mali-G76 MC4 (ARM), OpenGL ES 3.2 v1.r26p0")) {
+            assertNull(chip, catalog.brokenHere("panvk-kbase-27.0.0-r10-jimvulkan", Gpu.parse(chip), "waw", chip))
+        }
+        // A newer Mali (a G610) lists PanVK 26.3.1 too: its report names the G52 to G77 only.
         val g610 = "Mali-G610 (ARM), OpenGL ES 3.2 v1.r44p0"
         val newer = catalog.listed(Gpu.parse(g610), 34, "aw", g610).map { it.id }
         assertTrue(newer.toString(), "panvk-kbase-27.0.0-r10-jimvulkan" in newer && "panvk-kbase-26.3.1-zenithblue" in newer)
