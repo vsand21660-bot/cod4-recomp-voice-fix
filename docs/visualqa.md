@@ -60,12 +60,27 @@ folder; `visualqa-out/` is ignored).
    Advanced Warfare's folder also has its install disc's two packages (its
    install is eleven gigabytes): the files under `aw/install/content/`,
    and it is played from the Game Disc's image in
-   Download like the others. The two packages are moved into the test
-   app's `dlc` folder for the run and back when the app is removed: the
+   Download like the others. The two packages are lent to the test
+   app's `dlc` folder for the run and put back when the app is removed: the
    launcher starts a game only when its setup is whole, which for Advanced
-   Warfare means the install disc's packages beside the game folder, and
-   a copy would be four gigabytes a run. A game whose disc image is not on
-   the phone is skipped and said.
+   Warfare means the install disc's packages beside the game folder. The lend
+   is a copy that is checked, not a `mv`: Download and the app's folder are
+   two mounts, so a `mv` between them is a copy and unlink, and on the Flip 2
+   (3 December 2026, a 2 GB file of random bytes of our own) it ended 1.3 GB
+   long with exit status 0 and the old date when the phone had less free space
+   than the file, and a copy cut after 3 s left 1.3 GB in `dlc` that the `mv`
+   back put over the whole file. That is the signature of the Flip 2's short
+   packages of `visualqa-aw` (the game's log: "is incomplete: 1853.0 of
+   2133.8 MB are there; it is not used"). `Device.lend` writes the sha-256 and
+   size of each package in the marker, needs its size and 256 MB free, copies
+   through a `.part` file, renames it only when size and sha-256 are right and
+   removes the original only then; `Device.restore_lent` (at `remove` and
+   before the next `provision`) keeps a whole file in Download and only
+   deletes the copy in `dlc`, puts back the copy from `dlc` where Download's is
+   missing or short, and stops with the package's name (leaving both) when
+   neither is whole; the app is not removed over it. A lend takes 40 s to 2
+   minutes longer than the `mv` did (two sha-256 reads and a copy for each
+   package). A game whose disc image is not on the phone is skipped and said.
 3. Writes the scenario's switches (`MW2_CONSOLE`, `MW2_INPUT_SCRIPT`,
    `MW2_RUN_SECONDS`, `MW2_REPORT`, `MW2_REPORT_SECONDS`, `MW2_STUTTERS`,
    `MW2_DUMP_FRAMES`) and starts the title.

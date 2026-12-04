@@ -31,9 +31,51 @@ SEGMENT_OVERLAP = 3
 # (measured: a flash of 13.4 levels reads 13.4 at 4 Mbit/s and at 20).
 BIT_RATE = 12_000_000
 ACTIVITY = "com.mw2.recomp.MainActivity"
-# In a test app's `dlc` folder while it has the packages of a folder of test
-# files: the folder they go back to (Device.provision, Device.remove).
+# In a test app's `dlc` folder while it has the packages of a folder of test files: the record of what was lent
+# (the folder they go back to, then each package's sha-256, size and name; Device.lend, Device.restore_lent).
 LENT = "lent-from.txt"
+# A lend copies a package into the app's folder, which is another mount than Download: `mv` there is a copy and
+# unlink, and on this Flip 2 it ends short with exit status 0 when the phone has less free space than the file (a
+# 2 GB file came back 1.3 GB with its old date), and a copy that is cut leaves a partial file that the next `mv` back
+# put over the whole one. Each copy is checked, and needs its size and this much free.
+LEND_MARGIN = 256 * 1024 * 1024
+
+
+class LendError(RuntimeError):
+    """A package that cannot be lent or put back whole."""
+
+
+def lend_room(free, size, margin=LEND_MARGIN):
+    """Whether a copy of `size` bytes fits in `free` bytes with `margin` to spare."""
+    return free >= size + margin
+
+
+def restore_choice(home_ok, lent_ok):
+    """What to do with a package that was lent: "keep" what the folder it came from has (whole: the lent copy is
+    only deleted), "return" the lent copy (whole, while the folder's is missing or short), or "lost" (whole in neither)."""
+    if home_ok:
+        return "keep"
+    return "return" if lent_ok else "lost"
+
+
+def format_lent(home, entries):
+    """The record in the marker: the folder, then `sha256 size name` for each package."""
+    return "\n".join([home] + [f"{sha} {size} {name}" for sha, size, name in entries]) + "\n"
+
+
+def parse_lent(text):
+    """(folder, [(sha256, size, name)]) from a record, or None when it is not one (a one-line marker of the harness
+    that lent with mv has no checksums)."""
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    entries = []
+    for line in lines[1:]:
+        parts = line.split(None, 2)
+        if len(parts) != 3 or not re.fullmatch(r"[0-9a-f]{64}", parts[0]) or not parts[1].isdigit():
+            return None
+        entries.append((parts[0], int(parts[1]), parts[2]))
+    return (lines[0], entries) if len(lines) > 1 and entries else None
+
+
 # The run's live input script, in the app's external folder (MW2_INPUT_LIVE).
 LIVE = "live-input.txt"
 # What a run sets in an app that is already set up: the first-run help dims the picture until it is closed,
@@ -234,23 +276,126 @@ class Device:
             if "Success" not in said:
                 raise RuntimeError(f"installing {name}: {said[-300:]}")
 
+    # What a lend does on the phone, one command each (the decisions are `lend_room` and `restore_choice`).
+    def _size(self, path):
+        said = self.shell(f"stat -c %s '{path}' 2>/dev/null").strip()
+        return int(said) if said.isdigit() else None
+
+    def _sha(self, path):
+        said = self.shell(f"sha256sum '{path}' 2>/dev/null").split()
+        return said[0] if said else None
+
+    def _free(self, path):
+        fields = self.shell(f"df -k '{path}' | tail -1").split()
+        return int(fields[3]) * 1024
+
+    def _copy(self, source, target):
+        return "copied" in self.shell(f"cp '{source}' '{target}' && echo copied")
+
+    def _rename(self, source, target):
+        self.shell(f"mv '{source}' '{target}'")
+
+    def _remove(self, path):
+        self.shell(f"rm -f '{path}'")
+
+    def _read(self, path):
+        return self.shell(f"cat '{path}' 2>/dev/null")
+
+    def _write(self, path, text):
+        self._push_text(text, path)
+
+    def _names(self, folder):
+        return [name for name in self.shell(f"ls '{folder}' 2>/dev/null").split() if not name.endswith(".part")]
+
+    def _whole(self, path, size, sha):
+        """Whether the file is `size` bytes of `sha` (the sha is only read when the size is right)."""
+        return self._size(path) == size and self._sha(path) == sha
+
+    def _copy_whole(self, source, target, size, sha):
+        """Copies `source` to `target` through a `.part` file beside it, and puts it in place by a rename only when the
+        copy is `size` bytes of `sha`; whatever is at `target` stays until then. LendError when it is not."""
+        part = f"{target}.part"
+        self._remove(part)
+        if not self._copy(source, part) or not self._whole(part, size, sha):
+            got = self._size(part)
+            self._remove(part)
+            raise LendError(f"copying {source} to {target} came out {got} bytes of {size} (or its sha-256 is wrong, or the "
+                            f"copy failed): the phone is full or the copy was cut; nothing was replaced or removed")
+        self._rename(part, target)
+
+    def lend(self, files, external):
+        """Copies the content packages of `files` (every file but the executables) into the app's `dlc` folder.
+
+        The sha-256 and size of each are written in the marker before anything is copied (what `restore_lent` checks
+        against); each needs its size and `LEND_MARGIN` free first, and a package is removed from `files` only after
+        its copy is whole. LendError names what failed and leaves the package where it was."""
+        dlc = f"{external}/dlc"
+        names = [name for name in self._names(files) if not (name.startswith("default") or name == "nxeart")]
+        if not names:
+            return
+        self.shell(f"mkdir -p {dlc}")
+        entries = []
+        for name in names:
+            size = self._size(f"{files}/{name}")
+            if not size:
+                raise LendError(f"{files}/{name} cannot be read")
+            entries.append((self._sha(f"{files}/{name}"), size, name))
+        self._write(f"{dlc}/{LENT}", format_lent(files, entries))
+        for sha, size, name in entries:
+            free = self._free(dlc)
+            if not lend_room(free, size):
+                raise LendError(f"{name} is {size >> 20} MB and the phone has {free >> 20} MB free, where the copy "
+                                f"needs {(size + LEND_MARGIN) >> 20}: free space on the phone; {files}/{name} was not touched")
+            self._copy_whole(f"{files}/{name}", f"{dlc}/{name}", size, sha)
+            self._remove(f"{files}/{name}")
+
+    def restore_lent(self, external):
+        """Puts back what was lent to the app (`lend`), whether the run ended well or was cut: for each package, the
+        folder it came from keeps its copy when that is whole (the one in `dlc` is only deleted then), gets the one from
+        `dlc` when only that is whole, and a package that is whole in neither place is a LendError, naming both, with
+        both left where they are (nothing is deleted, and the app is not removed over it)."""
+        dlc = f"{external}/dlc"
+        text = self._read(f"{dlc}/{LENT}")
+        if not text.strip():
+            return
+        record = parse_lent(text)
+        if record is None:
+            raise LendError(f"{dlc}/{LENT} is not a record this harness wrote (an older one lent with mv, unchecked): "
+                            f"look at {dlc} and the folder it names by hand; nothing was moved")
+        home, entries = record
+        for sha, size, name in entries:
+            at_home, lent = f"{home}/{name}", f"{dlc}/{name}"
+            home_ok = self._whole(at_home, size, sha)
+            lent_ok = not home_ok and self._whole(lent, size, sha)
+            choice = restore_choice(home_ok, lent_ok)
+            if choice == "lost":
+                raise LendError(f"{name} is not whole in either place: {at_home} is {self._size(at_home)} bytes, {lent} is "
+                                f"{self._size(lent)}, of {size}; both are left as they are")
+            if choice == "return":
+                self._copy_whole(lent, at_home, size, sha)
+            self._remove(lent)
+            self._remove(f"{lent}.part")
+        self._remove(f"{dlc}/{LENT}")
+
     def provision(self, game, image, files, packages=False, more_prefs=None):
         """The executables out of `files` and the preferences of a set-up app.
 
         `files` is only read, but for its content packages when `packages` says it has some (Advanced Warfare's
-        install disc's two): they are lent to the app, moved into the `dlc` folder beside its game folder,
-        where the launcher counts the game as set up, and `remove` moves them back. A copy would be four
-        gigabytes a run.
+        install disc's two): they are lent to the app, copied into the `dlc` folder beside its game folder,
+        where the launcher counts the game as set up, and `remove` copies them back (`lend`, `restore_lent`: every
+        copy is checked by size and sha-256 before the one it came from is touched; a plain `mv` between Download
+        and the app's folder is a copy, which on a full phone ends short without an error). Not a second copy kept
+        for the run: that would be four gigabytes more on the phone than the lend needs.
         """
         package, external = self.package(game), self.external(game)
         if not self.has(f"{files}/default.xex"):
             raise RuntimeError(f"{files} has no game")
+        self.restore_lent(external)
         self.shell(f"mkdir -p {external}/game")
         self.shell(f"cd {files} && for f in default.xex default_mp.xex nxeart; do "
                    f"[ -e $f ] && cp -r $f {external}/game/; done")
         if packages:
-            self.shell(f"mkdir -p {external}/dlc && echo {files} > {external}/dlc/{LENT} && "
-                       f"for f in {files}/*; do case ${{f##*/}} in default*|nxeart) ;; *) mv $f {external}/dlc/;; esac; done")
+            self.lend(files, external)
         # The app reads the image where it lies, which needs all-files access.
         self.shell(f"appops set {package} MANAGE_EXTERNAL_STORAGE allow")
         values = {"gameDirectory": f"{external}/game", "discImage": image or "", "seenWelcome": True,
@@ -362,9 +507,9 @@ class Device:
         """Takes the test app, its game code and everything they wrote off the phone."""
         package = self.package(game)
         self.shell(f"am force-stop {package}")
-        # Before the app goes, and its folder with it: the packages it was lent (provision).
-        lent = f"/sdcard/Android/data/{package}/files/dlc"
-        self.shell(f"[ -f {lent}/{LENT} ] && home=$(cat {lent}/{LENT}) && rm {lent}/{LENT} && mv {lent}/* $home/")
+        # Before the app goes, and its folder with it: the packages it was lent (provision) go back, checked. A
+        # package that cannot be put back whole stops the removal, so the copy that is left is not deleted with the app.
+        self.restore_lent(f"/sdcard/Android/data/{package}/files")
         for name in (package, f"{package}.game"):
             self.adb("uninstall", name)
         self.shell(f"rm -rf /sdcard/Android/data/{package} /sdcard/vq_*.mp4")

@@ -648,6 +648,163 @@ class OwnerFiles(unittest.TestCase):
         self.assertEqual(asked, ["/sdcard/Android/data/com.mw2.recomp/files/game/default.xex"])
 
 
+class LentPackages(unittest.TestCase):
+    """The lend of a test folder's content packages to the app's `dlc` folder (`Device.lend`, `Device.restore_lent`) on a
+    phone that is a dictionary of files. On the Flip 2 a `mv` from Download to the app's folder is a copy (another
+    inode, 6 to 22 s for 2 GB): with less free space than the file it ended short with exit status 0 and the old
+    date (2 GB came out 1.3 GB), and a copy cut after 3 s left 1.3 GB in `dlc` that the harness's `mv` back put over
+    the whole file in Download (3 December 2026, a file of random bytes of our own)."""
+    HOME, DLC = "/sdcard/Download/visualqa-aw", "/sdcard/Android/data/app/files/dlc"
+    PACKAGES = {"pk1": bytes(range(256)) * 40, "pk2": bytes(reversed(range(256))) * 30}
+
+    class Phone(device.Device):
+        """Only the commands a lend uses, on files in memory. A copy that runs out of room or is cut ends short and
+        says nothing, as the phone's does."""
+        def __init__(self, files, free=10 ** 12):
+            self.files, self.free, self.cut_at = dict(files), free, None
+
+        def shell(self, command, timeout=900):
+            return ""
+
+        def _size(self, path):
+            return len(self.files[path]) if path in self.files else None
+
+        def _sha(self, path):
+            import hashlib
+            return hashlib.sha256(self.files[path]).hexdigest() if path in self.files else None
+
+        def _free(self, path):
+            return self.free
+
+        def _copy(self, source, target):
+            data = self.files[source]
+            self.files[target] = data[:self.cut_at] if self.cut_at is not None else data
+            return True
+
+        def _rename(self, source, target):
+            self.files[target] = self.files.pop(source)
+
+        def _remove(self, path):
+            self.files.pop(path, None)
+
+        def _read(self, path):
+            data = self.files.get(path)
+            return data.decode() if data else ""
+
+        def _write(self, path, text):
+            self.files[path] = text.encode()
+
+        def _names(self, folder):
+            return [path.rsplit("/", 1)[1] for path in self.files
+                    if path.rsplit("/", 1)[0] == folder and not path.endswith(".part")]
+
+    def phone(self, **arguments):
+        files = {f"{self.HOME}/{name}": data for name, data in self.PACKAGES.items()}
+        files[f"{self.HOME}/default.xex"] = b"xex"
+        return self.Phone(files, **arguments)
+
+    def home(self, phone):
+        return {name: phone.files.get(f"{self.HOME}/{name}") for name in self.PACKAGES}
+
+    def lent(self, phone):
+        return {name: phone.files.get(f"{self.DLC}/{name}") for name in self.PACKAGES}
+
+    def test_the_decisions(self):
+        size = 2 << 30
+        self.assertTrue(device.lend_room(size + device.LEND_MARGIN, size))
+        self.assertFalse(device.lend_room(size + device.LEND_MARGIN - 1, size))
+        self.assertFalse(device.lend_room(1_300_000_000, size))           # the run that lost 0.8 GB
+        self.assertEqual(device.restore_choice(True, False), "keep")
+        self.assertEqual(device.restore_choice(True, True), "keep")      # a whole file at home is never replaced
+        self.assertEqual(device.restore_choice(False, True), "return")
+        self.assertEqual(device.restore_choice(False, False), "lost")
+        record = device.format_lent("/sdcard/Download/visualqa-aw", [("a" * 64, 7, "pk1"), ("b" * 64, 9, "pk2")])
+        self.assertEqual(device.parse_lent(record), ("/sdcard/Download/visualqa-aw",
+                                                     [("a" * 64, 7, "pk1"), ("b" * 64, 9, "pk2")]))
+        self.assertIsNone(device.parse_lent("/sdcard/Download/visualqa-aw\n"))      # the marker of the mv harness
+
+    def test_a_lend_and_the_restore_give_back_the_same_bytes(self):
+        phone = self.phone()
+        phone.lend(self.HOME, "/sdcard/Android/data/app/files")
+        self.assertEqual(self.lent(phone), self.PACKAGES)
+        self.assertEqual(self.home(phone), {"pk1": None, "pk2": None})
+        self.assertIn(f"{self.HOME}/default.xex", phone.files)                  # the executables are not lent
+        phone.restore_lent("/sdcard/Android/data/app/files")
+        self.assertEqual(self.home(phone), self.PACKAGES)
+        self.assertEqual(self.lent(phone), {"pk1": None, "pk2": None})
+        self.assertNotIn(f"{self.DLC}/{device.LENT}", phone.files)
+        self.assertFalse([path for path in phone.files if path.endswith(".part")])
+
+    def test_less_free_space_than_the_file_needs_stops_the_lend_and_touches_nothing(self):
+        # The packages are a few KB: the margin is the limit, one byte short of room for the first.
+        phone = self.phone(free=device.LEND_MARGIN + len(self.PACKAGES["pk1"]) - 1)
+        with self.assertRaises(device.LendError) as caught:
+            phone.lend(self.HOME, "/sdcard/Android/data/app/files")
+        self.assertIn("free space", str(caught.exception))
+        self.assertEqual(self.home(phone), self.PACKAGES)
+        self.assertEqual(self.lent(phone), {"pk1": None, "pk2": None})
+        phone.restore_lent("/sdcard/Android/data/app/files")                     # what remove does next
+        self.assertEqual(self.home(phone), self.PACKAGES)
+
+    def test_a_copy_that_comes_out_short_is_not_taken_for_a_lend(self):
+        phone = self.phone()
+        phone.cut_at = 1000
+        with self.assertRaises(device.LendError):
+            phone.lend(self.HOME, "/sdcard/Android/data/app/files")
+        self.assertEqual(self.home(phone), self.PACKAGES)                        # the source is never removed
+        self.assertEqual(self.lent(phone), {"pk1": None, "pk2": None})
+        self.assertFalse([path for path in phone.files if path.endswith(".part")])
+
+    def test_a_partial_copy_left_by_a_cut_run_does_not_replace_the_whole_file_at_home(self):
+        # The run cut after 3 s: the copy in dlc is short, the original is still whole, the marker says what was lent.
+        phone = self.phone()
+        phone.lend(self.HOME, "/sdcard/Android/data/app/files")
+        phone.files[f"{self.HOME}/pk1"] = self.PACKAGES["pk1"]
+        phone.files[f"{self.DLC}/pk1"] = self.PACKAGES["pk1"][:500]
+        phone.restore_lent("/sdcard/Android/data/app/files")
+        self.assertEqual(self.home(phone), {"pk1": self.PACKAGES["pk1"], "pk2": self.PACKAGES["pk2"]})
+        self.assertEqual(self.lent(phone), {"pk1": None, "pk2": None})
+
+    def test_a_whole_lent_copy_goes_back_where_the_folders_copy_is_missing_or_short(self):
+        for home in (None, b"short"):
+            phone = self.phone()
+            phone.lend(self.HOME, "/sdcard/Android/data/app/files")
+            if home is not None:
+                phone.files[f"{self.HOME}/pk1"] = home
+            phone.restore_lent("/sdcard/Android/data/app/files")
+            self.assertEqual(self.home(phone), self.PACKAGES)
+
+    def test_a_package_whole_in_neither_place_is_named_and_nothing_is_deleted(self):
+        phone = self.phone()
+        phone.lend(self.HOME, "/sdcard/Android/data/app/files")
+        phone.files[f"{self.DLC}/pk2"] = self.PACKAGES["pk2"][:100]
+        phone.files[f"{self.HOME}/pk2"] = self.PACKAGES["pk2"][:200]
+        with self.assertRaises(device.LendError) as caught:
+            phone.restore_lent("/sdcard/Android/data/app/files")
+        self.assertIn("pk2", str(caught.exception))
+        self.assertEqual(phone.files[f"{self.DLC}/pk2"], self.PACKAGES["pk2"][:100])
+        self.assertEqual(phone.files[f"{self.HOME}/pk2"], self.PACKAGES["pk2"][:200])
+        self.assertIn(f"{self.DLC}/{device.LENT}", phone.files)
+
+    def test_a_return_that_runs_out_of_room_keeps_the_lent_copy_and_replaces_nothing(self):
+        phone = self.phone()
+        phone.lend(self.HOME, "/sdcard/Android/data/app/files")
+        phone.files[f"{self.HOME}/pk1"] = b"short"
+        phone.cut_at = 300
+        with self.assertRaises(device.LendError):
+            phone.restore_lent("/sdcard/Android/data/app/files")
+        self.assertEqual(phone.files[f"{self.DLC}/pk1"], self.PACKAGES["pk1"])
+        self.assertEqual(phone.files[f"{self.HOME}/pk1"], b"short")
+
+    def test_a_marker_of_the_mv_harness_is_not_guessed_at(self):
+        phone = self.phone()
+        phone.files[f"{self.DLC}/{device.LENT}"] = (self.HOME + "\n").encode()
+        phone.files[f"{self.DLC}/pk1"] = b"whatever"
+        with self.assertRaises(device.LendError):
+            phone.restore_lent("/sdcard/Android/data/app/files")
+        self.assertEqual(phone.files[f"{self.DLC}/pk1"], b"whatever")
+
+
 class FakeClock:
     """The time `visualqa.drive` and `screen.wait_for` read, one that only the script's own waits move."""
     def __init__(self):
