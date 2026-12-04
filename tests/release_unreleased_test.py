@@ -22,6 +22,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -753,6 +754,45 @@ class SquashTest(SmallHistory):
         self.commit("a", "first")
         main = release.squash(self.folder, "")
         self.assertEqual(release.squash(self.folder, main), main)
+
+
+class StaleFilterRepoMarkerTest(SmallHistory):
+    """git filter-repo asks "Treat this run as a continuation of filtering in the previous run (Y/N)?" in a clone it ran
+    in over a day ago, and a script cannot answer: the sync of 4 December ended on EOF in the Ghosts mirror's clone
+    (own_files), the one clone the sync filters again without filter_private, which clears what filter-repo kept."""
+
+    def stale_marker(self):
+        marker = Path(self.folder, ".git", "filter-repo", "already_ran")
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker.write_text("")
+        two_days_ago = time.time() - 2 * 86400
+        os.utime(marker, (two_days_ago, two_days_ago))
+        return marker
+
+    def test_what_an_earlier_run_kept_is_forgotten_and_nothing_kept_is_no_error(self):
+        marker = self.stale_marker()
+        release.forget_filter_repo_state(self.folder)
+        self.assertFalse(marker.parent.exists())
+        release.forget_filter_repo_state(self.folder)
+
+    def test_a_mirror_filtered_two_days_ago_is_filtered_again_with_no_question(self):
+        if subprocess.run(["git", "filter-repo", "--version"], capture_output=True).returncode:
+            self.skipTest("git filter-repo is not installed")
+        ghosts, other = release.GAMES["ghosts"][1], release.GAMES["mw2"][1]
+        for name in (ghosts, other, release.RECOMPS["ghosts"], release.RECOMPS["mw2"], "core.txt"):
+            self.commit(name, f"add {name}")
+        marker = self.stale_marker()
+        real = release.run
+
+        def with_no_terminal(*command, **keywords):
+            # What filter-repo's question reads is the standard input: closed, it ends on EOF as it did in the sync.
+            return real(*command, **{"stdin": b"", **keywords})
+
+        with unittest.mock.patch.object(release, "run", with_no_terminal):
+            release.Release.own_files(self.folder, "ghosts")
+        self.assertEqual(set(self.git("ls-tree", "-r", "--name-only", "refilter").splitlines()),
+                         {"README.md", ".recomp.json", "core.txt"})
+        self.assertGreater(marker.stat().st_mtime, time.time() - 3600)  # the run's own mark, made now
 
 
 if __name__ == "__main__":
