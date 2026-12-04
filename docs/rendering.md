@@ -1000,8 +1000,24 @@ the change and one from after it.
   differ, 44 to 167 pixels each by at most 2 levels of 255, beside the
   weapon. A player sees no change. The Thor's `bo1-bots`: 112.4 frames a
   second over 187 s of play before and 115.4 over 188 s after.
-- *Black Ops III* and *Ghosts*: not seen. Black Ops III's program has not
-  been looked for in a frame, and Ghosts' programs have not been counted.
+- *Black Ops III*: 120 frames of a match on `mp_sector` with bots and 93
+  frames of the main menu. The program draws five quads in every frame of
+  both, pieces of the frames round the HUD's and the menu's boxes (the
+  scorestreak and equipment icons in a match, the end of the network
+  notice in the menu). No frame signs differently in either stream, where
+  leaving the program's draws out changes every one (about 1,500 pixels of
+  a match's frame, 200 of a menu's). The softening acts within a pixel of
+  a texture's first and last row (v of 0 and of 1), and these quads take
+  cells from inside an atlas (v from 0.55 to 0.76); the one quad a frame
+  that spans a texture from 0 to 1 lies beyond the right edge of the
+  menu's picture (from x 1,400 or so of its 1,280). A player sees no
+  change in what was replayed. Worked out, not seen: a whole image drawn
+  on the screen by this program has its first and last row of pixels at
+  about half their alpha. Not run on the Thor.
+- *Ghosts*: none of the programs it was seen to load has the instruction,
+  nor either of the two that hand gradients on to a fetch: 811 programs
+  (575 of them pixel programs) in 230 s of the campaign's first level and
+  220 s of a match with bots on Prison Break (`MW2_DUMP_SHADERS`).
 
 `MW2_FRAME_LOG_SHADERS=<hash>[,...]` says in which frames a program draws
 and `MW2_SKIP_SHADER=<hash>[,...]` leaves its draws out, which is how the
