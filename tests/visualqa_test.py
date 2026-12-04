@@ -661,12 +661,13 @@ class FakeClock:
 
 
 class FakeTitle:
-    """Modern Warfare 3's match menus as a phone's screen reads them, for `visualqa.drive`: the lobby loads, the
+    """A title's match menus as a phone's screen reads them, for `visualqa.drive`: the lobby loads, the
     team menu opens at `team_at` and the title is frozen until `thaw_at` (the first-visit hold: the picture does
     not change, the presses are kept and made when it ends). An A on the team menu opens the class menu, or the
-    END GAME? dialog when the cursor stands on it (`cursor_on_end_game`); an A in the dialog (on NO) closes it;
-    an A on the class menu starts the match. The texts are made up from what the K56's frames showed (a menu's
-    words, in the order the recognition reads them): no frame of a game is kept here."""
+    dialog (the END GAME? dialog, or another screen: the entry the cursor is on) when the cursor stands on a wrong
+    entry (`cursor_on_end_game`); an A in the dialog closes it (back to the team menu); an A on the class menu starts
+    the match. The default texts are made up from what the K56's frames showed (a menu's words, in the order the
+    recognition reads them); `texts` are what a phone's screen read, per title: no frame of a game is kept here."""
     TEXT = {
         "loading": "INTEL Waiting for other players Team Deathmatch",
         "team": "CHOOSE TEAM SPETSNAZ DELTA AUTO ASSIGN END GAME DOME Friends Back",
@@ -675,9 +676,11 @@ class FakeTitle:
         "match": "Delta Force 20 TIC 99",
     }
 
-    def __init__(self, clock, team_at, thaw_at, cursor_on_end_game=False):
-        self.clock, self.team_at, self.thaw_at = clock, team_at, thaw_at
+    def __init__(self, clock, team_at, thaw_at, cursor_on_end_game=False, texts=None, first="team"):
+        # `first` is the menu the match opens on: "team", or "class" for a title that has no team menu.
+        self.clock, self.team_at, self.thaw_at, self.first = clock, team_at, thaw_at, first
         self.cursor_on_end_game = cursor_on_end_game
+        self.TEXT = texts or FakeTitle.TEXT
         self.stage, self.queue, self.lines, self.stick_in_menu = "loading", 0, [], False
 
     def live(self, game, line):
@@ -690,21 +693,37 @@ class FakeTitle:
     def text(self, device=None, folder=None):
         now = self.clock.now
         if self.stage == "loading" and now >= self.team_at:
-            self.stage = "team"
+            self.stage = self.first
         if now >= self.thaw_at:
             while self.queue and self.stage != "loading":
                 self.queue -= 1
-                if self.stage == "team":
-                    self.stage = "dialog" if self.cursor_on_end_game else "class"
+                if self.stage == self.first:
+                    self.stage = "dialog" if self.cursor_on_end_game else ("class" if self.first == "team" else "match")
                 elif self.stage == "dialog":
-                    self.stage = "team"
+                    self.stage = self.first
                 elif self.stage == "class":
                     self.stage = "match"
         return self.TEXT[self.stage]
 
 
-class MatchMenus(unittest.TestCase):
-    """The step logic of mw3-bots against the screens, with no phone."""
+class MatchMenuTests:
+    """The step logic of a scenario whose team and class menus are steps (`scenarios._match_menus`), against the
+    screens its title shows, with no phone. A title's class sets what its screens read as (`TEXTS`, and the reads
+    of the Flip 2 probe runs of 3 December 2026 in `TEAM_READS`, `CLASS_READS` and `MATCH_READS`, the recognition's
+    noise included: the phrases of the steps are checked against every one of them)."""
+    SCENARIO = "mw3-bots"
+    TEXTS = None
+    MADE = ("team select", "class select", "in the match", "six bots")
+    BOTS = True
+    TEAM = "choose team"          # what the first menu's last read says when it was never left
+    FIRST = "team"                # the menu the match opens on ("class": the title has no team menu)
+    STEP, FAIL = "team select", "never left team select"
+    PRESSES = 2                   # an A at each menu
+    TEAM_READS = CLASS_READS = MATCH_READS = ()
+
+    def title(self, clock, **arguments):
+        return FakeTitle(clock, texts=self.TEXTS, first=self.FIRST, **arguments)
+
     def drive(self, title, clock):
         from unittest import mock
 
@@ -714,7 +733,7 @@ class MatchMenus(unittest.TestCase):
         stopped, made, started = [], [], []
         with mock.patch.object(screen, "read", title.text), mock.patch.object(screen, "time", clock), \
                 mock.patch.object(visualqa, "time", clock):
-            visualqa.drive(scenarios.named("mw3-bots"), title, Run(), stopped, made, started)
+            visualqa.drive(scenarios.named(self.SCENARIO), title, Run(), stopped, made, started)
         return stopped, made
 
     def presses(self, title):
@@ -722,32 +741,44 @@ class MatchMenus(unittest.TestCase):
 
     def test_a_fast_phone_presses_once_at_each_menu_and_walks_in_the_match(self):
         clock = FakeClock()
-        title = FakeTitle(clock, team_at=5.0, thaw_at=0.0)
+        title = self.title(clock, team_at=5.0, thaw_at=0.0)
         stopped, made = self.drive(title, clock)
         self.assertEqual(stopped, [])
-        self.assertEqual(made, ["team select", "class select", "in the match", "six bots"])
-        self.assertEqual(len(self.presses(title)), 2)
+        self.assertEqual(made, list(self.MADE))
+        self.assertEqual(len(self.presses(title)), self.PRESSES)
         self.assertFalse(title.stick_in_menu)
         self.assertEqual(title.stage, "match")
 
     def test_a_press_in_the_first_visit_hold_is_not_made_again_and_the_walk_waits_for_the_match(self):
         # The A12 run: the team menu is up at 58 s and the title frozen for 15 s.
         clock = FakeClock()
-        title = FakeTitle(clock, team_at=58.0, thaw_at=73.0)
+        title = self.title(clock, team_at=58.0, thaw_at=73.0)
         stopped, made = self.drive(title, clock)
         self.assertEqual(stopped, [])
-        self.assertEqual(len(self.presses(title)), 2)
+        self.assertEqual(len(self.presses(title)), self.PRESSES)
         walked = [at for at, line in title.lines if "ly+" in line]
         self.assertTrue(walked and min(walked) >= 73.0)
         self.assertFalse(title.stick_in_menu)
-        # The six bots come 36 s after the walk, as the fixed script had them 36 s after its play.
         bots = [at for at, line in title.lines if line == "!bots 6"]
-        self.assertEqual(len(bots), 1)
-        self.assertAlmostEqual(bots[0] - min(walked), 36.0, delta=2.0)
+        if self.BOTS:
+            # The six bots come 36 s after the walk, as the fixed script had them 36 s after its play.
+            self.assertEqual(len(bots), 1)
+            self.assertAlmostEqual(bots[0] - min(walked), 36.0, delta=2.0)
+        else:
+            self.assertEqual(bots, [])
+
+    def test_a_15_s_hold_that_ends_while_the_press_is_waited_on_presses_once_per_menu(self):
+        clock = FakeClock()
+        title = self.title(clock, team_at=20.0, thaw_at=35.0)
+        stopped, made = self.drive(title, clock)
+        self.assertEqual(stopped, [])
+        self.assertEqual(title.stage, "match")
+        self.assertEqual(len(self.presses(title)), self.PRESSES)
+        self.assertFalse(title.stick_in_menu)
 
     def test_a_hold_longer_than_a_wait_presses_again_and_still_ends_in_the_match(self):
         clock = FakeClock()
-        title = FakeTitle(clock, team_at=5.0, thaw_at=50.0)
+        title = self.title(clock, team_at=5.0, thaw_at=50.0)
         stopped, made = self.drive(title, clock)
         self.assertEqual(stopped, [])
         self.assertEqual(title.stage, "match")
@@ -755,27 +786,27 @@ class MatchMenus(unittest.TestCase):
         self.assertEqual(len(self.presses(title)), 2)
         self.assertFalse(title.stick_in_menu)
 
-    def test_a_cursor_on_end_game_is_a_named_failure_and_no_stick_is_ever_sent(self):
-        # The A11 / A12 runs: the A opens the END GAME? dialog.
+    def test_a_cursor_on_a_wrong_entry_is_a_named_failure_and_no_stick_is_ever_sent(self):
+        # The A11 / A12 runs of mw3-bots: the A opens the END GAME? dialog.
         clock = FakeClock()
-        title = FakeTitle(clock, team_at=58.0, thaw_at=73.0, cursor_on_end_game=True)
+        title = self.title(clock, team_at=58.0, thaw_at=73.0, cursor_on_end_game=True)
         stopped, made = self.drive(title, clock)
         self.assertEqual(len(stopped), 1)
         name, wanted, timeout, text = stopped[0]
-        self.assertEqual(name, "never left team select")
+        self.assertEqual(name, self.FAIL)
         # The second press closed the dialog (an A on NO): the team menu is what the screen read last.
-        self.assertIn("choose team", text)
+        self.assertIn(self.TEAM, text)
         # At most two presses in all, and nothing else was written: the walk's stick never moved the menu.
         self.assertEqual(len(self.presses(title)), 2)
         self.assertFalse(any("ly+" in line for _, line in title.lines))
-        self.assertEqual(made, ["team select"])
+        self.assertEqual(made, [self.STEP])
 
     def test_a_team_menu_that_never_opens_fails_as_the_step_that_waits_for_it(self):
         clock = FakeClock()
-        title = FakeTitle(clock, team_at=1e9, thaw_at=0.0)
+        title = self.title(clock, team_at=1e9, thaw_at=0.0)
         stopped, made = self.drive(title, clock)
         self.assertEqual(len(stopped), 1)
-        self.assertEqual(stopped[0][0], "team select")
+        self.assertEqual(stopped[0][0], self.STEP)
         self.assertEqual(title.lines, [])
 
     def test_one_garbled_read_of_the_team_menu_is_not_the_menu_being_gone(self):
@@ -788,17 +819,17 @@ class MatchMenus(unittest.TestCase):
 
             def text(self, device=None, folder=None):
                 text = super().text(device, folder)
-                if self.stage == "team":
+                if self.stage == self.first:
                     self.reads_of_team += 1
                     if self.reads_of_team == 2:      # the read right after the wait saw the menu
                         return "menu"
                 return text
 
-        title = Garbled(clock, team_at=5.0, thaw_at=0.0)
+        title = Garbled(clock, team_at=5.0, thaw_at=0.0, texts=self.TEXTS, first=self.FIRST)
         stopped, made = self.drive(title, clock)
         self.assertEqual(stopped, [])
-        self.assertEqual(made, ["team select", "class select", "in the match", "six bots"])
-        self.assertEqual(len(self.presses(title)), 2)
+        self.assertEqual(made, list(self.MADE))
+        self.assertEqual(len(self.presses(title)), self.PRESSES)
         self.assertFalse(title.stick_in_menu)
 
     def test_a_menu_that_is_really_gone_is_listed_as_passed_without_a_press(self):
@@ -810,34 +841,247 @@ class MatchMenus(unittest.TestCase):
 
             def text(self, device=None, folder=None):
                 if self.seen:
-                    self.stage = "class" if self.stage in ("team", "loading") else self.stage
+                    self.stage = ("class" if self.first == "team" else "match") if self.stage in (self.first, "loading") \
+                        else self.stage
                 text = super().text(device, folder)
-                if self.stage == "team":
+                if self.stage == self.first:
                     self.seen = True
                 return text
 
-        title = Goes(clock, team_at=5.0, thaw_at=0.0)
+        title = Goes(clock, team_at=5.0, thaw_at=0.0, texts=self.TEXTS, first=self.FIRST)
         stopped, made = self.drive(title, clock)
         self.assertEqual(stopped, [])
-        self.assertEqual(made, ["team select (passed without a press)", "class select", "in the match", "six bots"])
-        self.assertEqual(len(self.presses(title)), 1)
+        self.assertEqual(made, [f"{self.STEP} (passed without a press)", *self.MADE[1:]])
+        self.assertEqual(len(self.presses(title)), self.PRESSES - 1)
+
+    def test_the_menus_phrases_hold_for_every_read_the_phone_had(self):
+        menus = [step for step in scenarios.named(self.SCENARIO).steps if step.only_if]
+        team, klass = menus if len(menus) == 2 else (None, menus[0])
+        for text in self.TEAM_READS:
+            self.assertTrue(screen.shows(text, team.wait), text)
+            self.assertTrue(screen.shows(text, team.only_if), text)
+            self.assertFalse(screen.shows(text, team.passed), text)
+            self.assertFalse(screen.shows(text, klass.only_if), text)
+        for text in self.CLASS_READS:
+            self.assertTrue(screen.shows(text, klass.only_if), text)
+            self.assertTrue(screen.shows(text, klass.wait), text)
+            self.assertFalse(screen.shows(text, klass.passed), text)
+            if team:
+                self.assertTrue(screen.shows(text, team.passed), text)
+                self.assertFalse(screen.shows(text, team.only_if), text)
+        for text in self.MATCH_READS:
+            # No read of the match is taken for a menu, and every one is a menu that is left.
+            self.assertFalse(screen.shows(text, klass.only_if), text)
+            self.assertTrue(screen.shows(text, klass.passed), text)
+            if team:
+                self.assertFalse(screen.shows(text, team.only_if), text)
+                self.assertTrue(screen.shows(text, team.passed), text)
 
     def test_play_begins_at_the_second_the_game_read_the_match_walk(self):
-        scenario = scenarios.named("mw3-bots")
-        sends = ["team select", "class select", "in the match", "six bots"]
-        text = "\n".join(f"  {at} [i] input: live at {at} s: x" for at in (55.43, 59.91, 78.5, 99.1))
-        self.assertEqual(visualqa.matched_at(scenario, sends, text), 78.5)
+        scenario = scenarios.named(self.SCENARIO)
+        # The live scripts are written in the order of the steps that send one.
+        sends = [step.name for step in scenario.steps if step.send]
+        seconds = (55.43, 59.91, 78.5, 99.1)
+        text = "\n".join(f"  {at} [i] input: live at {at} s: x" for at in seconds)
+        self.assertEqual(visualqa.matched_at(scenario, sends, text), seconds[sends.index("in the match")])
         self.assertIsNone(visualqa.matched_at(scenario, sends, ""))
         self.assertIsNone(visualqa.matched_at(scenarios.named("mw3-survival"), [], text))
 
     def test_the_scenario_has_no_walk_by_the_clock_and_its_menus_are_steps(self):
-        scenario = scenarios.named("mw3-bots")
+        scenario = scenarios.named(self.SCENARIO)
         self.assertNotIn("ly+", scenario.input_script())
         clocked = [float(entry.split(":")[0]) for entry in scenario.input_script().split(",") if entry]
-        # By the clock only what comes before the level loads (the title, the lobby, Start Game).
-        self.assertLess(max(clocked), 50.0)
+        # By the clock only what comes before the match loads (the title, the lobby, Start Game).
+        self.assertLess(max(clocked, default=0.0), 56.0)
         self.assertIn("ly+", scenario.step_script())
         self.assertNotIn("bots", scenario.console)
+        self.assertEqual("six bots" in [step.name for step in scenario.steps], self.BOTS)
+
+
+class Mw3MatchMenus(MatchMenuTests, unittest.TestCase):
+    """mw3-bots, the first scenario made so: the texts are the K56's, made up from its frames."""
+
+
+class GhostsMatchMenus(MatchMenuTests, unittest.TestCase):
+    """ghosts-bots on the Flip 2 (probe run pg1, 3 December 2026): A on Auto-Assign, then on the first loadout; the
+    bots are in the match from its start. The lobby's text stands for the wrong entry (Back): modelled, not read."""
+    SCENARIO = "ghosts-bots"
+    MADE = ("team select", "class select", "in the match")
+    BOTS = False
+    TEAM = "change team"
+    TEXTS = {
+        "loading": "menu team prison bre l want more control of your killstreak helicopter hop into the cockpit of an "
+                   "aas 72x as a helo pilot",
+        "team": "1 change team auto assign ghosts federation spectator back menu team deathmatch gain points by "
+                "eliminating enemy players fir 3c czarn 75 dinu prison break",
+        "class": "1 change loadout loadout 1 loadout 2 loadout 3 loadout 4 loadout 5 loadout 6 back primary menu sa 805 "
+                 "m9a1 secondary lethal perks tactical assault strike package",
+        "dialog": "menu 1 local play start match game setup create a soldier flip2 6416 disciplined friendly bots bot "
+                  "difficulty enemy bots bot difficulty i start the match prison break team deathmatch back match "
+                  "summary regular regular friends o",
+        "match": "fu ded losing 100 score d aa sa 805 custom",
+    }
+    TEAM_READS = (
+        "1 change team auto assign ghosts federation spectator back menu team deathmatch gain points by eliminating enemy players first team to 75 wins prison break",
+        "1 change team auto assign ghosts federation spectator back menu team deathmatch rprujnr 3 by elirninacirjg err rny pl 1 fir 3c czarn cru 75 ding prison break",
+        "1 change team auto assign ghosts federation spectator back menu plo team deathmatch gain prujrj 3 by elirnifl tinr j fir 3c czarn 75 dinu prison break",
+    )
+    CLASS_READS = (
+        "1 change loadout loadout 1 loadout 2 loadout 3 loadout 4 loadout 5 loadout 6 back menu sa 805 m9a1 secondary lethal perks tactical assault strike package",
+        "1 change loadout loadout 1 loadout 2 loadout 3 loadout 4 loadout 5 loadout 6 back primary menu sa 805 m9a1 secondary lethal perks tactical assault strike package",
+    )
+    MATCH_READS = (
+        "fu ded losing 100 score d aa sa 805 custom", "100 score d raccta aa g e l losing", "racca 100 1 score el i team deathmatch",
+        "", "menu", "ygnus xi tactical kr ife 0 03 s fp6 menu killcam respawn",
+        "ur n aiiuface marathon ouickdraw extra tactical fully loaded", "menu kaijuface 2nd", "kai uface core ere",
+        "ghudson yee haw 0 03 s ameli killed menu killcam respawn", "kaijuface yenu 0 0 2 b ciei losing",
+        "lopez 20 20 1 2 killed by vepr 11 menu killcam respawn",
+        "kaijuface marathona quickdraw extra tactica fully loaded 1 2 1 losing a ieb",
+        "menu gvkaijuface reload 1 10 team deathmatch",
+    )
+
+
+class AwMatchMenus(MatchMenuTests, unittest.TestCase):
+    """aw-match on the Flip 2 (probe run pa1): the team menu stood 38 s on screen. The lobby's text stands for the
+    wrong entry (Back): modelled, not read."""
+    SCENARIO = "aw-match"
+    MADE = ("team select", "class select", "in the match")
+    BOTS = False
+    TEAM = "change team"
+    TEXTS = {
+        "loading": "menu a mot aitin team deathmatch crouch with the exo shield to cover your feet and get maximum protection",
+        "team": "change team auto assi n sentinel atlas spectator team deathmatch gain points by eliminating enemy "
+                "players first team to 75 points wins riot menu o friends",
+        "class": "change loadout custom 2 custom 3 custom custom 5 custom 6 custom 7 custom 8 custom 9 custom 10 balanced "
+                 "run and gun sniper support heavy asmi attachments foregrip advanced rifting red dot sight combat knife "
+                 "attachments no attachments available wildcard i prinry gunfighter lightweight danger close cold "
+                 "blooded perk 3 toughness exo ability exo stirn launcher semtex wildcard 3 menu scorestreak i uav",
+        "dialog": "system link start game game setup create a class operator retreat team deathmatch menu select team "
+                  "recommended max players 12 options summary flip2 friends back",
+        "match": "tied menu asmi custom auto 45",
+    }
+    TEAM_READS = (
+        "change team auto assi n sentinel atlas spectator team deathmatch gain points by eliminating enemy players first team to 75 points wins riot menu o friends",
+        "change team auto assi n sentinel atlas spectator team deathmatch gain points by eliminating enemy players first team to 75 points wins riot ii o friends menu o",
+        "change team auto assi n sentinel atlas spectator team deathmatch gain points by eliminating enemy players first team to 75 points wins riot friends menu back",
+    )
+    CLASS_READS = (TEXTS["class"],)
+    MATCH_READS = (
+        "tied menu asmi custom auto 45", "team deathmatch menu 45", "9 16 team deathmatch menu 45 nit", "tied menu 45 illii",
+        "menu alibiij o tied 110 45", "8 56 team deathmatch menu 45", "tied ill 45", "8 29 tied me 45", "", "eer", "menu",
+    )
+
+
+class Mw2MatchMenus(MatchMenuTests, unittest.TestCase):
+    """mw2-bots on the Flip 2 (probe run pm1): the recognition loses CHOOSE TEAM in some reads and garbles AUTO ASSIGN
+    in others, never both. The END GAME? dialog of the wrong entry is modelled on Modern Warfare 3's: not read."""
+    SCENARIO = "mw2-bots"
+    TEAM = "auto assign"
+    TEXTS = {
+        "loading": "menu",
+        "team": "menu choose team opfor tf 141 auto assign end game r ust back o",
+        "class": "menu choose class grenadier 1 first recon overwatch scout sniper riot control back grenadier famas spas 12 "
+                 "frag scavenger pro extra mags stun grenade x2 stopping power pro extra damage vs vehicles commando pro "
+                 "no falling damage copycat",
+        "dialog": "CHOOSE TEAM OPFOR TF 141 END GAME? YES NO",
+        "match": "opfoc",
+    }
+    TEAM_READS = (
+        "choose opfor muto mssign end game", "menu choose team opfor tf 141 auto assign end game r ust back o",
+        "menu choose team opfor tf 141 auto assign end game back r ust 73", "choose n uto mssign end game",
+        "choose team opfor tf 141 auto assign end game back o menu r ust",
+    )
+    CLASS_READS = (TEXTS["class"],)
+    MATCH_READS = (
+        "opfoc", "menu tie", "menu ft ib", "menu 8 55 tie", "menu", "menu tea m", "heo 4 g 36",
+        "menu bot pike connected bot onyx connect f bot nettle connected bot marrow connected 8 28 tie", "menu losing",
+        "menu ili 7 32 orjz ibo", "menu kill cam 0 00 4 respawn killed by col d bl ooded pro scrambler pt bling 1 20", "",
+    )
+
+
+class Cod4MatchMenus(MatchMenuTests, unittest.TestCase):
+    """cod4-bots on the Flip 2 (probe run pc1). Never at the team menu does the recognition read both CHOOSE TEAM
+    and AUTO ASSIGN wrongly; the class menu's perks (STOPPING POWER, MARTYRDOM) come back on a death screen of the
+    match, so they are not a phrase. The wrong entry's dialog is modelled on Modern Warfare 3's: not read."""
+    SCENARIO = "cod4-bots"
+    TEAM = "opfor marines"
+    TEXTS = {
+        "loading": "",
+        "team": "choose team opfor marines auto assign end game back menu sh",
+        "class": "menu choose class ghost survivalist pointman marksman warfighter close quarters overwatch defender "
+                 "sharpshooter accuracy damage fire rate back m16a4 grenade launcher no attachment grenade launcher "
+                 "grenade launcher attachment stopping power increased bullet damage martyrdom drop a live grenade when "
+                 "killed frag flashxl",
+        "dialog": "CHOOSE TEAM OPFOR MARINES END GAME? YES NO",
+        "match": "menu se s tied 0 0",
+    }
+    TEAM_READS = (
+        "choose team opfor marines auto assign end game back menu sh", "choose team opfor marines end game back menu ash",
+        "choose team opfor marines auto assiqn end game back menu ash", "choose team opfor marines auto assian end game back menu ash",
+    )
+    CLASS_READS = (TEXTS["class"],)
+    MATCH_READS = (
+        "l menu", "y menuy k 60", "menu se s tied 0 0", "menu efrur yyrerj", "menu ne bot umber 8 37", "jesper",
+        "menu sw w 110 8 06 opping power martyrdom 60", "menu se s", "menu n ne e 110 se 8 30", "",
+    )
+
+
+class Bo1MatchMenus(MatchMenuTests, unittest.TestCase):
+    """bo1-bots on the Flip 2 (probe run pb1): the multiplayer opens on CHOOSE CLASS and has no team menu; it stood
+    50 s on screen, and the match's own screens read almost nothing. A wrong entry's screen is modelled as the menu
+    staying (what it opens was not read)."""
+    SCENARIO = "bo1-bots"
+    MADE = ("class select", "in the match")
+    BOTS = False
+    FIRST = "class"
+    STEP, FAIL = "class select", "never left class select"
+    PRESSES = 1
+    TEAM = "custom 1 custom 2"
+    TEXTS = {
+        "loading": "nuretovvn team deathmatch menu",
+        "class": "menu choose class o custom 1 custom 2 custom 3 custom 4 custom 5 smg cqb assault lmg snt er b back frag "
+                 "lightweight pro mp5k willy pete hardened pro select equipment tactical mask pro",
+        "dialog": "menu choose class o custom 1 custom 2 custom 3 custom 4 custom 5 edit class back",
+        "match": "menu wt rrm cm e delivcrv 8 12 r erl 600",
+    }
+    CLASS_READS = (
+        "menu choose class custom 1 custom 2 custom 3 custom 4 custom 5 smg cqb assault lmg snt er 1b back frag 4 lightweight pro mp5k willy pete hardened pro s select equipment tactical mask pro",
+        "menu choose class o custom 1 custom 2 custom 3 custom 4 custom 5 smg cqb assault lmg snwer b back frag lightweight pro mp5k willy pete hardened pro select equipment tactical mask pro",
+        "choose class o custom 1 custom 2 custom 3 custom 4 custom 5 smg cqb assault lmg sniper b back frag lightweight pro mp5k willy pete hardened pro menu select equipment tactical mask pro",
+        "menu choose class 0 custom 1 custom 2 custom 3 custom 4 custom 5 smg cqb assault lmg sniper b back frag 4 lightweight pro mp5k willy pete hardened pro s select equipment tactical mask pro",
+    )
+    MATCH_READS = (
+        "ooe none", "", "menu", "menu wt rrm cm e delivcrv 8 12 r erl 600",
+        "menu o oo o shotguns are only effective at short range hardline harde tactical m49k x espawn dmroche",
+        "menu 3arc daa an g5c46 jrfi 900", "900", "726 menu preys a to 1000 900", "7 16 tied 1000",
+    )
+
+
+class WawMatchMenus(MatchMenuTests, unittest.TestCase):
+    """waw-bots on the Flip 2 (probe run pw1): CHANGE TEAM (not CHOOSE TEAM), and the class menu's perks (FIREWORKS,
+    MARTYRDOM, ORDNANCE TRAINING) are still in the read of the frame after it, so they are not phrases. The END GAME?
+    dialog of the wrong entry is modelled on Modern Warfare 3's: not read."""
+    SCENARIO = "waw-bots"
+    TEAM = "wehrmacht red army"
+    TEXTS = {
+        "loading": "u game set60g team o eathmatch dome",
+        "team": "menu change team wehrmacht red army auto assign end game back dome team deathmatch",
+        "class": "choose class demolitionist infiltrator specialist pointman infantryman veteran avenger enforcer guardian "
+                 "marksman primary weapon attributes accuracy damage range f fire rate mobility back rifle grenade no 74 st "
+                 "attachm ent menu mi garand walther p38 tabun gas weapon attachment fireworks higher explosive weapon "
+                 "damage martyrdom drop a live grenade when killed ordnance training decreases the reload",
+        "dialog": "CHANGE TEAM WEHRMACHT RED ARMY END GAME? YES NO",
+        "match": "s nw menu tied o o e d army fireworks martyrdom rd ance training cerzne l 9 54",
+    }
+    TEAM_READS = ("menu change team wehrmacht red army auto assign end game back dome team deathmatch",)
+    CLASS_READS = (TEXTS["class"],)
+    MATCH_READS = (
+        "s nw menu tied o o e d army fireworks martyrdom rd ance training cerzne l 9 54", "menu", "menu sw w", "menu 9 24",
+        "", "n ne e menu se 9 07", "menu e s sw w tied o o 9 03", "10 8 52", "w nw n menu ne bot tundra 130 10 8 41",
+        "w nw n ne 130 10 menu 8 33", "menu se s sw w bot sable bot umber 130 20 8 24", "menu 621 bo vesper bot wren 140 30",
+        "s menu sw w nw bot wren 150 30 bot vespe 8 08",
+        "menu llcam respawn urrj j r special grenades x 3 as mask steady aim o oo o water cooler",
+    )
 
 
 class ScreenPhrases(unittest.TestCase):
@@ -850,6 +1094,18 @@ class ScreenPhrases(unittest.TestCase):
         self.assertFalse(screen.shows(dialog, phrase))
         self.assertTrue(screen.shows(match, phrase))
         self.assertTrue(screen.shows("CHOOSE CLASS GRENADIER", phrase))
+
+    def test_a_menu_known_by_several_words_is_absent_only_when_all_of_them_are(self):
+        # `!a|b` is "no a, or b"; the step that takes a menu for gone needs "neither a nor b".
+        menu = "choose team opfor marines auto assign end game back"
+        words = "choose team|auto assign|opfor marines"
+        self.assertTrue(screen.shows(menu, "!" + words))
+        self.assertEqual(screen.absent(words), "!choose team&!auto assign&!opfor marines")
+        self.assertFalse(screen.shows(menu, screen.absent(words)))
+        self.assertFalse(screen.shows("choose team", screen.absent(words)))
+        self.assertFalse(screen.shows("opfor marines", screen.absent(words)))
+        self.assertTrue(screen.shows("menu se s tied 0 0", screen.absent(words)))
+        self.assertTrue(screen.shows("", screen.absent(words)))
 
 
 class ScreenText(unittest.TestCase):

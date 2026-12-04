@@ -247,7 +247,7 @@ def drive(scenario, target, clock, stopped, made, started, sends=None):
                 while pressed < max(step.repeat, 1):
                     if not pressed and step.only_if:
                         text = screen.read(target)
-                        if not screen.shows(text, step.only_if) and stays(target, "!" + step.only_if, reads=3):
+                        if not screen.shows(text, step.only_if) and stays(target, screen.absent(step.only_if), reads=3):
                             text = screen.read(target)
                             left = screen.shows(text, step.passed)
                             made.append(f"{step.name} (passed without a press)")
