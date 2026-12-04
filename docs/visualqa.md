@@ -172,7 +172,12 @@ A menu that really was gone
 is listed in `steps.txt` as "team select (passed without a press)", so every PASS lists the same steps. The play
 window of a scenario whose menus are steps begins at the second the game read the live script of the step marked
 `begins_play` ("in the match": the walk; the game logs it as `input: live at <second> s`), if that is later than the
-scenario's `play_from`: a slow phone's menu seconds are not measured as play.
+scenario's `play_from`: a slow phone's menu seconds are not measured as play. The second is the log line's own time,
+not the `<second>` in it: the title's input clock started 14.58 s after the log's in a Black Ops III run on the Thor
+(`input: live at 90.90 s` was written at 105.478 s, after the first world frame at 94.849 s), and `bo3-bots` was judged
+from the first world frame, which is the team intro's standstill of 5.2 s (`no world frame for 5.2 s`). `bo3-bots`
+now waits for the screen to read "choose class" after Start Game (the map loads, the team intro stands still, then
+the class menu) and plays from the A that takes the class.
 
 ### Building the test apps
 
