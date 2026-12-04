@@ -1521,7 +1521,10 @@ every frame, 193 of an AYN Thor's 201 logged stutters in one multiplayer
 match. Now there are `CompileThreads` workers (all but one of the
 performance cores, three at most; `MW2_COMPILE_THREADS=<n>`), and Turnip is
 given several creations at once (`vk::pipeline::OneCreation`,
-`MW2_ONE_PIPELINE_CREATION`; Mali and Qualcomm's driver still one). A first
+`MW2_ONE_PIPELINE_CREATION`; Qualcomm's own driver still one, and a Mali's
+one except under driver r41 with threads to spare (or where
+`MW2_PARALLEL_PIPELINES=1` asks), `parallel_pipelines.h`,
+[android.md](android.md#the-interim-a-mali-at-driver-r41-builds-a-first-visits-pipelines-side-by-side)). A first
 Seatown match on the Thor with empty caches: 400 pipelines compiled, none of
 the renderer's time, the longest frame 68 ms where it was 463, and the
 longest wait for a surface 311 frames (2.6 s, at the first spawn) where one

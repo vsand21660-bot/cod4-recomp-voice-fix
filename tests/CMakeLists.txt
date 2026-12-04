@@ -186,6 +186,15 @@ add_executable(miss-budget-test
 target_include_directories(miss-budget-test PRIVATE "${MW2_RUNTIME}/gpu/vulkan")
 add_test(NAME miss-budget COMMAND miss-budget-test)
 
+# ---- whether a Mali builds a first visit's pipelines side by side -------------
+# On for an Arm GPU under driver r41 (where it was measured) with two compile
+# threads or more; off for every other chip and release unless asked, and where
+# MW2_PARALLEL_PIPELINES=0 (runtime/gpu/vulkan/parallel_pipelines.h).
+add_executable(parallel-pipelines-test
+    "${CMAKE_CURRENT_SOURCE_DIR}/parallel_pipelines_test.cpp")
+target_include_directories(parallel-pipelines-test PRIVATE "${MW2_RUNTIME}/gpu/vulkan")
+add_test(NAME parallel-pipelines COMMAND parallel-pipelines-test)
+
 # ---- what a ring batch that has run for seconds is ----------------------------
 # The hang monitor's rule (runtime/gpu/batch_watch.h): a batch that took its
 # seconds standing still for a level's pipelines is not a hang, whatever stage

@@ -207,6 +207,10 @@ namespace vk::pipeline
     // Whether the driver is given one creation at a time (a phone's, unless
     // it is Turnip): threads compiling side by side then only wait in turn.
     bool OneCreation();
+    // Whether a first visit's pipelines are built side by side, with the
+    // look-ahead (parallel_pipelines.h): a Mali under driver r41 with
+    // threads to spare, unless MW2_PARALLEL_PIPELINES says otherwise.
+    bool ParallelBuild();
 
     // Creates and destroys a shader module: a stronger check than spirv-val,
     // because it is the compiler that will actually run the shader.

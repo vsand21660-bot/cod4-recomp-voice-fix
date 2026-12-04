@@ -251,22 +251,23 @@ bool vk::renderer::Initialise()
                 if (g.missShare && AsyncPipelines())
                     LOGI("renderer: a frame skips at most %u%% of its draws for pipelines still compiling, and "
                          "stands still for the next (%s)", g.missShare, share ? "MW2_MISS_SHARE_PCT" : "a Mali");
-                // And where asked (MW2_MISS_LOOKAHEAD=1, on any chip), a draw
-                // that misses its pipeline has the command stream read on
+                // And where it is on (a Mali's first visit, parallel_pipelines.h;
+                // MW2_MISS_LOOKAHEAD=1 or 0 says otherwise, on any chip), a
+                // draw that misses its pipeline has the command stream read on
                 // from it for the pipelines the draws after it will ask for
                 // (State::lookAhead): the frame's are with the workers at
                 // once, in the order it comes to them, and built side by side
                 // where the driver is given several creations
                 // (MW2_ONE_PIPELINE_CREATION=0 with MW2_COMPILE_THREADS).
-                // Off unless asked: it has not been measured on a phone yet.
-                g.lookAhead = AsyncPipelines() && env::Flag("MW2_MISS_LOOKAHEAD");
+                const char* const ahead = env::Text("MW2_MISS_LOOKAHEAD");
+                g.lookAhead = AsyncPipelines() && (ahead ? env::Flag("MW2_MISS_LOOKAHEAD") : vk::pipeline::ParallelBuild());
                 // With several creations at once the consumer builds too
                 // while it stands still (State::missHelp).
                 const char* const help = env::Text("MW2_MISS_HELP");
                 g.missHelp = g.lookAhead && !vk::pipeline::OneCreation() && (!help || env::Flag("MW2_MISS_HELP"));
                 if (g.lookAhead)
                     LOGI("renderer: a draw whose pipeline is not built has the command stream read on for the "
-                         "pipelines the draws after it will ask for (MW2_MISS_LOOKAHEAD)%s",
+                         "pipelines the draws after it will ask for (%s)%s", ahead ? "MW2_MISS_LOOKAHEAD" : "a Mali's first visit",
                          g.missHelp ? "; the renderer's thread builds one of them itself while it stands still for"
                                       " another" : "");
             }
