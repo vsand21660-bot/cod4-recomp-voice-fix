@@ -187,8 +187,8 @@ target_include_directories(miss-budget-test PRIVATE "${MW2_RUNTIME}/gpu/vulkan")
 add_test(NAME miss-budget COMMAND miss-budget-test)
 
 # ---- whether a Mali builds a first visit's pipelines side by side -------------
-# On for an Arm GPU under driver r38 to r48 with two compile threads or more,
-# off for every other chip, for r49 and later, and where
+# On for an Arm GPU under driver r41 (where it was measured) with two compile
+# threads or more; off for every other chip and release unless asked, and where
 # MW2_PARALLEL_PIPELINES=0 (runtime/gpu/vulkan/parallel_pipelines.h).
 add_executable(parallel-pipelines-test
     "${CMAKE_CURRENT_SOURCE_DIR}/parallel_pipelines_test.cpp")

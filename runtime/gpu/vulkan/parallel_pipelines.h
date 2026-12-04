@@ -24,19 +24,18 @@
 // interim is worth; the level's own list built during loading is what takes
 // it away (docs/android.md, "A first visit on a Mali").
 //
-// Where it is on by default, and why there:
-//   - a Mali (vendor 0x13B5): it is the one driver that builds a first
-//     visit's pipelines in a row; Turnip is given several creations already,
-//     and a Qualcomm driver or any other gets nothing changed;
-//   - Mali driver releases r38 to r48 (the K56's r41p0 was measured; a second
-//     creation thread crashed the compiler of a Mali-G52 and a G57 at r49p1,
-//     and a Mali-G68 MC4's compiler hung with two under way before October
-//     2026, no release kept: the releases from r49 on have a crash reported
-//     and none of the ones before r38 has been tried since);
-//   - where the compile threads number at least two: a phone with two or
-//     three cores for them gets the one thread it had, and nothing changes.
-// MW2_PARALLEL_PIPELINES=0 turns it off anywhere, 1 on in any chip and
-// release (the three switches below still say otherwise, each its own).
+// Where it is on by default: only where it was measured. An Arm GPU (vendor
+// 0x13B5) under driver release r41 (the K56's r41p0), with at least two
+// compile threads (a phone with threads for one gets the one it had).
+// Everything else is as it was, because a second creation thread crashed the
+// compiler of a Mali-G52 and a G57 at r49p1 and hung a Mali-G68 MC4's before
+// October 2026 (no release kept), and the phones players report from (a
+// Galaxy A35's Mali-G68, r38p1) run releases nobody has measured it on: a
+// hang at a level's first visit costs more than a halved freeze gains.
+// MW2_PARALLEL_PIPELINES=1 in the game folder's .env tries it on any chip
+// and release, 0 turns it off (the three switches below still say otherwise,
+// each its own). The range is kFirstRelease and kFirstRefusedRelease: to widen
+// it, change those two (and the "r41" the log line says in Decide).
 #include <algorithm>
 #include <cstdint>
 
@@ -45,10 +44,10 @@
 namespace vk::parallel_pipelines
 {
     constexpr uint32_t kArm = pipeline::cache_rules::kArm;
-    // The first and the first refused Mali release (a driverVersion's
-    // release: pipeline::cache_rules::MaliRelease).
-    constexpr uint32_t kFirstRelease = 38;
-    constexpr uint32_t kFirstRefusedRelease = 49;
+    // The first Mali release it is on for unasked, and the first one after
+    // those (a driverVersion's release: cache_rules::MaliRelease).
+    constexpr uint32_t kFirstRelease = 41;
+    constexpr uint32_t kFirstRefusedRelease = 42;
     // The fewest compile threads for which it is on unasked, and the most
     // there are unasked (the K56 has two fast cores, and six threads built
     // 10.1 pipelines a second against 5.1 for one).
@@ -80,12 +79,12 @@ namespace vk::parallel_pipelines
     {
         if (!async) return { false, "MW2_ASYNC_PIPELINES=0" };
         if (asked == 0) return { false, "MW2_PARALLEL_PIPELINES=0" };
-        if (asked > 0) return { true, "MW2_PARALLEL_PIPELINES" };
+        if (asked > 0) return { true, "MW2_PARALLEL_PIPELINES=1" };
         if (vendorID != kArm) return { false, "not a Mali" };
         const uint32_t release = pipeline::cache_rules::MaliRelease(driverVersion);
-        if (release < kFirstRelease) return { false, "a Mali driver older than r38" };
-        if (release >= kFirstRefusedRelease) return { false, "a Mali driver from r49 on" };
+        if (release < kFirstRelease || release >= kFirstRefusedRelease)
+            return { false, "a Mali driver other than r41: MW2_PARALLEL_PIPELINES=1 tries it" };
         if (threads < kLeastThreads) return { false, "fewer than two compile threads" };
-        return { true, "a Mali, driver r38 to r48" };
+        return { true, "a Mali, driver r41" };
     }
 }

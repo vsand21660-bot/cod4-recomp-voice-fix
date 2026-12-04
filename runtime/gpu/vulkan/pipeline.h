@@ -208,7 +208,7 @@ namespace vk::pipeline
     // it is Turnip): threads compiling side by side then only wait in turn.
     bool OneCreation();
     // Whether a first visit's pipelines are built side by side, with the
-    // look-ahead (parallel_pipelines.h): a Mali from driver r38 to r48 with
+    // look-ahead (parallel_pipelines.h): a Mali under driver r41 with
     // threads to spare, unless MW2_PARALLEL_PIPELINES says otherwise.
     bool ParallelBuild();
 

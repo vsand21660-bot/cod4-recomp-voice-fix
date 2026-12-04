@@ -769,9 +769,9 @@ bool vk::pipeline::CreateDevice(void* physicalDevice, uint32_t family,
     // under way (11bcf04, no driver version kept), and a Mali-G52/G57 under
     // r49p1 crashed in its compiler with two (wgpu, cinnabar PR 7, from one
     // tombstone), so a release number does not clear it either -- the
-    // K56's r41p0 was measured with them, and from r38 to r48 a Mali
+    // K56's r41p0 was measured with them, and there alone (r41) a Mali
     // builds a first visit's pipelines side by side with the look-ahead
-    // (MW2_PARALLEL_PIPELINES=0 turns that off).
+    // (MW2_PARALLEL_PIPELINES=1 tries it on another, 0 turns it off).
     // MW2_ONE_PIPELINE_CREATION=1 or 0 says otherwise, either way, and on
     // any machine (one creation at a time on a PC is a phone's first visit
     // tried there, with MW2_PIPELINE_DELAY_MS).
@@ -791,7 +791,7 @@ bool vk::pipeline::CreateDevice(void* physicalDevice, uint32_t family,
 #endif
         g.oneCreation = env::Text("MW2_ONE_PIPELINE_CREATION") ? env::Flag("MW2_ONE_PIPELINE_CREATION") : oneByDefault;
         if (physicalProperties.vendorID == cache_rules::kArm)
-            LOGI("vulkan: a Mali's first-visit pipelines are %s (%s, driver r%u, %u compile threads)",
+            LOGI("vulkan: a Mali's first-visit pipelines are %s (%s; driver release r%u, %u compile threads)",
                  plan.on ? "built side by side" : "built one at a time", plan.why,
                  cache_rules::MaliRelease(physicalProperties.driverVersion), threads);
     }
