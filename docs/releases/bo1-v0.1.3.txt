@@ -3,7 +3,7 @@ Call of Duty: Black Ops for Android v0.1.3
 Nothing is rebuilt: update the app and play. Your game code, saves and settings are kept.
 
 New
-- Mali: no black screen on Arm's r32 driver, no grey first-visit picture.
+- Mali: no black screen on Arm's r32 driver, no grey first-visit picture (about half the freeze on r41, seen on a K56).
 - A phone whose graphics chip cannot run the games is told on the first screen. With the lookup blocked as on a Wi-Fi that carries nothing, the first picture came at 1.3 s, not 40.8 s (Retroid Flip 2).
 - A finger's swipe turns the view by its own angle; digital L2 and R2 work as triggers.
 - The Console box no longer offers Full bright in the campaign and Zombies (it turns the scene black); multiplayer offers field of view and FPS only.
@@ -11,7 +11,7 @@ New
 
 Known issues
 - Zombies from the app's entry start with the opening movie; Start on a controller skips it.
-- Operation 40 is slower the first time, while its shaders compile; on a Mali-G57 it runs at 10 to 16 FPS.
+- Operation 40 is slower the first time, while its shaders compile; on a Mali-G57 it runs at 10 to 16 FPS, with a few objects black for a moment at a first visit.
 - No title update, no map packs. Tested on the AYN Thor and the Retroid Pocket Flip 2; the L2 and R2 fix was not tried on a Retroid Pocket 5.
 - No network at the start: Xbox LIVE needs a restart once it is back.
 
