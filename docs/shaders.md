@@ -421,7 +421,9 @@ or, where the pixel shaders read the arena as texels, from 20 on:
 - A vertex shader writes `gl_Position` and all sixteen interpolators to
   locations 0..15 (zero until written), because a pixel-shader input with no
   vertex output behind it is invalid. A pixel shader reads the interpolators it
-  uses and writes only the colour targets it exports (locations 0..3). The
+  uses and writes only the colour targets it exports (locations 0..3), and
+  `gl_FragDepth` where its program exports a depth (then it also reads
+  `gl_FragCoord`, and its entry point is `DepthReplacing`). The
   ones it uses are the low temporaries any instruction reads, a texture
   fetch's coordinates included: some are read by nothing else.
 - Set 1 declares a slot as 2D, cube or 3D according to how the program fetches
@@ -526,8 +528,24 @@ move.
 | Vertex point size | dropped; point size is fixed at 1 |
 | Vertex eM0..eM5 (memory export) | dropped and counted (`droppedMemoryExports`) |
 | Pixel 0..3 | colour targets |
-| Pixel depth | translation fails |
+| Pixel depth (61) | its x, kept 0 to 1, is the pixel's depth (`gl_FragDepth`; `Translation::writesDepth`) |
 | Pixel, anything else | dropped and counted |
+
+A pixel program's depth export is the x of register 61, from whichever half of
+the pair writes it. It is what the depth buffer takes, a fraction of its range,
+so it is kept 0 to 1 whatever the instruction's own clamp says (a NaN at 0).
+The module keeps the depth in a function variable that starts as the pixel's
+own (`gl_FragCoord.z`), takes the export where the instruction's predicate
+holds, and is stored to `gl_FragDepth` once, at the program's end: a program
+whose export does not run leaves the rasteriser's depth. Three programs of the
+titles do this, each a pass of its own with no colour output: Advanced
+Warfare's `dof_depthhack` (B0152EA4B37DCB0B, drawn while the player aims with
+the depth of field on) and the `particle_zdownsample` of Modern Warfare 2
+(BEB96E2441E4CF74) and World at War (E0FF104CD86EA111), which fills the
+half-size depth buffer the half-resolution particles are tested against
+(`tests/depth_export_test.cpp`). Skipped, those particles were tested against a
+buffer nothing had filled: World at War's fog in split screen, where the title
+turns them on, lay over the walls and the weapon.
 
 Memory export has nowhere to land: set 2 is the frame arena, holding copies of
 the vertex data each draw reads, not guest memory. The geometry such a program

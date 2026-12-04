@@ -82,6 +82,7 @@ namespace
     constexpr uint32_t kExecutionModelVertex = 0;
     constexpr uint32_t kExecutionModelFragment = 4;
     constexpr uint32_t kExecutionModeOriginUpperLeft = 7;
+    constexpr uint32_t kExecutionModeDepthReplacing = 12;
     constexpr uint32_t kFunctionControlNone = 0;
     constexpr uint32_t kLoopControlNone = 0;
     // The Android port marks the dispatcher's loop as not to be unrolled; the
@@ -320,6 +321,11 @@ namespace
         Id m_interpolators[kInterpolatorCount]{};
         Id m_pointSize = 0;
         Id m_colours[4]{};
+        // A pixel program that exports its depth (the x of export 61): gl_FragDepth, the
+        // pixel's own position, and the depth as the program has it so far, a function
+        // variable -- the rasteriser's until an export runs -- written to gl_FragDepth once,
+        // at the program's end.
+        Id m_fragDepth = 0, m_fragCoord = 0, m_depth = 0;
         bool m_debug = false;           // MW2_DEBUG_PS names this program
         Id m_debugValue = 0;            // the register it captures, a function variable
         bool m_textures[32]{};          // the slots sampled
@@ -1145,6 +1151,22 @@ namespace
                              { m_colours[i], uint32_t(Decoration::Location), i });
                 m_entryInterface.push_back(m_colours[i]);
             }
+            // And the depth, where the program exports one: gl_FragDepth takes the
+            // rasteriser's place in the depth test and the depth write.
+            if (m_result.writesDepth)
+            {
+                const auto builtIn = [&](StorageClass storage, Id type, BuiltIn which) {
+                    const Id variable = m_module.Allocate();
+                    Module::Emit(m_module.Declarations(), Op::Variable,
+                                 { m_module.Pointer(storage, type), variable, uint32_t(storage) });
+                    Module::Emit(m_module.Decorations(), Op::Decorate,
+                                 { variable, uint32_t(Decoration::BuiltIn), uint32_t(which) });
+                    m_entryInterface.push_back(variable);
+                    return variable;
+                };
+                m_fragDepth = builtIn(StorageClass::Output, m_float, BuiltIn::FragDepth);
+                m_fragCoord = builtIn(StorageClass::Input, m_float4, BuiltIn::FragCoord);
+            }
         }
     }
 
@@ -1541,7 +1563,29 @@ namespace
         else
         {
             if (dest < 4) target = m_colours[dest];
-            else if (dest == kExportDepth) { Fail("depth export", dest); return; }
+            else if (dest == kExportDepth)
+            {
+                // The depth is the export's x alone, from whichever half writes it or the
+                // literal the masks stand for. It is what the depth buffer takes, a fraction
+                // of its range, not a clip-space z: kept 0 to 1 whatever the instruction's
+                // own clamp says, a NaN at 0, as Xenia has it. Advanced Warfare's
+                // `dof_depthhack` (B0152EA4B37DCB0B, drawn the moment the player aims with
+                // the depth of field on) exports saturate(z / w * c.y + c.x) so and nothing
+                // to the colour; refused here, every draw of it was skipped.
+                Id depth = 0;
+                if (op.VectorResultMask() & 1) { if (vectorResult) depth = Component(vectorResult, 0); }
+                else if (op.ScalarResultMask() & 1) { if (scalarResult) depth = Component(scalarResult, 0); }
+                else if (op.ConstantOneMask() & 1) depth = m_module.ConstantF(1.0f);
+                else if (op.ConstantZeroMask() & 1) depth = m_module.ConstantF(0.0f);
+                if (!depth) return;
+                depth = Glsl450(Glsl::NClamp, m_float,
+                                { depth, m_module.ConstantF(0.0f), m_module.ConstantF(1.0f) });
+                if (m_condition)
+                    depth = Emit(Op::Select, m_float,
+                                 { m_condition, depth, Emit(Op::Load, m_float, { m_depth }) });
+                Module::Emit(m_module.Code(), Op::Store, { m_depth, depth });
+                return;
+            }
             else
             {
                 // A pixel shader has four colour outputs and depth. An export to anything else
@@ -3262,6 +3306,9 @@ namespace
         if (m_type == shader::Type::Pixel)
             Module::Emit(m_module.ExecutionModes(), Op::ExecutionMode,
                          { entry, kExecutionModeOriginUpperLeft });
+        if (m_fragDepth)
+            Module::Emit(m_module.ExecutionModes(), Op::ExecutionMode,
+                         { entry, kExecutionModeDepthReplacing });
 
         Module::Emit(m_module.Code(), Op::Function,
                      { m_void, entry, kFunctionControlNone, functionType });
@@ -3294,6 +3341,14 @@ namespace
         Module::Emit(m_module.Code(), Op::Variable,
                      { boolPointer, m_predicate, uint32_t(StorageClass::Function),
                        m_module.ConstantFalseValue() });
+        if (m_fragDepth)
+        {
+            m_depth = m_module.Allocate();
+            Module::Emit(m_module.Code(), Op::Variable,
+                         { m_module.Pointer(StorageClass::Function, m_float), m_depth,
+                           uint32_t(StorageClass::Function) });
+            Module::EmitString(m_module.Debug(), Op::Name, { m_depth }, "depth");
+        }
 
         EmitSequencerState();
 
@@ -3404,6 +3459,11 @@ namespace
                     Module::Emit(m_module.Code(), Op::Store,
                                  { TempPointer(m_module.ConstantS(int32_t(i))), value });
                 }
+            // The depth is the pixel's own until the program exports one.
+            if (m_fragDepth)
+                Module::Emit(m_module.Code(), Op::Store,
+                             { m_depth, Emit(Op::CompositeExtract, m_float,
+                                             { Emit(Op::Load, m_float4, { m_fragCoord }), 2 }) });
         }
         if (m_type == shader::Type::Pixel && !m_waterfall)
             m_record = Emit(Op::Load, m_uint, { m_recordInput });
@@ -3804,6 +3864,11 @@ namespace
             Module::Emit(m_module.Code(), Op::Store,
                          { m_position, Emit(Op::CompositeConstruct, m_float4, { term(0), term(1), depth, w }) });
         }
+
+        // The depth the program exported, in the rasteriser's place.
+        if (m_fragDepth)
+            Module::Emit(m_module.Code(), Op::Store,
+                         { m_fragDepth, Emit(Op::Load, m_float, { m_depth }) });
 
         // The discard any kill asked for, now that OpKill can terminate a block
         // without breaking the switch. A straight-line program defers it too,
