@@ -318,6 +318,19 @@ add_executable(unwritten-acts-test
 target_include_directories(unwritten-acts-test PRIVATE "${MW2_RUNTIME}/gpu/vulkan")
 add_test(NAME unwritten-acts COMMAND unwritten-acts-test)
 
+# ---- a pixel program's own depth ---------------------------------------------
+# A pixel program that exports its depth (export 61) writes gl_FragDepth with
+# it: Advanced Warfare's `dof_depthhack` was refused ("depth export 61 is not
+# translated yet", Discord C0267 and C0009) and its draws skipped. A program
+# of its shape is translated in every form and its module run on a pixel's
+# numbers.
+add_executable(depth-export-test
+    "${CMAKE_CURRENT_SOURCE_DIR}/depth_export_test.cpp"
+    "${MW2_RUNTIME}/gpu/vulkan/shader_translator.cpp"
+    "${MW2_RUNTIME}/gpu/vulkan/spirv.cpp")
+target_include_directories(depth-export-test PRIVATE "${MW2_RUNTIME}/gpu/vulkan")
+add_test(NAME depth-export COMMAND depth-export-test)
+
 # ---- what a device sustains ------------------------------------------------
 # The rule that holds a run to the frame rate its device keeps and gives it
 # the sun's shadows when its frames have room for them (runtime/adaptive.h):

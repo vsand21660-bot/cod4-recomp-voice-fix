@@ -13,7 +13,8 @@
 //
 // What comes out has a fixed interface, which is what lets one pipeline layout
 // serve every shader: a vertex shader writes gl_Position and its interpolators
-// to locations 0..15; a pixel shader reads those and writes colours to 0..3.
+// to locations 0..15; a pixel shader reads those and writes colours to 0..3,
+// and gl_FragDepth where its program exports a depth.
 namespace shader
 {
     enum class Type { Vertex, Pixel };
@@ -87,6 +88,9 @@ namespace shader
         uint32_t constantsRead = 0;
         bool addressedConstants = false;
         uint32_t colourMask = 0;            // colour targets a pixel shader writes
+        // A pixel shader that exports its depth (the x of export 61): its module
+        // writes gl_FragDepth, kept 0 to 1, and until an export runs the depth is
+        // the rasteriser's.
         bool writesDepth = false;
         // A pixel shader with a kill instruction of its own: it decides which
         // pixels there are even where nothing it computes is kept.
