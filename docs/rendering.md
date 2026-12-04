@@ -895,6 +895,136 @@ its default. The setting has no flags, so it is no cheat, and nothing the title
 runs sets it; with 16 every mipmapped sampler of a level asks for 16:1, and the
 menus' stay at none.
 
+## The gradients a pixel program asks for
+
+`getGradients` (fetch opcode 18) tells a pixel program how fast two values
+change from one pixel to the next. It names two components of its source
+register, as a texture fetch names its coordinates, and answers with each
+one's change across the screen and then down it:
+
+    answer = (d/dx a, d/dy a, d/dx b, d/dy b)
+
+Xenia's `ucode.h` has it as "Source is 2-component. XZ = ddx(source.xy), YW =
+ddy(source.xy)". A vertex program has no neighbours to take a difference
+with and is answered with nought. `TranslateGetGradients`
+(`shader_translator.cpp`) emits the four derivatives in that order, and
+`tests/gradients_test.cpp` reads them out of the emitted module for all
+sixteen pairs of components.
+
+Until December 2026 the translator took x and y of the register whatever the
+instruction named and answered (d/dx x, d/dx y, d/dy x, d/dy y): for a source
+of `.xy` the first and the last answer right and the two between changed
+about. A program that takes a texture coordinate's gradients as two vectors,
+`ddx(uv)` and `ddy(uv)`, then had d(u)/dy where d(v)/dx belongs and the
+reverse, which is the same thing only where the texture lies square to the
+screen. What the titles' programs do with the answer (an offline census of
+the shader caches and microcode dumps of every title, `tools/renderer_census`
+on its branch; none of Modern Warfare 2's, Call of Duty 4's, World at War's
+or Modern Warfare 3's programs has the instruction):
+
+- **Advanced Warfare, eight pixel programs** (of 1,246; two of them are in 46
+  and 53 of 55 shader caches). Flat effect quads: a vertex of a position and
+  a texture coordinate, turned in its plane by a constant, with a normal map,
+  a cube map's reflection and a colour map out of a flip-book. The vertex
+  program hands on the quad's two axes (r3, r4) and its normal, and the pixel
+  program builds the normal map's frame as the published cotangent frame is
+  built, `T = r3 d/dx(u) + r4 d/dy(u)`, `B = r3 d/dx(v) + r4 d/dy(v)`, then
+  reflects the view about the bumped normal into the cube map. With the two
+  middle answers changed about, `T` and `B` were the screen's own two
+  directions on the quad whichever way it was turned. Run in numpy on a
+  horizontal quad seen from 11 degrees above the ground (program
+  `40BF1AEBA80DF5A6`, one sample of the normal map, the bump's strength
+  taken as 1): the two readings give the same normal where the quad lies
+  square to the screen (turned 0 or 90 degrees) and normals 10 to 22 degrees
+  apart between, the reflection's direction 10 to 19 degrees apart.
+- **Black Ops, 21 pixel programs** (15 in its shader caches, six more in a
+  recorded stream). Fourteen of the fifteen hand the answer on to later
+  fetches as their gradients (`setGradientH` with the answer's x and z,
+  `setGradientV` with its y and w), ten of them scaled by a constant for a
+  fetch at coordinates the program has moved into a cell of an atlas chosen
+  by constants: the mip level and the filter's footprint are those of the
+  coordinates before the move. The fifteenth works on the gradients itself.
+  Changed about, the fetch was told that d(u)/dx and d(u)/dy were its change
+  across the screen and d(v)/dx and d(v)/dy its change down it, so the
+  footprint's two sides came out wrong wherever the texture is turned to the
+  screen. Worked out, not measured: on a surface seen side-on with its
+  texture at 45 degrees the two sides come out equal, where the chip has one
+  long side to filter along, and the level chosen is half a mip sharper.
+- **Black Ops III, one pixel program** (`2E9078E3E7BCFCD4`), which names `.yy`
+  and reads the second answer: d(v)/dy, the height of a pixel in the
+  texture's v, which it softens an edge by. It was given d/dx of the
+  register's y, which is nought on a quad that lies square to the screen,
+  so the edge was hard.
+
+**What was seen** (4 December 2026). Two builds of one tree that differ in
+the translator's one unit each replayed the same recorded stream
+(`MW2_REPLAY_STREAM`, every frame signed and written) on Windows (an RTX
+5080); the same stream was then replayed on an AYN Thor by an app from before
+the change and one from after it.
+
+- *Advanced Warfare*: 240 frames from 107.5 s into the scripted opening of
+  Seoul, where the drop pod breaks up (272,596 draws). Two of the eight
+  programs draw in it, `234ED93E67935E58` (1,122 draws of one to five quads)
+  and `40BF1AEBA80DF5A6` (561 draws of 256 quads), in 155 of the frames. 97
+  of the 240 frames sign differently (70 to 108, 134 to 152, 164 to 202), the
+  same 97 in a second pass, and none does with the eight programs' draws
+  left out of both builds (`MW2_SKIP_SHADER`): the difference is theirs
+  alone. In a frame that differs, 1 to 8,020 of its 921,600 pixels do (the
+  median 983, a thousandth of the picture), a median of 59 of them by 8
+  levels of 255 or more, and the largest difference of a channel is 153. On
+  screen it is the glint on the pieces of glass and wreckage that fly past
+  the pod, each 10 to 40 pixels across: a highlight is brighter, dimmer or
+  elsewhere on its piece. Nothing else in the picture changes.
+  The Thor draws the same change: of the 60 pictures of its second pass
+  (every fourth frame) 30 differ, in the same frames and by as much (frame
+  192: 4,676 pixels, 288 of them by 8 or more, the largest by 90; on Windows
+  3,793, 281 and 91). A Thor's frames are not compared by their signatures:
+  two passes of one app sign 104 of 240 frames differently there (most by a
+  few levels in a few hundred pixels), where Windows signs all but the first
+  the same.
+  In play on the Thor (`tools/visualqa`'s `aw-campaign`, a fresh install for
+  each run, `MW2_FRAME_LOG_SHADERS`) the two programs first draw 95 s into
+  the run, through the pod's fall to 102 s, and then for nine seconds in
+  every seventeen or so of the walk through the city; 114.8 frames a second
+  over 168 s of play before and 114.7 over 167 s after.
+- *Black Ops*: 600 frames of a match on Nuketown with six bots (1.7 million
+  draws, 214,293 of them by ten of the 21 programs). No frame signs
+  differently, in either pass, and none does when those programs' draws are
+  left out altogether: 212,288 of the draws are of a depth-only program
+  whose fetch reads an 8 by 8 texture that is nought throughout, and the lit
+  ones (two draws a frame) take their texels from that texture and from a
+  256 by 512 atlas of scratched letters, digits and signs, a cell of it
+  chosen by constants, which drew nothing in this match (by its look the
+  lettering of a player's tag on the weapon; not tried with a tag). In a
+  second stream of 300 frames, in which the scripted player fires, 7 frames
+  differ, 44 to 167 pixels each by at most 2 levels of 255, beside the
+  weapon. A player sees no change. The Thor's `bo1-bots`: 112.4 frames a
+  second over 187 s of play before and 115.4 over 188 s after.
+- *Black Ops III*: 120 frames of a match on `mp_sector` with bots and 93
+  frames of the main menu. The program draws five quads in every frame of
+  both, pieces of the frames round the HUD's and the menu's boxes (the
+  scorestreak and equipment icons in a match, the end of the network
+  notice in the menu). No frame signs differently in either stream, where
+  leaving the program's draws out changes every one (about 1,500 pixels of
+  a match's frame, 200 of a menu's). The softening acts within a pixel of
+  a texture's first and last row (v of 0 and of 1), and these quads take
+  cells from inside an atlas (v from 0.55 to 0.76); the one quad a frame
+  that spans a texture from 0 to 1 lies beyond the right edge of the
+  menu's picture (from x 1,400 or so of its 1,280). A player sees no
+  change in what was replayed. Worked out, not seen: a whole image drawn
+  on the screen by this program has its first and last row of pixels at
+  about half their alpha. Not run on the Thor.
+- *Ghosts*: none of the programs it was seen to load has the instruction,
+  nor either of the two that hand gradients on to a fetch: 811 programs
+  (575 of them pixel programs) in 230 s of the campaign's first level and
+  220 s of a match with bots on Prison Break (`MW2_DUMP_SHADERS`).
+
+`MW2_FRAME_LOG_SHADERS=<hash>[,...]` says in which frames a program draws
+and `MW2_SKIP_SHADER=<hash>[,...]` leaves its draws out, which is how the
+frames above were found and how a difference was pinned to these draws.
+`MW2_ONLY_SHADER` is no help for that: the title's own passes that carry
+the scene to the screen are left out with everything else.
+
 ## Submissions, segments and frame slots
 
 There are three frame slots, each with a command pool, a fence, an arena share

@@ -2267,7 +2267,9 @@ namespace
         WriteFetchResult(op, components, count);
     }
 
-    // The screen-space derivatives a shader uses to pick a mip level itself.
+    // getGradients: how fast two values change from one pixel to the next, for
+    // a program that picks a mip level itself, hands a later fetch its
+    // gradients, or builds the frame of a normal map out of them.
     void Translator::TranslateGetGradients(const Fetch& op)
     {
         // A vertex shader has no screen-space derivatives, and the hardware has
@@ -2279,11 +2281,21 @@ namespace
             WriteFetchResult(op, components, 4);
             return;
         }
+        // The instruction names two components of its source, as a fetch
+        // names its coordinates, and answers with each one's change across
+        // the screen and then down it: (d/dx a, d/dy a, d/dx b, d/dy b);
+        // Xenia's ucode.h has it as "XZ = ddx(source.xy), YW = ddy(source.xy)".
+        // It was read here as x and y of the register whatever was named,
+        // with the two middle answers changed about: (d/dx x, d/dx y, d/dy x,
+        // d/dy y). A program that takes a texture's gradients as two vectors
+        // then had d(u)/dy where d(v)/dx belongs and the reverse, which is
+        // the same thing only where the texture lies square to the screen.
         Id source = LoadTemp(op.SourceRegister());
-        Id x = Component(source, 0), y = Component(source, 1);
+        const uint32_t swizzle = op.TextureSourceSwizzle();
+        Id a = Component(source, swizzle & 3), b = Component(source, (swizzle >> 2) & 3);
         Id components[4] = {
-            Emit(Op::DPdx, m_float, { x }), Emit(Op::DPdx, m_float, { y }),
-            Emit(Op::DPdy, m_float, { x }), Emit(Op::DPdy, m_float, { y }),
+            Emit(Op::DPdx, m_float, { a }), Emit(Op::DPdy, m_float, { a }),
+            Emit(Op::DPdx, m_float, { b }), Emit(Op::DPdy, m_float, { b }),
         };
         WriteFetchResult(op, components, 4);
     }
