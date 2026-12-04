@@ -72,7 +72,8 @@ class ConsoleBoxTest {
         // Black Ops' multiplayer: "r_fullbright is cheat protected" and "cg_drawGun is cheat protected" are fatal Com_Errors.
         assertFalse(Chip.FULL_BRIGHT in chips(Game.BO1, true))
         assertFalse(Chip.HIDE_GUN in chips(Game.BO1, true))
-        assertTrue(Chip.FULL_BRIGHT in chips(Game.BO1, false))
+        // Black Ops' campaign and Zombies: it turns the whole scene black (Windows and the Thor), so it is not offered either.
+        assertFalse(Chip.FULL_BRIGHT in chips(Game.BO1, false))
         assertTrue(Chip.HIDE_GUN in chips(Game.BO1, false))
         // Advanced Warfare and Ghosts: r_fullbright changed nothing. Ghosts and Black Ops III: no gun-hiding seen.
         for (multiplayer in listOf(false, true)) {
