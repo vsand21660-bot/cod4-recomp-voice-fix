@@ -956,8 +956,58 @@ or Modern Warfare 3's programs has the instruction):
   register's y, which is nought on a quad that lies square to the screen,
   so the edge was hard.
 
-`MW2_SKIP_SHADER=<hash>[,...]` leaves those programs' draws out and
-`MW2_TRACE_SHADER_VERTS` lists them, which is how to find them in a frame.
+**What was seen** (4 December 2026). Two builds of one tree that differ in
+the translator's one unit each replayed the same recorded stream
+(`MW2_REPLAY_STREAM`, every frame signed and written) on Windows (an RTX
+5080); the same stream was then replayed on an AYN Thor by an app from before
+the change and one from after it.
+
+- *Advanced Warfare*: 240 frames from 107.5 s into the scripted opening of
+  Seoul, where the drop pod breaks up (272,596 draws). Two of the eight
+  programs draw in it, `234ED93E67935E58` (1,122 draws of one to five quads)
+  and `40BF1AEBA80DF5A6` (561 draws of 256 quads), in 155 of the frames. 97
+  of the 240 frames sign differently (70 to 108, 134 to 152, 164 to 202), the
+  same 97 in a second pass, and none does with the eight programs' draws
+  left out of both builds (`MW2_SKIP_SHADER`): the difference is theirs
+  alone. In a frame that differs, 1 to 8,020 of its 921,600 pixels do (the
+  median 983, a thousandth of the picture), a median of 59 of them by 8
+  levels of 255 or more, and the largest difference of a channel is 153. On
+  screen it is the glint on the pieces of glass and wreckage that fly past
+  the pod, each 10 to 40 pixels across: a highlight is brighter, dimmer or
+  elsewhere on its piece. Nothing else in the picture changes.
+  The Thor draws the same change: of the 60 pictures of its second pass
+  (every fourth frame) 30 differ, in the same frames and by as much (frame
+  192: 4,676 pixels, 288 of them by 8 or more, the largest by 90; on Windows
+  3,793, 281 and 91). A Thor's frames are not compared by their signatures:
+  two passes of one app sign 104 of 240 frames differently there (most by a
+  few levels in a few hundred pixels), where Windows signs all but the first
+  the same.
+  In play on the Thor (`tools/visualqa`'s `aw-campaign`, a fresh install for
+  each run, `MW2_FRAME_LOG_SHADERS`) the two programs first draw 95 s into
+  the run, through the pod's fall to 102 s, and then for nine seconds in
+  every seventeen or so of the walk through the city; 114.8 frames a second
+  over 168 s of play before and 114.7 over 167 s after.
+- *Black Ops*: 600 frames of a match on Nuketown with six bots (1.7 million
+  draws, 214,293 of them by ten of the 21 programs). No frame signs
+  differently, in either pass, and none does when those programs' draws are
+  left out altogether: 212,288 of the draws are of a depth-only program
+  whose fetch reads an 8 by 8 texture that is nought throughout, and the lit
+  ones (two draws a frame) take their texels from that texture and from a
+  256 by 512 atlas of scratched letters, digits and signs, a cell of it
+  chosen by constants, which drew nothing in this match (by its look the
+  lettering of a player's tag on the weapon; not tried with a tag). In a
+  second stream of 300 frames, in which the scripted player fires, 7 frames
+  differ, 44 to 167 pixels each by at most 2 levels of 255, beside the
+  weapon. A player sees no change. The Thor's `bo1-bots`: 112.4 frames a
+  second over 187 s of play before and 115.4 over 188 s after.
+- *Black Ops III* and *Ghosts*: not seen. Black Ops III's program has not
+  been looked for in a frame, and Ghosts' programs have not been counted.
+
+`MW2_FRAME_LOG_SHADERS=<hash>[,...]` says in which frames a program draws
+and `MW2_SKIP_SHADER=<hash>[,...]` leaves its draws out, which is how the
+frames above were found and how a difference was pinned to these draws.
+`MW2_ONLY_SHADER` is no help for that: the title's own passes that carry
+the scene to the screen are left out with everything else.
 
 ## Submissions, segments and frame slots
 
