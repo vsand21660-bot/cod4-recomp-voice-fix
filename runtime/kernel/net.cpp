@@ -1,3 +1,4 @@
+#include "../online/arrival.h"
 // XNet / Winsock over host UDP sockets, enough for system link on one machine,
 // or over the online service (online/service.h) when one is built in. Every
 // call answers definitively rather than leave the title polling --
@@ -376,19 +377,29 @@ PPC_FUNC(__imp__NetDll_WSAStartup)
 // (OnlineArrived), and a title that asks again is answered with the new state.
 namespace
 {
+    bool LinkForced()
+    {
+        static const bool forced = env::Text("MW2_NET_LINK") != nullptr;
+        return forced;
+    }
+#if defined(MW2_TITLE_MP) || defined(COD4_TITLE_MP) || defined(WAW_TITLE_MP) || defined(BO1_TITLE_MP)
+    // Call of Duty 4's multiplayer says the same without a link, and
+    // World at War's drops the match it hosts (EXE_LOSTCONNECTION).
+    constexpr bool kLinkAlwaysUp = true, kLinkFollowsService = false;
+#elif defined(MW3_TITLE_MP) || defined(AW_TITLE_MP) || defined(BO3_TITLE) || defined(T_COOP_ONLINE)
+    constexpr bool kLinkAlwaysUp = false, kLinkFollowsService = true;
+#else
+    constexpr bool kLinkAlwaysUp = false, kLinkFollowsService = false;
+#endif
+    // Whether this title's link is the service's to change: not when it is
+    // forced, and not when it never changes.
+    bool LinkFollowsService() { return kLinkFollowsService && !LinkForced(); }
     bool EthernetLinkUp()
     {
-        static const bool forced = env::Text("MW2_NET_LINK") != nullptr, forcedUp = env::Flag("MW2_NET_LINK");
-        if (forced) return forcedUp;
-#if defined(MW2_TITLE_MP) || defined(COD4_TITLE_MP) || defined(WAW_TITLE_MP) || defined(BO1_TITLE_MP)
-        // Call of Duty 4's multiplayer says the same without a link, and
-        // World at War's drops the match it hosts (EXE_LOSTCONNECTION).
-        return true;
-#elif defined(MW3_TITLE_MP) || defined(AW_TITLE_MP) || defined(BO3_TITLE) || defined(T_COOP_ONLINE)
-        return online::Get() != nullptr;
-#else
-        return false;
-#endif
+        static const bool forcedUp = env::Flag("MW2_NET_LINK");
+        if (LinkForced()) return forcedUp;
+        if (kLinkAlwaysUp) return true;
+        return kLinkFollowsService && online::Get() != nullptr;
     }
     constexpr uint32_t XNET_ETHERNET_LINK_ACTIVE = 1, XNET_ETHERNET_LINK_100MBPS = 2,
                        XNET_ETHERNET_LINK_FULL_DUPLEX = 8;
@@ -408,14 +419,21 @@ PPC_FUNC(__imp__NetDll_XNetGetEthernetLinkStatus)
 void kernel::OnlineArrived()
 {
     constexpr uint32_t XN_SYS_SIGNINCHANGED = 0x0000000A, XN_LIVE_CONNECTIONCHANGED = 0x02000001,
-                       XN_LIVE_LINK_STATE_CHANGED = 0x02000003, X_ONLINE_S_LOGON_CONNECTION_ESTABLISHED = 0x001510F0;
-    const bool link = EthernetLinkUp(), live = online::Live();
-    LOGI("online: the title is told: the link is %s, the player is %s", link ? "up" : "down",
-         live ? "signed in to Xbox LIVE" : "signed in locally");
-    if (link) PostNotification(XN_LIVE_LINK_STATE_CHANGED, 1);
-    if (!live) return;
-    PostNotification(XN_LIVE_CONNECTIONCHANGED, X_ONLINE_S_LOGON_CONNECTION_ESTABLISHED);
-    PostNotification(XN_SYS_SIGNINCHANGED, signin::Mask());
+                       X_ONLINE_S_LOGON_CONNECTION_ESTABLISHED = 0x001510F0;
+    const online::Arrival arrival = online::ArrivalFor(LinkFollowsService(), online::Get() != nullptr,
+                                                       online::LiveMayArriveLate(), online::Live());
+    LOGI("online: the service came up after the title started: the link %s; Xbox LIVE is %s",
+         arrival.link ? "change is told to the title" : "is not the service's to tell",
+         online::Live() ? "carried" : "left for the next start");
+    if (arrival.link) PostLinkArrived();
+    // Kept for a title that is released to it (online/arrival.h): none is yet.
+    if (arrival.connection)
+    {
+        PostNotification(XN_LIVE_CONNECTIONCHANGED, X_ONLINE_S_LOGON_CONNECTION_ESTABLISHED);
+        PostNotification(XN_SYS_SIGNINCHANGED, signin::Mask());
+    }
+    // The lobbies the title made while there was no service are advertised now.
+    RepublishSessions();
 }
 
 PPC_FUNC(__imp__NetDll_XNetRandom)

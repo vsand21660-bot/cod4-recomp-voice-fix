@@ -20,6 +20,7 @@
 // it works: Get() never waits for it, says null until it is up, and the kernel
 // tells the title when it comes (kernel::OnlineArrived). lan and steam start
 // where they always did, since neither waits on a name.
+#include <optional>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -251,17 +252,21 @@ namespace online
     // at once. The title is offline until it is up, and is told when it is
     // (kernel::OnlineArrived).
     void Begin();
-    // Begin for the relay server alone, for the start of the process: its
-    // lookup then runs beside the executable being read and the renderer
-    // coming up, and is long answered where the title's code starts. Steam
-    // and lan start where they always did.
+    // Begin for the relay server alone, for the start of the process, once the
+    // working directory is settled: what its start reads from the process
+    // (Inputs) is read here, on this thread, and its lookup then runs beside
+    // the executable being read and the renderer coming up. Steam and lan
+    // start where they always did.
     void StartBeside();
     // Before the title's own code runs: waits for a start that is still going
-    // on, for what is left of its first second (MW2_DEBUG_ONLINE_WAIT_MS, 0 for
-    // none), because a network that answers does so in a fraction of that and
-    // the title then never sees it absent. A start still out after it goes on
-    // beside the title, which starts offline. Returns at once with nothing
-    // starting.
+    // on -- for the first second of it (MW2_DEBUG_ONLINE_WAIT_MS, 0 for none,
+    // 10 s at most) and, when the server's name has been found by then, for
+    // the end of its first try, which is at most 11 s of the handshake's own (a
+    // Welcome within 5 s, the playlists within 5 s, a second of margin). A name
+    // that has not been found -- a dead resolver -- holds the title for that
+    // first second and no longer. A start still out goes on beside the title,
+    // which starts offline. Settles what the title is to see for the whole run:
+    // Live() and the player's number. Returns at once with nothing starting.
     void Settle();
     // The run is ending: no more tries, and a start that is waiting on the
     // network ends. Does not wait for a lookup that is out.
@@ -283,14 +288,49 @@ namespace online
     // console line, or hands an accepted Live invitation to the title.
     void Frame();
 
-    // The service can carry Xbox LIVE lobbies, and the player is signed in.
-    // False until the service is up, and not latched: it turns true when it is.
+    // The service can carry Xbox LIVE lobbies, and the player is signed in to
+    // it. Asked once, when the title starts (Settle), and kept for the run: a
+    // service that comes up later brings System Link over the relay, the link
+    // and the relay's lists, and Xbox LIVE waits for the next start, because the
+    // sign-in, the online player ids and the stats file they select must not
+    // change under a title that is running (LiveMayArriveLate).
     bool Live();
+    // Whether a title may be told that Xbox LIVE came up while it runs. False
+    // for every title, until a phone run has shown that it takes a sign-in
+    // changing under it (arrival.h).
+    constexpr bool LiveMayArriveLate() { return false; }
+    // True when the title started without the relay server it was still
+    // waiting for: Xbox LIVE is not carried in this run, whatever the network
+    // does now.
+    bool StartedWithoutService();
     // Why the player is not on Xbox LIVE, in lines for the player; empty when
     // he is. Said when the title asks the first controller to sign in to it
-    // (signin.h): a mode that cannot go online in this run, or a network that
-    // is not up yet.
+    // (signin.h): a mode that cannot go online in this run, a network that is
+    // not up yet, or one that came back after the game started.
     std::string WhyNotLive();
+
+    // What the relay server's start and the player's number read from the
+    // process: the environment, the saves folder and the profile there. Taken
+    // once, on the first call, which the start of the run makes on its main
+    // thread (StartBeside, Settle) after the working directory is settled and
+    // before another thread can call setenv (Android's GPU start does), and
+    // handed to the thread the start runs on, which reads nothing of the
+    // process itself.
+    struct StartInputs
+    {
+        std::string server, password, dns;         // MW2_SERVER, MW2_SERVER_PASSWORD, MW2_DEBUG_DNS
+        std::optional<std::string> name, lanJoin;  // MW2_NAME, MW2_LAN_JOIN
+        bool lanAccept = false;                    // MW2_LAN_ACCEPT
+        uint64_t profile = 0;                      // the profile at the first controller (signin.h), 48 bits
+        std::string profileName;
+        uint32_t copy = 0;                         // which running copy of the save folder this is (copy_lock.h): 0 for the only one
+        uint64_t account = 0;                      // profile + copy: the player as the title knows him
+        std::shared_ptr<void> held;                // the copy's lock, held for the run
+    };
+    const StartInputs& Inputs();
+    // The player's account number (48 bits): the same before the service is up
+    // and after, and the same for the whole run.
+    uint64_t Account();
 
     // What copies must share to meet: the disc's title id, and the title's
     // protocol number, the release in its high half (network_version.cpp).

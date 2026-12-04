@@ -246,6 +246,64 @@ namespace
               "...and its answer is nobody's: the next Ask looks again with the second");
         Check(second->calls == 2, "...a second call of the second (" + std::to_string(second->calls.load()) + ")");
     }
+
+    void WaitForTheResolver(const std::shared_ptr<Behaviour>& b)
+    {
+        for (int i = 0; i < 300 && b->returned == 0; i++) std::this_thread::sleep_for(milliseconds(10));
+    }
+
+    // Found(): the name is known to exist -- the title's start waits longer for a
+    // start that has found it than for one that has not (service.cpp, Settle).
+    // And a "no" that comes back after its asker has given up is not handed to the
+    // next Ask, which would end its wait at once with a no that is old: the next
+    // Ask looks again. An address that comes back late is kept.
+    void FoundIsKnownAndAnUnheardNoIsNotKept()
+    {
+        sockaddr_in out{};
+        auto good = std::make_shared<Behaviour>();
+        online::Lookup lookup(Resolver(good));
+        Check(!lookup.Found(), "nothing has been looked up: no name found");
+        Check(lookup.Ask("relay.test", "3074", milliseconds(2000), out) == Answer::Found, "a name that answers is found");
+        Check(lookup.Found(), "...and Found says so");
+        lookup.Replace(Resolver(good));
+        Check(!lookup.Found(), "Replace forgets it");
+
+        auto bad = std::make_shared<Behaviour>();
+        bad->succeed = false;
+        online::Lookup failing(Resolver(bad));
+        Check(failing.Ask("relay.test", "3074", milliseconds(2000), out) == Answer::Failed, "a name that does not exist fails");
+        Check(!failing.Found(), "...and is not Found");
+
+        auto held = std::make_shared<Behaviour>();
+        held->hold = true;
+        online::Lookup blocked(Resolver(held));
+        Check(blocked.Ask("relay.test", "3074", milliseconds(100), out) == Answer::Pending, "a resolver that has not come back: Pending");
+        Check(!blocked.Found(), "...and no name is found while it is out");
+
+        auto late = std::make_shared<Behaviour>();
+        late->succeed = false;
+        late->hold = true;
+        online::Lookup slowNo(Resolver(late));
+        Check(slowNo.Ask("relay.test", "3074", milliseconds(100), out) == Answer::Pending, "a lookup that holds, and will say no: Pending");
+        late->hold = false;
+        WaitForTheResolver(late);
+        Check(late->returned == 1, "it comes back, late, with no");
+        Check(slowNo.Ask("relay.test", "3074", milliseconds(2000), out) == Answer::Failed && late->calls == 2,
+              "...and the next Ask looks again (" + std::to_string(late->calls.load()) + " calls), not handed the old no");
+
+        auto lateGood = std::make_shared<Behaviour>();
+        lateGood->hold = true;
+        online::Lookup slowYes(Resolver(lateGood));
+        Check(slowYes.Ask("relay.test", "3074", milliseconds(100), out) == Answer::Pending, "a lookup that holds, and will answer: Pending");
+        lateGood->hold = false;
+        WaitForTheResolver(lateGood);
+        Check(slowYes.Found(), "it comes back, late, with an address: the name is Found");
+        Check(slowYes.Ask("relay.test", "3074", milliseconds(2000), out) == Answer::Found && lateGood->calls == 1,
+              "...and the next Ask has it, with no new lookup");
+
+        held->hold = false;
+        WaitForTheResolver(held);
+    }
 }
 
 int main()
@@ -262,6 +320,7 @@ int main()
     CancelEndsAWaitAndLaterAsksDoNotLook();
     ReplaceMakesAnotherResolverTheOne();
     ALookupThatIsReplacedWhileOutAnswersNobody();
+    FoundIsKnownAndAnUnheardNoIsNotKept();
     std::printf("online lookup: %d checks, %d failed\n", g_checks, g_failures);
     return g_failures ? 1 : 0;
 }

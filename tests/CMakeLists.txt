@@ -500,6 +500,8 @@ if(WIN32)
 endif()
 add_test(NAME online-server COMMAND online-server-test)
 set_tests_properties(online-server PROPERTIES TIMEOUT 60)
+add_test(NAME online-server-exit COMMAND online-server-test exit)
+set_tests_properties(online-server-exit PROPERTIES TIMEOUT 60)
 
 # ---- whose a slot is, in a match with bots ----------------------------------
 # The test the title's own kick is overruled by (runtime/bot_slot.h, bots.cpp):

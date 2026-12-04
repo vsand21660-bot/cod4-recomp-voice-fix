@@ -18,6 +18,7 @@
 // Times are tens to hundreds of milliseconds with wide bounds: a slow machine is
 // a late pass, never a failure.
 #include "online/background_start.h"
+#include "online/arrival.h"
 
 #include <atomic>
 #include <cstdio>
@@ -255,6 +256,121 @@ namespace
         release.join();
         Check(start.began() <= Clock::now(), "began() is when the first try began");
     }
+
+    // A try that ends after `ms` with `result`, or, with `ms` < 0, when `release` is set.
+    BackgroundStart::Try Takes(std::shared_ptr<std::atomic<bool>> release, int ms, Attempt result)
+    {
+        return [release, ms, result](const std::atomic<bool>& stop, milliseconds) {
+            if (ms < 0)
+            {
+                while (!release->load() && !stop) std::this_thread::sleep_for(milliseconds(2));
+            }
+            else
+                std::this_thread::sleep_for(milliseconds(ms));
+            return result;
+        };
+    }
+
+    // How long the title waits for the start that goes on beside it (WaitForStart):
+    // the first try, for the grace; when the grace runs out with the server's name
+    // found, for the handshake that follows, within its limits; a name that is not
+    // found holds it for the grace and no longer.
+    void TheTitleWaitsForTheFirstTryAndNoLongerThanTheNameAllows()
+    {
+        const std::function<bool()> found = [] { return true; }, notFound = [] { return false; };
+        const milliseconds grace(300), handshake(2000);
+        {
+            auto release = std::make_shared<std::atomic<bool>>(false);
+            BackgroundStart start(Takes(release, 30, Attempt::Up));
+            const auto begun = Clock::now();
+            Check(online::WaitForStart(start, notFound, grace, handshake) == online::Wait::InGrace, "a try that works at once: the wait ends in the grace");
+            Check(Since(begun) < 250 && start.state() == BackgroundStart::State::Up, "...at once, with the start up (" + std::to_string(Since(begun)) + " ms)");
+        }
+        {
+            auto release = std::make_shared<std::atomic<bool>>(false);
+            BackgroundStart start(Takes(release, 30, Attempt::Later), Pace{ milliseconds(5000), milliseconds(60000) });
+            const auto begun = Clock::now();
+            Check(online::WaitForStart(start, notFound, milliseconds(1000), handshake) == online::Wait::InGrace,
+                  "a try that says no at once ends the wait: the retry, seconds later, is not waited for");
+            Check(Since(begun) < 500, "...in a moment, not after the whole grace (" + std::to_string(Since(begun)) + " ms)");
+            Check(start.state() == BackgroundStart::State::Starting, "...and the start goes on");
+        }
+        {
+            auto release = std::make_shared<std::atomic<bool>>(false);
+            BackgroundStart start(Takes(release, -1, Attempt::Up));
+            const auto begun = Clock::now();
+            Check(online::WaitForStart(start, notFound, grace, handshake) == online::Wait::NoAnswer,
+                  "a try that is out and a name that is not found (a dead resolver): the title does not wait for the handshake");
+            const double took = Since(begun);
+            Check(took >= 250 && took < 900, "...the grace and no more (" + std::to_string(took) + " ms)");
+            release->store(true);
+        }
+        {
+            auto release = std::make_shared<std::atomic<bool>>(false);
+            BackgroundStart start(Takes(release, 800, Attempt::Up));
+            const auto begun = Clock::now();
+            Check(online::WaitForStart(start, found, grace, handshake) == online::Wait::InHandshake,
+                  "a try that outlasts the grace with the name found: the title waits for the handshake");
+            const double took = Since(begun);
+            Check(took >= 750 && took < 1800 && start.state() == BackgroundStart::State::Up,
+                  "...until it is up, not until the handshake's limit (" + std::to_string(took) + " ms)");
+        }
+        {
+            auto release = std::make_shared<std::atomic<bool>>(false);
+            BackgroundStart start(Takes(release, -1, Attempt::Up));
+            const auto begun = Clock::now();
+            Check(online::WaitForStart(start, found, milliseconds(200), milliseconds(300)) == online::Wait::Overran,
+                  "a handshake that outlasts its limits: the title goes on without it");
+            const double took = Since(begun);
+            Check(took >= 450 && took < 1200, "...after the grace and the limit and no more (" + std::to_string(took) + " ms)");
+            release->store(true);
+        }
+        {
+            auto release = std::make_shared<std::atomic<bool>>(false);
+            BackgroundStart start(Takes(release, -1, Attempt::Up));
+            const auto begun = Clock::now();
+            Check(online::WaitForStart(start, found, milliseconds(0), handshake) == online::Wait::Off, "no wait asked for: none");
+            Check(Since(begun) < 100, "...and none made (" + std::to_string(Since(begun)) + " ms)");
+            release->store(true);
+        }
+    }
+
+    // What a service that comes up late changes for a title that is running:
+    // Live() was settled when the title started and stays; the link is told only to
+    // a title whose link follows the service; the sign-in only to one released to it.
+    void LiveIsSettledOnceAndAnArrivalTellsOnlyWhatCannotHurt()
+    {
+        online::LiveOnce live;
+        bool now = false;
+        const auto liveNow = [&] { return now; };
+        Check(!live.Get(liveNow, false), "before the title starts Live is what it is now: no service, no");
+        now = true;
+        Check(live.Get(liveNow, false), "...and yes when the service has come up");
+        online::LiveOnce started;
+        now = false;
+        started.Settle(now);   // the title starts without the service
+        now = true;            // ...which comes up later
+        Check(!started.Get(liveNow, false), "settled without the service: Live stays no for the run, whatever the service does");
+        started.Settle(true);
+        Check(!started.Get(liveNow, false) && started.Settled(), "...and the first answer is the one that is kept");
+        Check(started.Get(liveNow, true), "a title released to a late Live follows the service");
+        online::LiveOnce with;
+        with.Settle(true);
+        now = false;
+        Check(with.Get(liveNow, false), "settled with the service: Live stays yes, whatever happens to the network after");
+
+        online::Arrival a = online::ArrivalFor(true, true, false, true);
+        Check(a.link && !a.connection, "a title whose link follows the service is told the link, and not the sign-in");
+        a = online::ArrivalFor(false, true, false, true);
+        Check(!a.link && !a.connection, "a title whose link does not follow it (always up, or forced) is told nothing");
+        a = online::ArrivalFor(true, false, false, false);
+        Check(!a.link && !a.connection, "no service, no notice");
+        a = online::ArrivalFor(true, true, true, true);
+        Check(a.link && a.connection, "a title released to a late Live is told both");
+        a = online::ArrivalFor(true, true, true, false);
+        Check(a.link && !a.connection, "...the sign-in only when Live is carried");
+        static_assert(!online::ArrivalFor(true, true, false, true).connection, "no title is released to a late Live yet");
+    }
 }
 
 int main()
@@ -268,6 +384,8 @@ int main()
     TheOwnerGoesWithATryBlocked();
     StopEndsTheWaitBetweenTries();
     SettleWaitsAsToldAndSaysWhetherItIsDone();
+    TheTitleWaitsForTheFirstTryAndNoLongerThanTheNameAllows();
+    LiveIsSettledOnceAndAnArrivalTellsOnlyWhatCannotHurt();
     std::printf("online start: %d checks, %d failed\n", g_checks, g_failures);
     return g_failures ? 1 : 0;
 }

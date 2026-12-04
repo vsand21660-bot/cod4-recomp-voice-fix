@@ -85,7 +85,9 @@ namespace online
                     return Answer::Failed;
                 }
             }
+            shared_->waiting++;
             shared_->changed.wait_for(lock, within, [this] { return shared_->done || shared_->cancelled; });
+            shared_->waiting--;
             if (!shared_->done) return Answer::Pending;
             shared_->done = false;
             if (!shared_->found) return Answer::Failed;
@@ -117,6 +119,15 @@ namespace online
                                     : std::chrono::milliseconds(0);
         }
 
+        // True once a lookup has come back with an address -- the name is known to exist -- until Replace. The
+        // title's start waits longer for a start that has this (service.cpp, Settle): what is left of it is the
+        // handshake's own, which has limits of its own.
+        bool Found() const
+        {
+            std::lock_guard lock(shared_->lock);
+            return shared_->everFound;
+        }
+
         // Another resolver for the lookups to come, and the end of a Cancel: for
         // a test, which uses the one object of the runtime. A lookup already out
         // goes on with the one it had, and its answer, when it is back, is
@@ -129,6 +140,7 @@ namespace online
             shared_->generation++;
             shared_->running = false;
             shared_->done = false;
+            shared_->everFound = false;
         }
 
     private:
@@ -142,7 +154,9 @@ namespace online
             bool running = false;    // a resolver call is out
             bool done = false;       // it came back, and nobody has taken the answer
             bool found = false;
+            bool everFound = false;  // a resolver call has come back with an address (Found)
             bool cancelled = false;
+            unsigned waiting = 0;    // Asks that are waiting for the resolver
             unsigned generation = 0; // counts the Replaces: a lookup of an earlier one is ignored when it is back
             sockaddr_in address{};
             Clock::time_point began{};
@@ -156,10 +170,15 @@ namespace online
             std::lock_guard lock(shared->lock);
             if (generation != shared->generation) return;   // replaced meanwhile: its answer is nobody's
             shared->running = false;
+            shared->took = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - shared->began);
+            shared->everFound = shared->everFound || found;
+            // A "no" that nobody waits for any more -- the asker gave up on a lookup that took longer than it
+            // would wait -- is not kept for the next Ask: that one looks again, which is what the wait between
+            // tries is for. An address that comes late is kept: the next Ask has it at once.
+            if (!found && shared->waiting == 0) return;
             shared->done = true;
             shared->found = found;
             shared->address = address;
-            shared->took = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - shared->began);
             shared->changed.notify_all();
         }
 

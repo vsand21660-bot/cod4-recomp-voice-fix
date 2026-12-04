@@ -107,17 +107,20 @@ namespace
         {
             if (!transport_->Open()) return false;
             instance_ = std::random_device{}();
-            const signin::Player player = signin::First();
-            copy_.emplace(kernel::SaveRoot());
-            account_ = player.id + copy_->Number();
-            if (copy_->Number())
+            // What the process holds -- the profile, which copy of the save
+            // folder this is, the name, the lan switches -- was read on the main
+            // thread before the start's own began (service.h, Inputs): this thread
+            // reads none of it, and the number is the same before this service is
+            // up and after.
+            const online::StartInputs& inputs = online::Inputs();
+            account_ = inputs.account;
+            if (inputs.copy)
                 LOGI("online: copy %u of this save folder, so player %012llx and not the profile's %012llx",
-                     copy_->Number() + 1, static_cast<unsigned long long>(account_),
-                     static_cast<unsigned long long>(player.id));
-            const char* name = env::Text("MW2_NAME");
-            name_ = name ? name : player.name;
-            if (const char* join = env::Text("MW2_LAN_JOIN")) join_ = join;
-            accept_ = env::Flag("MW2_LAN_ACCEPT");
+                     inputs.copy + 1, static_cast<unsigned long long>(account_),
+                     static_cast<unsigned long long>(inputs.profile));
+            name_ = inputs.name ? *inputs.name : inputs.profileName;
+            if (inputs.lanJoin) join_ = *inputs.lanJoin;
+            accept_ = inputs.lanAccept;
             LOGI("online: %s as \"%s\", player %012llx", transport_->Name(), name_.c_str(),
                  static_cast<unsigned long long>(account_));
             return true;
@@ -462,7 +465,6 @@ namespace
         uint32_t instance_ = 0;
         std::string name_;
         uint64_t account_ = 0;
-        std::optional<online::CopyLock> copy_;   // held for the run
         bool warned_ = false;                  // told once that another machine has this identity
         std::mutex lock_;
         std::map<uint16_t, std::deque<online::Datagram>> waiting_;

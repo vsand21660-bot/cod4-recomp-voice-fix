@@ -9,7 +9,9 @@
 // the tries on a thread of its own, one at a time, the later ones after a wait
 // that doubles from `first` to `longest` and never less than `first`, so a
 // network that stays away is asked a few times a minute and not in a loop,
-// and one that comes back is met within the longest wait. What a try is, and
+// and one that comes back is met within the longest wait after the try that
+// is out has ended -- a try on a dead network lasts as long as the system's
+// resolver does, up to 57 s on a phone. What a try is, and
 // what it leaves behind when it works, is the caller's: this keeps no
 // service, only the time.
 //
@@ -127,6 +129,16 @@ namespace online
             return shared_->state != State::Starting;
         }
 
+        // Waits until the first try has ended, whatever it came to (or the start is no longer Starting, or it is
+        // stopped), or `until` has come, and says whether the first try has ended.
+        bool WaitFirstTry(Clock::time_point until) const
+        {
+            std::unique_lock lock(shared_->lock);
+            shared_->changed.wait_until(lock, until,
+                                        [this] { return shared_->tries > 0 || shared_->state != State::Starting || shared_->stop; });
+            return shared_->tries > 0 || shared_->state != State::Starting;
+        }
+
     private:
         struct Shared
         {
@@ -149,6 +161,7 @@ namespace online
                 const Attempt came = shared->attempt(shared->stop, wait);
                 std::unique_lock lock(shared->lock);
                 shared->tries = n;
+                shared->changed.notify_all();
                 if (shared->stop) return;   // the owner went while the try was out
                 if (came != Attempt::Later)
                 {
@@ -163,4 +176,28 @@ namespace online
 
         std::shared_ptr<Shared> shared_;
     };
+
+    // What the title's start does about a start that goes on beside it (service.cpp, Settle).
+    enum class Wait
+    {
+        Off,          // no wait was asked for
+        InGrace,      // the first try ended inside the grace: the service is up, or that try has said no
+        InHandshake,  // the grace ran out with the server's name found, and the first try ended inside the handshake's limits
+        NoAnswer,     // the grace ran out and no name had been found -- a resolver that is dead or slow: the title goes on without
+        Overran,      // the name was found and the first try is still out after the handshake's worst case
+    };
+
+    // The title waits for the first try to end: for `grace` after the start began and, when that runs out with the
+    // server's name found (`nameFound`), for what is left of the handshake, `handshake` at most (the handshake's
+    // own worst case: server.cpp's two five-second waits). A name that is not found -- the dead resolver a phone's
+    // Wi-Fi had -- holds the title for the grace and no longer. A try that says no ends the wait as one that works
+    // does: the retry, a few seconds later, is not waited for.
+    inline Wait WaitForStart(const BackgroundStart& start, const std::function<bool()>& nameFound,
+                             std::chrono::milliseconds grace, std::chrono::milliseconds handshake)
+    {
+        if (grace.count() <= 0) return Wait::Off;
+        if (start.WaitFirstTry(start.began() + grace)) return Wait::InGrace;
+        if (!nameFound()) return Wait::NoAnswer;
+        return start.WaitFirstTry(BackgroundStart::Clock::now() + handshake) ? Wait::InHandshake : Wait::Overran;
+    }
 }

@@ -73,7 +73,7 @@ void friends::Ask()
     g_service = service && service->Friends(g_list) ? service : nullptr;
     const bool starting = !g_service && online::Status() == online::Progress::Starting;
     if (starting)
-        g_message = { "The network is not up yet:", "the server has not answered.", "Try again in a moment." };
+        g_message = { "The network is not up yet: Xbox LIVE", "needs the game started again once it", "is back. Friends show when it is." };
     else if (!g_service)
         g_message = { "Inviting players needs a network:", "LAN, SERVER or STEAM", "in the launcher's NETWORK." };
     g_open = true;

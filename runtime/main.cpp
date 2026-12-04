@@ -282,10 +282,16 @@ int mw2::Run(int argc, char** argv)
 
     // The relay server's name lookup and handshake take as long as the network
     // takes, and the title's start used to stand still for all of it (40 to 57
-    // seconds, one lookup, on a phone with a dead Wi-Fi). They begin here,
-    // beside the executable's reading and the renderer's coming up. Steam and
-    // lan start where they always did, below.
-    online::StartBeside();
+    // seconds, one lookup, on a phone with a dead Wi-Fi). They begin beside the
+    // executable's reading and the renderer's coming up (online::StartBeside,
+    // below), once the working directory is settled: what the start reads from
+    // the process is read there, on this thread, and handed to the thread it
+    // starts. Steam and lan start where they always did. Whichever way this
+    // function returns, the start beside the title is told to stop.
+    struct StopOnline
+    {
+        ~StopOnline() { online::Stop(); }
+    } stopOnline;
 
     // A player starts the executable with no arguments (runtime/install/); a
     // development run names the image, a flat PE or the XEX, and the game folder.
@@ -295,6 +301,7 @@ int mw2::Run(int argc, char** argv)
     {
         int exitCode = 0;
         if (!install::Prepare(argc, argv, launch, exitCode)) return exitCode;
+        online::StartBeside();   // Prepare has changed the working directory: the saves folder is where it is now
         // The launcher compiles every shader of the game into this cache
         // before the game first runs (launcher/precompile.cpp), and the game
         // draws only with that done for the device it draws on.
@@ -303,6 +310,7 @@ int mw2::Run(int argc, char** argv)
     }
     else
     {
+        online::StartBeside();   // nothing changes the working directory on this path
         crash::Step("image", "reading and decrypting the executable");
         if (!install::LoadImageFile(argv[1], launch.image, launch.xexHeader)) return 1;
         launch.gameRoot = (argc > 2) ? argv[2] : "mw2/game";
@@ -390,12 +398,14 @@ int mw2::Run(int argc, char** argv)
     if (!fn) { LOGE("no recompiled function at entry point %08X", entry); return 1; }
 
     LOGI("thread block (r13) at %08X", pcr);
-    // The relay server's start has run beside everything above: a network that
+    // The relay server's start has run beside everything above. A network that
     // answers is up by now, a PC's start-up being longer than its lookup and
     // handshake, and what the title is then asked is what it always was. One
-    // that has not answered in the first second of the start is left to go on
-    // beside the title, which starts offline instead of at a black screen for
-    // as long as the resolver takes (online/service.h).
+    // that has not answered in the first second is waited for no longer when its
+    // name has not been found (a dead resolver), and for what is left of the
+    // handshake when it has (a distant network: at most 11 s, server.cpp's own
+    // limits); a start still out after that goes on beside the title, which starts
+    // offline, with Xbox LIVE left for the next start (online/service.h).
     online::Settle();
     StartDeadline();
     StartArrivalDeadline();

@@ -27,6 +27,7 @@
 // it, so the round trip between two players is the sum of their two ways. The
 // playlists are fetched once, before the title can ask for them.
 #include "transport.h"
+#include "service.h"
 #include "lookup.h"
 #include "udp.h"
 #include "../diagnostics.h"
@@ -89,8 +90,9 @@ namespace
     // and which nobody changes the settings of.
     online::Resolver MakeResolver()
     {
-        const char* mode = diag::Text("MW2_DEBUG_DNS");
-        if (!mode) return SystemResolver;
+        const std::string& dns = online::Inputs().dns;
+        if (dns.empty()) return SystemResolver;
+        const char* mode = dns.c_str();
         const char* colon = std::strchr(mode, ':');
         const double seconds = colon ? std::strtod(colon + 1, nullptr) : 0.0;
         const bool hang = std::strncmp(mode, "hang", 4) == 0, fail = std::strncmp(mode, "fail", 4) == 0;
@@ -134,10 +136,10 @@ namespace
             retry_ = false;
             if (cancelled_) return false;
             if (!udp::Startup()) { LOGE("online: no Winsock"); return false; }
-            const char* where = env::Text("MW2_SERVER");
-            if (!where || !*where) { LOGE("online: server chosen, but no server set (MW2_SERVER)"); return false; }
-            where_ = where;
-            if (const char* password = env::Text("MW2_SERVER_PASSWORD")) password_ = password;
+            const online::StartInputs& inputs = online::Inputs();
+            if (inputs.server.empty()) { LOGE("online: server chosen, but no server set (MW2_SERVER)"); return false; }
+            where_ = inputs.server;
+            password_ = inputs.password;
             if (password_.size() >= sizeof(relay::Hello::password))
             {
                 LOGE("online: the server password is longer than %zu characters", sizeof(relay::Hello::password) - 1);
@@ -651,7 +653,12 @@ namespace
 
 online::Lookup& online::ServerLookup()
 {
-    static Lookup lookup(MakeResolver());
+    // Never destroyed: a start that is waiting on the relay while the process
+    // exits (the launcher's hand-over, HalReturnToFirmware, KeBugCheck) is
+    // stopped by the static destructor of its owner, which cancels through this
+    // object, and the destructors of the statics run in the reverse of the order
+    // they were made in -- this one was made later.
+    static Lookup& lookup = *new Lookup(MakeResolver());
     return lookup;
 }
 
