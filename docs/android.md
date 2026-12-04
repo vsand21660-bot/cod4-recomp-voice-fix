@@ -421,6 +421,27 @@ One panel of the app's own in every title (Modern Warfare 2, Modern Warfare 3, C
 - **One settings file for two processes** (`Prefs.kt`): the launcher and the game are separate processes and both write the `mw2` preferences. A process reads a preference file once and afterwards writes its own copy whole, so a choice made in the game (the on-screen controls hidden) was undone by the launcher's next write, and came back at the next start. The file is now opened with `MODE_MULTI_PROCESS` at every use, which reads it again when the other process has written it, and the game waits for its writes to reach the file before its process is killed (`Prefs.flush`).
 - **`nativeApplyOption(key, value)`** (`runtime/android/jni.cpp`, `runtime/live_options.h`) is the one call behind the live rows; it returns false for a switch that is read once at the start of a run. The environment is never written under a running title.
 
+### The Console box (`ConsoleBox.kt`, `GameActivity.showConsoleDialog`)
+The performance card's **[⚡ CMD]** opens a box with one line to type a console command in, **Run**, and a row of entries that fill the line. It used to give every title the same eight; Black Ops III and Advanced Warfare ignored two of them, and eight players asked why "the cmd commands don't work" (Discord C0301, Simón, Black Void, Juzzy1FLH, Utzimo_00, King Ragnar, C0305, Lusbel and others). `ConsoleBox.chips(game, multiplayer)` now offers only what the title's executable has a command or a dvar for, and the example line under the box (`console_hint`, in the 13 languages) names `god` and `give all` only where those are entries (`console_hint_no_cheats` otherwise). Nothing else changes: an entry that stays is the same entry, and any command can still be typed.
+
+What each title has was read from the disc's executables (`default.xex` and `default_mp.xex`; Black Ops III's `default.xex` and `default_zm.xex`), made into images with `tools/xexdump.py`: a command or dvar is registered where its name is a string of the image that some code loads the address of. "Code refs" below are those places: a command a game's server handles has one for the client's registration (which forwards it) and one for the server's table.
+
+| Title | `cg_fov 85` / `65`, `cg_drawFPS 1`, `cg_drawGun 0` | `r_fullbright 1` | `god`, `give all`, `ufo` | The box shows |
+|---|---|---|---|---|
+| Modern Warfare 2, campaign and Special Ops | dvars, one code ref each | dvar | **commands, two code refs each** (client and server) | all eight |
+| Modern Warfare 2, multiplayer | dvars | dvar | **client registration only** (one code ref): forwarded to a server whose executable has no handler, as `runtime/player.h` says of `noclip` and `kill` | no cheat entries |
+| Modern Warfare 3, both | dvars | dvar | **not in the executable** (no string of the three, nor `noclip` as a command: the one `noclip` string is an AI move mode's name) | no cheat entries |
+| Call of Duty 4, both | dvars | dvar | commands, two code refs each in both | all eight |
+| Advanced Warfare, both | dvars | **not registered** (nor `r_lightmap`, `r_showTris`; `r_dof_enable` and `sm_enable` are) | **not in the executable** | no cheat entries, no full bright |
+| Ghosts, both | dvars | **not registered** | **not in the executable** | no cheat entries, no full bright |
+| Black Ops III, both executables | names are not strings of the executable (hashed): `cg_drawFPS 1` was seen drawing the counter and `cg_fov` taken by the console (BO3-BRINGUP.md); `r_fullbright` and `cg_drawGun` were not read | not read; stays | `god` and `demigod` on the client alone (one code ref, forwarded to a server with no handler: `god` changed nothing in Shadows of Evil, BO3-BRINGUP.md); `give`, `ufo`, `notarget` not in the executable | no cheat entries |
+| World at War, both | dvars | dvar | commands, two code refs each in both | all eight |
+| Black Ops, both | dvars | dvar | commands (three code refs for `god`, two for `give` and `ufo`) in both | all eight |
+
+- **Where an entry is shown it is not a promise it does anything on a given level.** The older engines (Modern Warfare 2, Call of Duty 4, World at War, Black Ops) guard the cheat commands: each executable has `GAME_CHEATSNOTENABLED`, which the title prints when cheats are off. A level started with `devmap` has them on (`godmode ON` was printed after `devmap` in Call of Duty 4's runs and in BO1-BRINGUP.md, and the visual-QA scenarios and the Zombies entries of World at War and Black Ops start that way). A level the title's own menus start is [INFERENCE] one with them off, and the box does not turn them on; `sv_cheats 1` typed first is the title's own way, and it was not tried from the box on a phone.
+- **The field of view entries last until the next spawn** in Modern Warfare 3's and Advanced Warfare's multiplayers, in Ghosts' and in Black Ops (`GameActivity.fovIsRuntimes`: their scripts put `cg_fov` back); the **Field of view** row of the game's menu is the lasting setting there.
+- **Not checked:** Modern Warfare 2 title update 6's executables (the disc's were read); that `give all` gives every weapon (only that the command is there); the Black Ops III dvars; anything on a phone.
+
 ### Achievements (`Achievements.kt`, `AchievementToast.kt`, `AchievementChime.kt`, `AchievementsActivity.kt`)
 The runtime records what the title earns in the game folder's `achievements/` (`<TitleID>.toml`, `names.toml`, `<id>.png`: the rexglue/PortZone files, runtime/achievements.h); the app reads and shows them.
 

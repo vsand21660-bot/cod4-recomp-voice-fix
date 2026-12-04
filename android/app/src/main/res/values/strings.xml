@@ -876,6 +876,7 @@
     <string name="console_title">Console command</string>
     <string name="console_run">Run</string>
     <string name="console_hint">e.g. god, give all, cg_fov 85, cg_drawFPS 1…</string>
+    <string name="console_hint_no_cheats">e.g. cg_fov 85, cg_drawFPS 1…</string>
     <string name="console_fov_wide">Wide view (85°)</string>
     <string name="console_fov_default">Default view (65°)</string>
     <string name="console_show_fps">Show FPS</string>

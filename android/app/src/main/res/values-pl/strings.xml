@@ -777,6 +777,7 @@
     <string name="console_title">Polecenie konsoli</string>
     <string name="console_run">Wykonaj</string>
     <string name="console_hint">np. god, give all, cg_fov 85, cg_drawFPS 1…</string>
+    <string name="console_hint_no_cheats">np. cg_fov 85, cg_drawFPS 1…</string>
     <string name="console_fov_wide">Szeroki widok (85°)</string>
     <string name="console_fov_default">Domyślny widok (65°)</string>
     <string name="console_show_fps">Pokaż FPS</string>

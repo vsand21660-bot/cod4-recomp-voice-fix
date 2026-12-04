@@ -777,6 +777,7 @@
     <string name="console_title">Консольная команда</string>
     <string name="console_run">Выполнить</string>
     <string name="console_hint">напр. god, give all, cg_fov 85, cg_drawFPS 1…</string>
+    <string name="console_hint_no_cheats">напр. cg_fov 85, cg_drawFPS 1…</string>
     <string name="console_fov_wide">Широкий обзор (85°)</string>
     <string name="console_fov_default">Обычный обзор (65°)</string>
     <string name="console_show_fps">Показывать FPS</string>

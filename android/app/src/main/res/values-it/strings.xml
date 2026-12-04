@@ -776,6 +776,7 @@
     <string name="console_title">Comando console</string>
     <string name="console_run">Esegui</string>
     <string name="console_hint">es. god, give all, cg_fov 85, cg_drawFPS 1…</string>
+    <string name="console_hint_no_cheats">es. cg_fov 85, cg_drawFPS 1…</string>
     <string name="console_fov_wide">Visuale ampia (85°)</string>
     <string name="console_fov_default">Visuale predefinita (65°)</string>
     <string name="console_show_fps">Mostra FPS</string>
