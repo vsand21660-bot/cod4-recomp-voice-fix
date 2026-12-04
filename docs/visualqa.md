@@ -49,14 +49,17 @@ folder; `visualqa-out/` is ignored).
    even when it is free; the one it names takes it and removes the file.
 2. Installs the test app and its game code under the package suffix `.vq`
    (`<game>.vq.apk`, `<game>-game.vq.apk`: the debug build, which reads
-   `options.txt`), fresh, beside the owner's app. The executables are copied
-   from the owner's installed game, which is only read, and the game is
-   played from the disc image in the phone's Download folder. Advanced
-   Warfare is not read from the owner's app (its install is eleven
-   gigabytes): its two executables and its install disc's two packages are
-   pushed once to `/sdcard/Download/visualqa-aw` (from a set-up checkout:
-   `aw/tu0/default.xex`, `default_mp.xex` and the two files under
-   `aw/install/content/`), and it is played from the Game Disc's image in
+   `options.txt`), fresh, beside the owner's app. The owner's app and its
+   folders are never read: each game's two executables are pushed once to
+   `/sdcard/Download/visualqa-<game>` (`scenarios.TEST_FILES`; from a
+   set-up checkout: `<game>/tu0/default.xex` and `default_mp.xex`), and the
+   game is played from the disc image in the phone's Download folder. A
+   run whose game has no executables there stops with a message that says
+   what to push where; `--owner-files` copies them from the owner's
+   installed game instead (read only), for a run the owner asked for.
+   Advanced Warfare's folder also has its install disc's two packages (its
+   install is eleven gigabytes): the files under `aw/install/content/`,
+   and it is played from the Game Disc's image in
    Download like the others. The two packages are moved into the test
    app's `dlc` folder for the run and back when the app is removed: the
    launcher starts a game only when its setup is whole, which for Advanced

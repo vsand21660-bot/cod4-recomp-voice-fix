@@ -322,11 +322,18 @@ def record_on_device(scenario, name, serial, arguments):
             return {"verdict": "SKIP", "findings": [], "reason": f"no “{scenario.needs_pack}” package on this phone"}
     else:
         image = target.disc_image(scenario.game, scenarios.DISC_IMAGES[scenario.game])
-        test_files = scenarios.TEST_FILES.get(scenario.game)
-        files = test_files or target.owner_game(scenario.game)
-        if image is None or not target.has(f"{files}/default.xex"):
-            say(f"SKIP  {name}/{scenario.name}: the game ({files}) or its disc image is not on this phone")
+        # The executables come from the folder a tester pushed (`scenarios.TEST_FILES`), never from the owner's
+        # installed app unless the run is told to (`--owner-files`): the owner's apps and folders are not read.
+        test_files = scenarios.TEST_FILES[scenario.game]
+        files = target.owner_game(scenario.game) if arguments.owner_files else test_files
+        if image is None:
+            say(f"SKIP  {name}/{scenario.name}: the disc image of {scenario.game} is not on this phone")
             return {"verdict": "SKIP", "findings": [], "reason": "the game is not on this phone"}
+        if not target.has(f"{files}/default.xex"):
+            raise RuntimeError(
+                f"{scenario.game} has no executables on this phone: push default.xex and default_mp.xex of "
+                f"{scenario.game}/tu0 of a set-up checkout to {test_files} (adb push), or say --owner-files to copy "
+                f"them from the owner's installed app")
     level, heat = target.battery()
     if level < arguments.battery_floor:
         raise SystemExit(f"{name}: battery at {level}%: charge it before a run")
@@ -337,7 +344,7 @@ def record_on_device(scenario, name, serial, arguments):
         else:
             target.install(scenario.game, arguments.apks)
             # Advanced Warfare's install disc's packages lie beside its executables.
-            target.provision(scenario.game, image, files, packages=test_files is not None)
+            target.provision(scenario.game, image, files, packages=not arguments.owner_files)
         switches = scenario.switches(f"{target.external(scenario.game)}/vqframes", arguments.dump_every)
         frame_log = f"{target.external(scenario.game)}/frames.csv"
         if arguments.frame_log is not None:
@@ -560,6 +567,10 @@ def main():
         command.add_argument("--no-lock", action="store_true", help="the phone is nobody else's")
         command.add_argument("--owner", default=os.environ.get("VISUALQA_OWNER", os.environ.get("USERNAME", "visualqa")),
                              help="the name written into the lock")
+        command.add_argument("--owner-files", action="store_true",
+                             help="copy the game's executables from the owner's installed app instead of the folder "
+                                  "pushed to /sdcard/Download/visualqa-<game> (scenarios.TEST_FILES): the owner's "
+                                  "apps are read only when this is said")
         command.add_argument("--driver", choices=("bundled", "system"), default="bundled",
                              help="the Vulkan driver a run must have used: a run on another one fails")
         command.add_argument("--dump-every", type=int, default=240,

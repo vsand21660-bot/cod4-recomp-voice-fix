@@ -595,6 +595,59 @@ class Scenarios(unittest.TestCase):
         self.assertEqual(bots.steps[-1].name, "Start Game")
 
 
+class OwnerFiles(unittest.TestCase):
+    """The owner's installed app and its folders are never read unless the run says `--owner-files`."""
+
+    class Phone:
+        """A phone with a disc image and no pushed executables, that notes every path it is asked about."""
+        asked = []
+
+        def __init__(self, serial, suffix, *rest):
+            pass
+
+        def disc_image(self, game, names):
+            return "/sdcard/Download/disc.iso"
+
+        def has(self, path):
+            self.asked.append(path)
+            return False
+
+        def owner_game(self, game):
+            return f"/sdcard/Android/data/com.{game}.recomp/files/game"
+
+    def record(self, name, owner_files):
+        import argparse
+        from unittest import mock
+
+        self.Phone.asked = []
+        arguments = argparse.Namespace(out=tempfile.mkdtemp(), suffix=".vq", owner_files=owner_files)
+        with mock.patch.object(visualqa.phone, "Device", self.Phone):
+            try:
+                visualqa.record_on_device(scenarios.named(name), "flip", "serial", arguments)
+            except RuntimeError as error:
+                return str(error), list(self.Phone.asked)
+        self.fail("the run went on without executables")
+
+    def test_every_game_with_a_match_has_a_folder_to_push_to(self):
+        for scenario in scenarios.SUITE:
+            if not scenario.prepared:
+                self.assertIn(scenario.game, scenarios.TEST_FILES)
+                self.assertTrue(scenarios.TEST_FILES[scenario.game].startswith("/sdcard/Download/visualqa-"))
+
+    def test_a_game_without_pushed_executables_stops_with_what_to_push_where_and_reads_nothing_of_the_owner(self):
+        for name, game in (("mw2-bots", "mw2"), ("cod4-bots", "cod4"), ("mw3-bots", "mw3")):
+            message, asked = self.record(name, owner_files=False)
+            self.assertIn(f"/sdcard/Download/visualqa-{game}", message)
+            self.assertIn("default.xex", message)
+            self.assertIn("default_mp.xex", message)
+            self.assertEqual(asked, [f"/sdcard/Download/visualqa-{game}/default.xex"])
+            self.assertFalse(any("com.%s.recomp" % game in path for path in asked))
+
+    def test_the_owner_s_folder_is_read_only_when_asked_for(self):
+        message, asked = self.record("mw2-bots", owner_files=True)
+        self.assertEqual(asked, ["/sdcard/Android/data/com.mw2.recomp/files/game/default.xex"])
+
+
 class FakeClock:
     """The time `visualqa.drive` and `screen.wait_for` read, one that only the script's own waits move."""
     def __init__(self):

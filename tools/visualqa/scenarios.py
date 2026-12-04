@@ -26,13 +26,15 @@ DISC_IMAGES = {
     "ghosts": ["Call of Duty - Ghosts (USA, Europe) (Disc 1) (Game Disc).iso", "ghosts.iso"],
 }
 
-# The games the owner's app is not read for, and the folder in a phone's
-# storage their test files are pushed to once instead. Advanced Warfare's
-# install is the owner's and eleven gigabytes; the folder has the two
-# executables (`aw/tu0/default.xex`, `default_mp.xex` of a set-up checkout)
-# and the install disc's two packages (`aw/install/content/.../00000002/*`),
-# and the game is played from the Game Disc's image like the others.
+# The folder in a phone's storage each game's test files are pushed to once: the owner's installed app and its
+# folders are never read (`visualqa.py --owner-files` says otherwise, for a run the owner asked for). A game's
+# folder has its two executables (`<game>/tu0/default.xex`, `default_mp.xex` of a set-up checkout). Advanced
+# Warfare's install is the owner's and eleven gigabytes; its folder also has the install disc's two packages
+# (`aw/install/content/.../00000002/*`), and the game is played from the Game Disc's image like the others.
 TEST_FILES = {
+    "mw3": "/sdcard/Download/visualqa-mw3",
+    "mw2": "/sdcard/Download/visualqa-mw2",
+    "cod4": "/sdcard/Download/visualqa-cod4",
     "aw": "/sdcard/Download/visualqa-aw",
     # World at War has no owner's app to read: its two executables (`waw/tu0/default.xex`,
     # `default_mp.xex` of a set-up checkout) are pushed here once.
