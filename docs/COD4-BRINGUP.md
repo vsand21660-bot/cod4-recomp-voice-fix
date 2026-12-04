@@ -411,8 +411,11 @@ against `android`:
   machine behind the same router got no answer from it (reproduced from the
   PC, port by port, while the Thor was in a match). A copy now uses a port
   the system picks ([multiplayer.md](multiplayer.md#lan-and-server)); the
-  draft `3c10903` has that. A copy still asks once, at start: after such a
-  start the multiplayer is offline until it is started again.
+  draft `3c10903` has that. A copy asked once, at start, in the draft: since
+  4 December 2026 the start goes on beside the title and asks again after 5 s,
+  10, 20, 40 and every 60 s, so a relay that answers late is met (System Link
+  and the relay's lists then work; Xbox LIVE would need the game started again,
+  [multiplayer.md](multiplayer.md#when-the-network-is-slow-or-dead)).
 - Bots: the multiplayer has them, as the two later games do
   ([multiplayer.md](multiplayer.md#call-of-duty-4s-bots)). Not run: the AYN
   Thor, and a device joining an Android host that is full of bots.

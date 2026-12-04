@@ -1,3 +1,4 @@
+#include "../online/arrival.h"
 // XNet / Winsock over host UDP sockets, enough for system link on one machine,
 // or over the online service (online/service.h) when one is built in. Every
 // call answers definitively rather than leave the title polling --
@@ -21,6 +22,7 @@
 #include "../diagnostics.h"
 #include "../online/demonware.h"
 #include "../online/service.h"
+#include "../signin.h"
 #include "../title.h"
 #include "../away.h"
 
@@ -367,24 +369,37 @@ PPC_FUNC(__imp__NetDll_WSAStartup)
 // Game ("No network connection detected"). A campaign executable that holds
 // a co-operative mode (T_COOP_ONLINE, title.h) is answered the same way.
 // MW2_NET_LINK=0|1 overrides any.
+//
+// The answer is not kept: with the relay server the service comes up on a
+// thread of its own (online/service.cpp), after the title has started if the
+// network is slow, and the link is down until it does. What a console says to a
+// title whose cable is plugged in -- the link changed -- is posted when it does
+// (OnlineArrived), and a title that asks again is answered with the new state.
 namespace
 {
+    bool LinkForced()
+    {
+        static const bool forced = env::Text("MW2_NET_LINK") != nullptr;
+        return forced;
+    }
+#if defined(MW2_TITLE_MP) || defined(COD4_TITLE_MP) || defined(WAW_TITLE_MP) || defined(BO1_TITLE_MP)
+    // Call of Duty 4's multiplayer says the same without a link, and
+    // World at War's drops the match it hosts (EXE_LOSTCONNECTION).
+    constexpr bool kLinkAlwaysUp = true, kLinkFollowsService = false;
+#elif defined(MW3_TITLE_MP) || defined(AW_TITLE_MP) || defined(BO3_TITLE) || defined(T_COOP_ONLINE)
+    constexpr bool kLinkAlwaysUp = false, kLinkFollowsService = true;
+#else
+    constexpr bool kLinkAlwaysUp = false, kLinkFollowsService = false;
+#endif
+    // Whether this title's link is the service's to change: not when it is
+    // forced, and not when it never changes.
+    bool LinkFollowsService() { return kLinkFollowsService && !LinkForced(); }
     bool EthernetLinkUp()
     {
-        static const bool up = [] {
-#if defined(MW2_TITLE_MP) || defined(COD4_TITLE_MP) || defined(WAW_TITLE_MP) || defined(BO1_TITLE_MP)
-            // Call of Duty 4's multiplayer says the same without a link, and
-            // World at War's drops the match it hosts (EXE_LOSTCONNECTION).
-            bool value = true;
-#elif defined(MW3_TITLE_MP) || defined(AW_TITLE_MP) || defined(BO3_TITLE) || defined(T_COOP_ONLINE)
-            bool value = online::Get() != nullptr;
-#else
-            bool value = false;
-#endif
-            if (env::Text("MW2_NET_LINK")) value = env::Flag("MW2_NET_LINK");
-            return value;
-        }();
-        return up;
+        static const bool forcedUp = env::Flag("MW2_NET_LINK");
+        if (LinkForced()) return forcedUp;
+        if (kLinkAlwaysUp) return true;
+        return kLinkFollowsService && online::Get() != nullptr;
     }
     constexpr uint32_t XNET_ETHERNET_LINK_ACTIVE = 1, XNET_ETHERNET_LINK_100MBPS = 2,
                        XNET_ETHERNET_LINK_FULL_DUPLEX = 8;
@@ -394,11 +409,31 @@ PPC_FUNC(__imp__NetDll_XNetGetEthernetLinkStatus)
     const bool up = EthernetLinkUp();
     if (online::Trace())
     {
-        static std::atomic<bool> said{ false };
-        if (!said.exchange(true)) LOGI("net-trace: the title asked for the Ethernet link: %s", up ? "up" : "down");
+        static std::atomic<int> said{ -1 };
+        if (said.exchange(up) != int(up)) LOGI("net-trace: the title asked for the Ethernet link: %s", up ? "up" : "down");
     }
     ctx.r3.u64 = up
         ? (XNET_ETHERNET_LINK_ACTIVE | XNET_ETHERNET_LINK_100MBPS | XNET_ETHERNET_LINK_FULL_DUPLEX) : 0;
+}
+
+void kernel::OnlineArrived()
+{
+    constexpr uint32_t XN_SYS_SIGNINCHANGED = 0x0000000A, XN_LIVE_CONNECTIONCHANGED = 0x02000001,
+                       X_ONLINE_S_LOGON_CONNECTION_ESTABLISHED = 0x001510F0;
+    const online::Arrival arrival = online::ArrivalFor(LinkFollowsService(), online::Get() != nullptr,
+                                                       online::LiveMayArriveLate(), online::Live());
+    LOGI("online: the service came up after the title started: the link %s; Xbox LIVE is %s",
+         arrival.link ? "change is told to the title" : "is not the service's to tell",
+         online::Live() ? "carried" : "left for the next start");
+    if (arrival.link) PostLinkArrived();
+    // Kept for a title that is released to it (online/arrival.h): none is yet.
+    if (arrival.connection)
+    {
+        PostNotification(XN_LIVE_CONNECTIONCHANGED, X_ONLINE_S_LOGON_CONNECTION_ESTABLISHED);
+        PostNotification(XN_SYS_SIGNINCHANGED, signin::Mask());
+    }
+    // The lobbies the title made while there was no service are advertised now.
+    RepublishSessions();
 }
 
 PPC_FUNC(__imp__NetDll_XNetRandom)

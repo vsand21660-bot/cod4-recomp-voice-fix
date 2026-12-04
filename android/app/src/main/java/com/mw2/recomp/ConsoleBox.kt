@@ -65,16 +65,17 @@ internal object ConsoleBox {
 
     /**
      * `r_fullbright 1` changed the picture in Modern Warfare 2 and 3, Call of
-     * Duty 4, World at War and Black Ops' campaign and Zombies. Advanced
-     * Warfare's multiplayer and Ghosts' campaign did not change. In Black Ops'
-     * multiplayer the dvar is cheat protected and setting it is a fatal
-     * `Com_Error` that ends the game. Black Ops III's was not reached (its
-     * `cg_drawGun` ended the run first).
+     * Duty 4 and World at War. Advanced Warfare's multiplayer and Ghosts'
+     * campaign did not change. In Black Ops (campaign and Zombies, Windows and
+     * the Thor) it turns the whole 3D scene black, only the HUD stays, so it
+     * is no entry a player wants; in Black Ops' multiplayer the dvar is cheat
+     * protected and setting it is a fatal `Com_Error` that ends the game.
+     * Black Ops III's is the same fatal "dvar cheat protected" (typed in its
+     * Zombies on the Thor).
      */
-    private fun hasFullBright(game: Game, multiplayer: Boolean): Boolean = when (game) {
+    private fun hasFullBright(game: Game): Boolean = when (game) {
         Game.MW2, Game.MW3, Game.COD4, Game.WAW -> true
-        Game.BO1 -> !multiplayer
-        Game.AW, Game.GHOSTS, Game.BO3 -> false
+        Game.BO1, Game.AW, Game.GHOSTS, Game.BO3 -> false
     }
 
     /**
@@ -93,7 +94,7 @@ internal object ConsoleBox {
         when (chip) {
             Chip.GOD, Chip.ALL_WEAPONS, Chip.FLY -> hasCheatCommands(game, multiplayer)
             Chip.SHOW_FPS -> hasFpsCounter(game)
-            Chip.FULL_BRIGHT -> hasFullBright(game, multiplayer)
+            Chip.FULL_BRIGHT -> hasFullBright(game)
             Chip.HIDE_GUN -> hasHideGun(game, multiplayer)
             Chip.FOV_WIDE, Chip.FOV_DEFAULT -> game != Game.BO3
         }
