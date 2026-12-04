@@ -895,6 +895,70 @@ its default. The setting has no flags, so it is no cheat, and nothing the title
 runs sets it; with 16 every mipmapped sampler of a level asks for 16:1, and the
 menus' stay at none.
 
+## The gradients a pixel program asks for
+
+`getGradients` (fetch opcode 18) tells a pixel program how fast two values
+change from one pixel to the next. It names two components of its source
+register, as a texture fetch names its coordinates, and answers with each
+one's change across the screen and then down it:
+
+    answer = (d/dx a, d/dy a, d/dx b, d/dy b)
+
+Xenia's `ucode.h` has it as "Source is 2-component. XZ = ddx(source.xy), YW =
+ddy(source.xy)". A vertex program has no neighbours to take a difference
+with and is answered with nought. `TranslateGetGradients`
+(`shader_translator.cpp`) emits the four derivatives in that order, and
+`tests/gradients_test.cpp` reads them out of the emitted module for all
+sixteen pairs of components.
+
+Until December 2026 the translator took x and y of the register whatever the
+instruction named and answered (d/dx x, d/dx y, d/dy x, d/dy y): for a source
+of `.xy` the first and the last answer right and the two between changed
+about. A program that takes a texture coordinate's gradients as two vectors,
+`ddx(uv)` and `ddy(uv)`, then had d(u)/dy where d(v)/dx belongs and the
+reverse, which is the same thing only where the texture lies square to the
+screen. What the titles' programs do with the answer (an offline census of
+the shader caches and microcode dumps of every title, `tools/renderer_census`
+on its branch; none of Modern Warfare 2's, Call of Duty 4's, World at War's
+or Modern Warfare 3's programs has the instruction):
+
+- **Advanced Warfare, eight pixel programs** (of 1,246; two of them are in 46
+  and 53 of 55 shader caches). Flat effect quads: a vertex of a position and
+  a texture coordinate, turned in its plane by a constant, with a normal map,
+  a cube map's reflection and a colour map out of a flip-book. The vertex
+  program hands on the quad's two axes (r3, r4) and its normal, and the pixel
+  program builds the normal map's frame as the published cotangent frame is
+  built, `T = r3 d/dx(u) + r4 d/dy(u)`, `B = r3 d/dx(v) + r4 d/dy(v)`, then
+  reflects the view about the bumped normal into the cube map. With the two
+  middle answers changed about, `T` and `B` were the screen's own two
+  directions on the quad whichever way it was turned. Run in numpy on a
+  horizontal quad seen from 11 degrees above the ground (program
+  `40BF1AEBA80DF5A6`, one sample of the normal map, the bump's strength
+  taken as 1): the two readings give the same normal where the quad lies
+  square to the screen (turned 0 or 90 degrees) and normals 10 to 22 degrees
+  apart between, the reflection's direction 10 to 19 degrees apart.
+- **Black Ops, 21 pixel programs** (15 in its shader caches, six more in a
+  recorded stream). Fourteen of the fifteen hand the answer on to later
+  fetches as their gradients (`setGradientH` with the answer's x and z,
+  `setGradientV` with its y and w), ten of them scaled by a constant for a
+  fetch at coordinates the program has moved into a cell of an atlas chosen
+  by constants: the mip level and the filter's footprint are those of the
+  coordinates before the move. The fifteenth works on the gradients itself.
+  Changed about, the fetch was told that d(u)/dx and d(u)/dy were its change
+  across the screen and d(v)/dx and d(v)/dy its change down it, so the
+  footprint's two sides came out wrong wherever the texture is turned to the
+  screen. Worked out, not measured: on a surface seen side-on with its
+  texture at 45 degrees the two sides come out equal, where the chip has one
+  long side to filter along, and the level chosen is half a mip sharper.
+- **Black Ops III, one pixel program** (`2E9078E3E7BCFCD4`), which names `.yy`
+  and reads the second answer: d(v)/dy, the height of a pixel in the
+  texture's v, which it softens an edge by. It was given d/dx of the
+  register's y, which is nought on a quad that lies square to the screen,
+  so the edge was hard.
+
+`MW2_SKIP_SHADER=<hash>[,...]` leaves those programs' draws out and
+`MW2_TRACE_SHADER_VERTS` lists them, which is how to find them in a frame.
+
 ## Submissions, segments and frame slots
 
 There are three frame slots, each with a command pool, a fence, an arena share
