@@ -3,6 +3,7 @@
 #include "renderer_state.h"
 #include "shader_build.h"
 #include "miss_budget.h"
+#include "parallel_pipelines.h"
 #include "warmup_progress.h"
 #include "../internal.h"
 #include "../../diagnostics.h"
@@ -683,17 +684,17 @@ namespace vk::renderer::detail
         // to 35 ms each, eleven seconds and more of them. Where threads are
         // held to cores (a phone), all but one of the performance and efficiency
         // cores, six at most; elsewhere a quarter of the processor's
-        // threads, three at most; one where the driver takes one creation at
-        // a time anyway. MW2_COMPILE_THREADS=<n> says otherwise.
+        // threads, three at most (parallel_pipelines::DefaultThreads); one
+        // where the driver takes one creation at a time anyway.
+        // MW2_COMPILE_THREADS=<n> says otherwise.
         uint32_t CompileThreads()
         {
             static const uint32_t threads = [] {
                 if (const uint64_t asked = env::Number("MW2_COMPILE_THREADS"))
                     return uint32_t(std::min<uint64_t>(asked, 8));
                 if (vk::pipeline::OneCreation()) return 1u;
-                if (const uint32_t cores = platform::CoreCount(platform::ThreadAffinityRole::SpareCore))
-                    return std::clamp(cores - 1, 1u, 6u);
-                return std::clamp(std::thread::hardware_concurrency() / 4, 1u, 3u);
+                return vk::parallel_pipelines::DefaultThreads(
+                    platform::CoreCount(platform::ThreadAffinityRole::SpareCore), std::thread::hardware_concurrency());
             }();
             return threads;
         }
