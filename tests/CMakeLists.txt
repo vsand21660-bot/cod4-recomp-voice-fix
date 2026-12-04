@@ -272,6 +272,18 @@ add_executable(relaxed-pixels-test
 target_include_directories(relaxed-pixels-test PRIVATE "${MW2_RUNTIME}/gpu/vulkan")
 add_test(NAME relaxed-pixels COMMAND relaxed-pixels-test)
 
+# ---- what the gradients instruction answers with ------------------------------
+# getGradients names two components of its source and answers each one's
+# change across the screen and then down it, (d/dx a, d/dy a, d/dx b, d/dy b):
+# all sixteen pairs, read out of the emitted module. It was translated as x
+# and y of the register with the two middle answers changed about.
+add_executable(gradients-test
+    "${CMAKE_CURRENT_SOURCE_DIR}/gradients_test.cpp"
+    "${MW2_RUNTIME}/gpu/vulkan/shader_translator.cpp"
+    "${MW2_RUNTIME}/gpu/vulkan/spirv.cpp")
+target_include_directories(gradients-test PRIVATE "${MW2_RUNTIME}/gpu/vulkan")
+add_test(NAME gradients COMMAND gradients-test)
+
 # ---- the sequencer's own loops are structured loops ---------------------------
 # Through the dispatcher a Mali's compiler took 87 to 114 s over Call of Duty
 # 4's water (three loop_start ... loop_end), and every pipeline waited behind it.

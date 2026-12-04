@@ -106,6 +106,9 @@ cannot be decoded without walking its control flow first.
 `get_weights`, 24 `set_lod`, 25 `set_gradients_h`, 26 `set_gradients_v`. Bit 19 of a vertex fetch
 (`must_be_one`) is set on every real one; a fetch with it clear is not a vertex
 fetch and is refused.
+`get_gradients` names two components of its source in the bits a `tfetch`
+names its coordinates in and answers (d/dx a, d/dy a, d/dx b, d/dy b)
+([rendering.md](rendering.md#the-gradients-a-pixel-program-asks-for)).
 
 **Swizzles are component-relative.** Each two-bit source swizzle field is added
 to its own position, so the identity swizzle is `0b11100100`, not zero.
