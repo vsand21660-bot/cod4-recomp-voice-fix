@@ -9,10 +9,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The Console box's entries per title (ConsoleBox.kt): which each title's
- * executable has a command or a dvar for. The table is in docs/android.md,
- * "The Console box"; a change here is a change of what a title was seen to
- * have.
+ * The Console box's entries per title (ConsoleBox.kt): the ones a Windows run
+ * of every title saw take effect. The table is in docs/android.md, "The
+ * Console box"; a change here is a change of what a title was seen to do.
  */
 class ConsoleBoxTest {
     private val cheats = setOf(Chip.GOD, Chip.ALL_WEAPONS, Chip.FLY)
@@ -20,66 +19,80 @@ class ConsoleBoxTest {
     private fun chips(game: Game, multiplayer: Boolean = false) = ConsoleBox.chips(game, multiplayer)
 
     @Test
-    fun theViewAndTheCounterAreOfferedInEveryTitle() {
+    fun theFieldOfViewIsOfferedInEveryTitleAndMode() {
         for (game in Game.entries) for (multiplayer in listOf(false, true)) {
-            val offered = chips(game, multiplayer)
-            assertTrue("$game $multiplayer", offered.containsAll(listOf(Chip.FOV_WIDE, Chip.FOV_DEFAULT, Chip.SHOW_FPS, Chip.HIDE_GUN)))
+            assertTrue("$game $multiplayer", chips(game, multiplayer).containsAll(listOf(Chip.FOV_WIDE, Chip.FOV_DEFAULT)))
         }
     }
 
     @Test
-    fun blackOpsThreeAndAdvancedWarfareAndGhostsHaveNoCheatEntries() {
+    fun blackOpsThreeAndAdvancedWarfareAndGhostsAndModernWarfareThreeHaveNoCheatEntries() {
         // The reports of C0301 and seven more: God mode and All weapons that do nothing.
-        for (game in listOf(Game.BO3, Game.AW, Game.GHOSTS)) for (multiplayer in listOf(false, true)) {
-            val offered = chips(game, multiplayer)
-            assertTrue("$game $multiplayer", offered.none { it in cheats })
+        for (game in listOf(Game.BO3, Game.AW, Game.GHOSTS, Game.MW3)) for (multiplayer in listOf(false, true)) {
+            assertTrue("$game $multiplayer", chips(game, multiplayer).none { it in cheats })
             assertEquals("$game $multiplayer", R.string.console_hint_no_cheats, ConsoleBox.hint(game, multiplayer))
         }
     }
 
     @Test
-    fun modernWarfareThreeHasNoCheatCommandsEither() {
-        for (multiplayer in listOf(false, true)) {
-            assertTrue(chips(Game.MW3, multiplayer).none { it in cheats })
-            assertEquals(R.string.console_hint_no_cheats, ConsoleBox.hint(Game.MW3, multiplayer))
+    fun modernWarfareTwoAndBlackOpsHaveCheatsInTheCampaignAndNotInTheMultiplayer() {
+        // MW2's multiplayer answers "Unknown cmd god"; Black Ops' says "Cheats are not enabled on this server".
+        for (game in listOf(Game.MW2, Game.BO1)) {
+            assertTrue("$game", chips(game, false).containsAll(cheats))
+            assertEquals(R.string.console_hint, ConsoleBox.hint(game, false))
+            assertTrue("$game", chips(game, true).none { it in cheats })
+            assertEquals(R.string.console_hint_no_cheats, ConsoleBox.hint(game, true))
         }
     }
 
     @Test
-    fun modernWarfareTwoHasThemInTheCampaignAndNotInTheMultiplayer() {
-        assertTrue(chips(Game.MW2, false).containsAll(cheats))
-        assertEquals(R.string.console_hint, ConsoleBox.hint(Game.MW2, false))
-        assertTrue(chips(Game.MW2, true).none { it in cheats })
-        assertEquals(R.string.console_hint_no_cheats, ConsoleBox.hint(Game.MW2, true))
-    }
-
-    @Test
-    fun theOlderEnginesAndBlackOpsHaveThemInBothExecutables() {
-        for (game in listOf(Game.COD4, Game.WAW, Game.BO1)) for (multiplayer in listOf(false, true)) {
-            assertEquals("$game $multiplayer", Chip.entries.toList(), chips(game, multiplayer))
+    fun callOfDutyFourAndWorldAtWarHaveCheatsInBothExecutables() {
+        for (game in listOf(Game.COD4, Game.WAW)) for (multiplayer in listOf(false, true)) {
+            assertTrue("$game $multiplayer", chips(game, multiplayer).containsAll(cheats))
             assertEquals(R.string.console_hint, ConsoleBox.hint(game, multiplayer))
         }
     }
 
     @Test
-    fun fullBrightIsLeftOutWhereTheExecutableHasNoSuchDvar() {
-        assertFalse(Chip.FULL_BRIGHT in chips(Game.AW))
-        assertFalse(Chip.FULL_BRIGHT in chips(Game.GHOSTS, true))
-        // Black Ops III's dvar names are hashed: nothing was read there, so the entry stays as it was.
-        assertTrue(Chip.FULL_BRIGHT in chips(Game.BO3))
-        for (game in listOf(Game.MW2, Game.MW3, Game.COD4, Game.WAW, Game.BO1)) assertTrue("$game", Chip.FULL_BRIGHT in chips(game))
+    fun theFpsCounterIsLeftOutWhereItDrewNothing() {
+        for (game in listOf(Game.WAW, Game.MW3, Game.AW, Game.GHOSTS)) for (multiplayer in listOf(false, true)) {
+            assertFalse("$game $multiplayer", Chip.SHOW_FPS in chips(game, multiplayer))
+        }
+        for (game in listOf(Game.MW2, Game.COD4, Game.BO1, Game.BO3)) for (multiplayer in listOf(false, true)) {
+            assertTrue("$game $multiplayer", Chip.SHOW_FPS in chips(game, multiplayer))
+        }
+    }
+
+    @Test
+    fun fullBrightAndHideGunAreLeftOutWhereTheyDidNothingOrEndedTheGame() {
+        // Black Ops' multiplayer: "r_fullbright is cheat protected" and "cg_drawGun is cheat protected" are fatal Com_Errors.
+        assertFalse(Chip.FULL_BRIGHT in chips(Game.BO1, true))
+        assertFalse(Chip.HIDE_GUN in chips(Game.BO1, true))
+        assertTrue(Chip.FULL_BRIGHT in chips(Game.BO1, false))
+        assertTrue(Chip.HIDE_GUN in chips(Game.BO1, false))
+        // Advanced Warfare and Ghosts: r_fullbright changed nothing. Ghosts and Black Ops III: no gun-hiding seen.
+        for (multiplayer in listOf(false, true)) {
+            assertFalse(Chip.FULL_BRIGHT in chips(Game.AW, multiplayer))
+            assertFalse(Chip.FULL_BRIGHT in chips(Game.GHOSTS, multiplayer))
+            assertFalse(Chip.FULL_BRIGHT in chips(Game.BO3, multiplayer))
+            assertFalse(Chip.HIDE_GUN in chips(Game.GHOSTS, multiplayer))
+            assertFalse(Chip.HIDE_GUN in chips(Game.BO3, multiplayer))
+            assertTrue(Chip.HIDE_GUN in chips(Game.AW, multiplayer))
+            for (game in listOf(Game.MW2, Game.MW3, Game.COD4, Game.WAW)) {
+                assertTrue("$game $multiplayer", Chip.FULL_BRIGHT in chips(game, multiplayer))
+                assertTrue("$game $multiplayer", Chip.HIDE_GUN in chips(game, multiplayer))
+            }
+        }
     }
 
     @Test
     fun theEntriesThatStayKeepTheirOrderAndTheirCommands() {
-        assertEquals(
-            listOf("cg_fov 85", "cg_fov 65", "cg_drawFPS 1", "r_fullbright 1", "cg_drawGun 0"),
-            chips(Game.BO3).map { it.command },
-        )
+        assertEquals(listOf("cg_fov 85", "cg_fov 65", "cg_drawFPS 1"), chips(Game.BO3).map { it.command })
         assertEquals(
             listOf("cg_fov 85", "cg_fov 65", "cg_drawFPS 1", "god", "give all", "ufo", "r_fullbright 1", "cg_drawGun 0"),
             chips(Game.COD4).map { it.command },
         )
+        assertEquals(listOf("cg_fov 85", "cg_fov 65", "r_fullbright 1", "cg_drawGun 0"), chips(Game.MW3).map { it.command })
     }
 
     @Test

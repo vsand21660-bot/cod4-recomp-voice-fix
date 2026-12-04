@@ -2,15 +2,22 @@ package com.mw2.recomp
 
 /**
  * What the Console box (GameActivity.showConsoleDialog, "[CMD]" in the
- * performance card) offers in a title: only the entries that title's
- * executable has a command or a dvar for. The box used to give every title
- * the same eight; Black Ops III and Advanced Warfare ignored God mode and
- * All weapons (eight players asked why "the cmd commands don't work",
- * Discord C0301 and others). What each title has is in docs/android.md, "The
- * Console box"; it was read from the titles' executables, not guessed.
+ * performance card) offers in a title: only the entries seen to take effect
+ * in a level started the way a player starts it. The box used to give every
+ * title the same eight; Black Ops III and Advanced Warfare ignored God mode
+ * and All weapons (eight players asked why "the cmd commands don't work",
+ * Discord C0301 and others). What each title was seen to do is in
+ * docs/android.md, "The Console box": a Windows run of every title, each
+ * entry sent through the console switch (`MW2_INPUT_LIVE`) in a level begun
+ * with `map` or the title's own menus, judged by the picture, the on-screen
+ * text and the log.
  *
  * Only a hidden entry changes: a player can still type any command into the
- * box, and the entries that stay do what they did.
+ * box, and the entries that stay do what they did. The box never turns
+ * cheats on: every cheat entry that is shown worked with cheats as the title
+ * leaves them, and where a title refuses (Black Ops' multiplayer: "Cheats are
+ * not enabled on this server") that is a System Link match, which no cheat
+ * belongs in.
  */
 internal object ConsoleBox {
     /** The titles by what their executables register, not by the app's flavour (Ghosts is Advanced Warfare's engine and is not the same here). */
@@ -28,29 +35,64 @@ internal object ConsoleBox {
     }
 
     /**
-     * `god`, `give` and `ufo`: commands the executable has a handler for.
-     * Modern Warfare 3's, Advanced Warfare's and Ghosts' executables have
-     * none: the names are in no string of any of the three. Black Ops III
-     * registers `god` and `demigod` on the client alone, which forward it to
-     * a server that has no handler (BO3-BRINGUP.md: `god` changes nothing).
-     * Modern Warfare 2's multiplayer is the same: the client forwards it and
-     * the server's table is not in that executable. Call of Duty 4, World at
-     * War and Black Ops have it in the multiplayer as in the campaign.
+     * `god`, `give` and `ufo`: seen to work in Modern Warfare 2's campaign,
+     * Call of Duty 4 (both), World at War (campaign, Zombies, multiplayer) and
+     * Black Ops' campaign and Zombies. Not in Modern Warfare 2's multiplayer
+     * ("Unknown cmd god"), Black Ops' multiplayer ("Cheats are not enabled on
+     * this server"), nor in Modern Warfare 3, Advanced Warfare and Ghosts,
+     * where they did nothing at all (Ghosts too after `sv_cheats 1`). Black Ops
+     * III registers `god` and `demigod` on the client alone (BO3-BRINGUP.md:
+     * `god` changes nothing).
      */
     private fun hasCheatCommands(game: Game, multiplayer: Boolean): Boolean = when (game) {
-        Game.MW2 -> !multiplayer
-        Game.COD4, Game.WAW, Game.BO1 -> true
+        Game.MW2, Game.BO1 -> !multiplayer
+        Game.COD4, Game.WAW -> true
         Game.MW3, Game.AW, Game.GHOSTS, Game.BO3 -> false
     }
 
-    /** `r_fullbright`: a dvar of the older engines and of Modern Warfare 3. Advanced Warfare's and Ghosts' executables do not register it (nor `r_lightmap`, which is the same kind); Black Ops III's dvar names are hashed, so nothing was read there and the entry stays. */
-    private fun hasFullBright(game: Game): Boolean = game != Game.AW && game != Game.GHOSTS
+    /**
+     * `cg_drawFPS 1` drew the counter in Modern Warfare 2, Call of Duty 4 and
+     * Black Ops (every mode) and in Black Ops III (BO3-BRINGUP.md). It drew
+     * nothing in World at War (campaign, Zombies, multiplayer), Modern Warfare
+     * 3 (both), Advanced Warfare's multiplayer or Ghosts' campaign.
+     */
+    private fun hasFpsCounter(game: Game): Boolean = when (game) {
+        Game.MW2, Game.COD4, Game.BO1, Game.BO3 -> true
+        Game.WAW, Game.MW3, Game.AW, Game.GHOSTS -> false
+    }
+
+    /**
+     * `r_fullbright 1` changed the picture in Modern Warfare 2 and 3, Call of
+     * Duty 4, World at War and Black Ops' campaign and Zombies. Advanced
+     * Warfare's multiplayer and Ghosts' campaign did not change. In Black Ops'
+     * multiplayer the dvar is cheat protected and setting it is a fatal
+     * `Com_Error` that ends the game. Black Ops III was not measured.
+     */
+    private fun hasFullBright(game: Game, multiplayer: Boolean): Boolean = when (game) {
+        Game.MW2, Game.MW3, Game.COD4, Game.WAW -> true
+        Game.BO1 -> !multiplayer
+        Game.AW, Game.GHOSTS, Game.BO3 -> false
+    }
+
+    /**
+     * `cg_drawGun 0` took the weapon off the screen in every title measured
+     * but Black Ops' multiplayer (the same fatal "cheat protected"
+     * `Com_Error`). Ghosts' first level has no weapon to hide and Black Ops III
+     * was not measured, so neither is offered.
+     */
+    private fun hasHideGun(game: Game, multiplayer: Boolean): Boolean = when (game) {
+        Game.MW2, Game.MW3, Game.COD4, Game.WAW, Game.AW -> true
+        Game.BO1 -> !multiplayer
+        Game.GHOSTS, Game.BO3 -> false
+    }
 
     fun chips(game: Game, multiplayer: Boolean): List<Chip> = Chip.entries.filter { chip ->
         when (chip) {
             Chip.GOD, Chip.ALL_WEAPONS, Chip.FLY -> hasCheatCommands(game, multiplayer)
-            Chip.FULL_BRIGHT -> hasFullBright(game)
-            else -> true
+            Chip.SHOW_FPS -> hasFpsCounter(game)
+            Chip.FULL_BRIGHT -> hasFullBright(game, multiplayer)
+            Chip.HIDE_GUN -> hasHideGun(game, multiplayer)
+            Chip.FOV_WIDE, Chip.FOV_DEFAULT -> true
         }
     }
 
