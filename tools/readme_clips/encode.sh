@@ -6,7 +6,7 @@
 # Environment: FFMPEG (ffmpeg, with libx264, libaom and libzimg), CLIPS (the folder with raw/, default .), SRC (the raw's name when
 # not <name>), AVIF_ONLY=1 (keep <name>.mp4, make the AVIF from it: the recordings are not kept after a clip is cut, so start and
 # length are not used), VF (filters before the rate and the scaling, e.g. a fade; not with AVIF_ONLY, the MP4 has it),
-# AVIF_MB (6.5: the AVIF's size limit in 10^6 bytes), AVIF_CRF (unset: the lowest crf that fits the limit is searched, see below; set: the
+# AVIF_MB (the AVIF's size limit in 10^6 bytes, default limits.json's for the clip's game: 6.5, 9 for mw2 and ghosts), AVIF_CRF (unset: the lowest crf that fits the limit is searched, see below; set: the
 # first crf tried, raised by 1 until it fits),
 # AVIF_W, AVIF_H (960, 540), AVIF_FPS (30), AVIF_CPU (4: libaom's speed of the final encode, the search runs at 6; 2 saves another 5% for
 # six times the time), AVIF_THREADS (8),
@@ -28,7 +28,7 @@ fi
 # BT.601 data (a recording's) is converted to BT.709, the matrix every browser assumes for an AVIF labelled so: only the
 # matrix, the primaries and the transfer stay what they are (an AVIF with 601 data labelled 709 has its green 2.6 levels low).
 vf="${pre}fps=${AVIF_FPS:-30},zscale=w=${AVIF_W:-960}:h=${AVIF_H:-540}:filter=lanczos:matrixin=${MATRIX:-470bg}:matrix=709:primariesin=709:primaries=709:transferin=709:transfer=709:rangein=limited:range=limited,format=yuv420p"
-limit=$(awk "BEGIN{printf \"%d\", ${AVIF_MB:-6.5}*1000000}")
+limit=$(awk "BEGIN{printf \"%d\", ${AVIF_MB:-$("$PY" "$T/check_clip.py" --print-limit "$n.avif")}*1000000}")
 cpu=${AVIF_CPU:-4}
 aom() {  # aom <crf> <cpu-used>: the AVIF at that crf and speed; sets size
   "$F" -v error -y "${cut[@]}" -i "$src" -an -vf "$vf" -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv \

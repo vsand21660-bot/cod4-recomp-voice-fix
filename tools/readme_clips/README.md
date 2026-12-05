@@ -12,7 +12,7 @@ waw, bo1 or ghosts) is a recording of the app on an AYN Thor. Five scripts make 
 | `add_player.py <game>=<URL> ...` | Puts the full-quality video under the clip in the game's README, after its MP4 is uploaded (below). |
 
 `tests/readme_clips_test.py` (run by the tests workflow) reads each AVIF's boxes, without a decoder: 960x540, 30 FPS, one frame time, an edit
-list that repeats (a viewer loops it), the BT.709 label, at most 6.5 MB; and that each README shows its own clip.
+list that repeats (a viewer loops it), the BT.709 label, at most the game's size limit (`limits.json`, below); and that each README shows its own clip.
 
     set FFMPEG=C:\Users\solim\mw3-android-work\toolchain\ffmpeg\ffmpeg.exe
     python tools/readme_clips/record.py mw3 --apks <folder of mw3.rc4.apk, mw3-game.rc4.apk> --out raw --tag _sr40
@@ -84,8 +84,17 @@ A WebP frame has no relation to the one before it (no motion prediction), so a s
 motion prediction the same pictures at 30 FPS are about 2 MB and 6 MB, and the dark gradients stay smooth where a WebP shows a mosaic.
 A GIF (gifski, 960 wide) is 14 to 34 MB for the 12.5 s clip, with dithered grain in every dark scene.
 
-- **Size limit 6.5 MB** (`AVIF_MB`; `encode.sh` searches for the lowest crf that fits, see below: the eight are 5.8-6.4 MB, 49 MB together,
-  the WebPs were 33 MB). A README
+- **Size limit 6.5 MB, 9 MB for Modern Warfare 2 and Ghosts** (`limits.json` is the one table: `encode.sh` (`AVIF_MB` overrides it),
+  `check_clip.py` and `tests/readme_clips_test.py` read it; `encode.sh` searches for the lowest crf that fits, see below: six clips are
+  5.8-6.4 MB, MW2 is 8.3 MB (crf 27, 5.9 MB at crf 31 before) and Ghosts 8.8 MB (crf 29, 6.3 MB at crf 33), 55 MB together, the WebPs were 33 MB).
+  **Why 9:** GitHub's documented limits are about the repository (100 MB for one object, 2 GB a push, [Repository limits](https://docs.github.com/en/repositories/creating-and-managing-repositories/repository-limits)); it publishes no size limit for a README image served from the repository. The one limit that is
+  known, Camo's 5 MB for pictures of other sites (below), does not apply. So the ceiling is the reader: a phone on mobile data loads
+  the clip with the page (a README shows one clip), and 9 MB is about 7 s at 10 Mbit/s against 5 s for 6.5 MB, and under the 10 MB
+  GitHub's web editor takes (the full-quality video's limit, the same order of size for a viewer). MW2's crf 26 would be 9.1 MB, just over,
+  and Ghosts' crf 28 9.5 MB: 9 MB is the round number that keeps both below 10. The two were re-encoded from the lossless 960x540 cut of
+  `enc/<game>-ref.mkv` of the comparison (the recordings were not kept), `AVIF_ONLY=1 MATRIX=709`; against the 6.5 MB clips (sheets
+  `ReadmeClips6/sheets`, the centre quarter at 2x) the gain is small and seen only there: MW2's waves and wakes have a little more
+  structure, Ghosts' trousers, bushes and leaves a little more texture; at the README's size it is hardly visible. A README
   picture from the repository is served from `github.com/<owner>/<repo>/raw/...`, not through GitHub's image proxy (Camo), whose limit is 5 MB
   for pictures from other sites, so that limit does not apply. What a clip costs is that every game's mirror carries all eight
   clips for ever (Publishing, below). The limit is what holds MW2's sea (crf 31) and Ghosts' foliage (crf 33) back: at 9.1 and 9.5 MB (crf 26
