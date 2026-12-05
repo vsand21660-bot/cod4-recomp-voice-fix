@@ -14,8 +14,8 @@ frame counts. Exits 1 when the clip has not the video's frames, when the worst b
 
 What it is for: a clip with the colours of another matrix than the video's (BT.601 data labelled BT.709
 takes 2.6 levels off green and 1.3 off red: too little to see at a glance), a missing or repeated stretch,
-a size other than the one asked for. The eight clips at crf 26-28: worst block 12-16, mean difference
-1.7-3.0, colour bias from -0.3 to +1.3 (the video's frames are scaled in YUV and the clip's picture in
+a size other than the one asked for. The eight clips at crf 9-33: worst block 11-20, mean difference
+1.3-3.7, colour bias from -0.4 to +1.3 (the video's frames are scaled in YUV and the clip's picture in
 RGB, which leaves a little red and blue over; the same chain checked against itself gives 0.0).
 """
 import argparse
