@@ -1,0 +1,55 @@
+# Experimental CoD4 voice fix. Builds a separate debug app; never publishes a release.
+name: CoD4 voice fix test APK
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'runtime/kernel/volume.cpp'
+      - '.github/workflows/cod4-voice-test.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      MW2_LTO: "OFF"
+      MW2_VERSION_NAME: "0.1.16-voice-test"
+      MW2_VERSION_CODE: "116"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check no game files are tracked
+        run: python3 tools/check_no_game_files.py
+      - name: Install Android toolchain
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358" "cmake;3.22.1" "platforms;android-35" "build-tools;35.0.0"
+      - name: Fetch native dependencies
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ninja-build bison flex glslang-tools > /dev/null
+          python3 -m pip install --quiet meson==1.12.1 mako pyyaml packaging
+          REQUIRE_TURNIP_API29=1 bash android/fetch_deps.sh
+      - name: Build isolated debug APK
+        working-directory: android
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          ./gradlew --no-daemon :app:assembleCod4Tu0Debug -PappSuffix=.voicefix
+      - name: Check runtime contains no game code
+        run: |
+          find android/app/build/outputs/apk -name '*.apk' -print
+          apk="$(find android/app/build/outputs/apk -name '*.apk' | head -1)"
+          test -n "$apk"
+          python3 tools/check_runtime_apk.py "$apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cod4-voice-fix-debug-apk
+          path: android/app/build/outputs/apk/cod4Tu0/debug/*.apk
+          if-no-files-found: error
