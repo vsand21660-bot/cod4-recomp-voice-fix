@@ -221,7 +221,7 @@ std::shared_ptr<ReadVolume> ReadVolume::OpenDisc(const std::string& source, std:
     // A folder's name ends in a slash: all it holds is cut off.
     for (const std::string& name : listing->CutOff())
         volume->cutOff_.insert(Key(name) + (name.back() == '/' ? "\\" : ""));
-#if defined(BO3_TITLE) || defined(WAW_TITLE) || defined(BO1_TITLE)
+#if defined(BO3_TITLE) || defined(WAW_TITLE) || defined(BO1_TITLE) || defined(COD4_TITLE)
     // (World at War reads its spoken lines and streamed music three and more
     // folders down, voiceovers\makin\mast and stream\music\mission\...: from
     // the disc image they were not found and a level's dialogue was silent.
