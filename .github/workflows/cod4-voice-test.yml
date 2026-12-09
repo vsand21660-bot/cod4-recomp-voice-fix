@@ -20,8 +20,8 @@ jobs:
     timeout-minutes: 90
     env:
       MW2_LTO: "OFF"
-      MW2_VERSION_NAME: "0.1.16-voice-test5"
-      MW2_VERSION_CODE: "120"
+      MW2_VERSION_NAME: "0.1.16-voice-test6"
+      MW2_VERSION_CODE: "121"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -42,6 +42,23 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq ninja-build bison flex glslang-tools > /dev/null
           python3 -m pip install --quiet meson==1.12.1 mako pyyaml packaging
           REQUIRE_TURNIP_API29=1 bash android/fetch_deps.sh
+      # Persist the debug signing identity between GitHub-hosted runners.
+      # Otherwise Android rejects every subsequent APK as an incompatible update.
+      # The first cache-backed build may still require a one-time reinstall.
+      - name: Restore persistent debug signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: cod4-voicefix-debug-signing-v1
+      - name: Ensure debug signing key exists
+        run: |
+          mkdir -p "$HOME/.android"
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" \\
+              -storepass android -alias androiddebugkey -keypass android \\
+              -keyalg RSA -keysize 2048 -validity 10000 \\
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
       - name: Build isolated debug APK
         working-directory: android
         run: |
