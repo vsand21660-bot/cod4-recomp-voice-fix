@@ -714,6 +714,21 @@ namespace
                                    : FILE_OPENED;
         }
         handleOut = InsertHandle(f);
+#ifdef COD4_TITLE
+        // Voice-test diagnostics: confirm whether campaign archives are opened.
+        // Limit entries so a single level cannot fill the phone's log.
+        {
+            static std::atomic<unsigned> audioArchiveOpens{0};
+            const std::string lowerPath = Lower(guestPath);
+            if ((lowerPath.find("sound") != std::string::npos ||
+                 lowerPath.find("voice") != std::string::npos ||
+                 lowerPath.find(".pak") != std::string::npos ||
+                 lowerPath.find(".ff") != std::string::npos) &&
+                audioArchiveOpens.fetch_add(1, std::memory_order_relaxed) < 120)
+                LOGI("voice-test: opened game asset %s (%llu bytes)",
+                     guestPath.c_str(), static_cast<unsigned long long>(f->size));
+        }
+#endif
         if (TraceFiles())
             LOGK("open %s -> %s (%s)", guestPath.c_str(), resolved.string().c_str(),
                  f->writable ? "writable" : "read-only");
