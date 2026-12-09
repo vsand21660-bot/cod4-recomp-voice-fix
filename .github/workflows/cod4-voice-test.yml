@@ -20,8 +20,8 @@ jobs:
     timeout-minutes: 90
     env:
       MW2_LTO: "OFF"
-      MW2_VERSION_NAME: "0.1.16-voice-test7"
-      MW2_VERSION_CODE: "122"
+      MW2_VERSION_NAME: "0.1.16-voice-test8"
+      MW2_VERSION_CODE: "123"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
