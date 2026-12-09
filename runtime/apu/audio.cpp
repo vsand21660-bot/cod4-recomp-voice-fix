@@ -8,6 +8,9 @@
 // machines advance inside it and a silent run must still finish its sounds.
 #include <ppc_recomp_shared.h>
 #include "audio.h"
+#ifdef COD4_TITLE
+#include "xma.h"
+#endif
 #include "../audio_cushion.h"
 #include "../diagnostics.h"
 #include "../env.h"
@@ -542,6 +545,7 @@ void apu::audio::SubmitFrame(uint32_t handle, uint32_t samplesGuestAddress)
         {
             LOGI("voice-test5: mix peak FL=%.5f FR=%.5f C=%.5f LFE=%.5f SL=%.5f SR=%.5f",
                  peaks[0], peaks[1], peaks[2], peaks[3], peaks[4], peaks[5]);
+            apu::xma::TraceSnapshot();
             sampleFrames = 0;
             for (float& peak : peaks) peak = 0.0f;
         }
