@@ -300,6 +300,8 @@ namespace
         std::atomic<bool> allocated{ false };
         uint32_t framesDecoded = 0;
         uint32_t kicks = 0;
+        uint32_t decodeAttempts = 0;
+        uint32_t decodeFailures = 0;
 
         bool Setup(uint32_t contextId, uint32_t guestAddress)
         {
@@ -341,6 +343,9 @@ namespace
             if (!allocated.load(std::memory_order_acquire)) return false;
             std::lock_guard<std::mutex> guard(lock);
             kicks++;
+#ifdef COD4_TITLE
+            if (kicks <= 3) LOGI("voice-test4: XMA kick ctx=%u kick=%u", id, kicks);
+#endif
 
             uint8_t* contextPtr = GuestPtr<uint8_t>(guestPtr);
             ContextData data; data.Load(contextPtr);
@@ -352,6 +357,9 @@ namespace
                      data.output_buffer_ptr, data.output_buffer_block_count,
                      data.output_buffer_valid ? " valid" : "", data.input_buffer_read_offset);
 
+#ifdef COD4_TITLE
+            if (kicks <= 3) LOGI("voice-test4: ctx=%u in0=%u/%u in1=%u/%u out=%u/%u rate=%u stereo=%u", id, unsigned(data.input_buffer_0_valid), unsigned(data.input_buffer_0_packet_count), unsigned(data.input_buffer_1_valid), unsigned(data.input_buffer_1_packet_count), unsigned(data.output_buffer_valid), unsigned(data.output_buffer_block_count), unsigned(data.sample_rate), unsigned(data.is_stereo));
+#endif
             if (!data.output_buffer_valid) return true;
 
             RingBuffer outputRb = PrepareOutputRingBuffer(&data);
@@ -779,7 +787,13 @@ namespace
             xmaFrame_.fill(0);
             const uint32_t paddingStart = uint32_t(uint8_t(stream.Copy(xmaFrame_.data() + 1, info.currentFrameSize)));
             PreparePacket(info.currentFrameSize, paddingStart);
-            if (PrepareDecoder(int(data->sample_rate), bool(data->is_stereo)) && DecodePacket())
+            decodeAttempts++;
+            const bool decoded = PrepareDecoder(int(data->sample_rate), bool(data->is_stereo)) && DecodePacket();
+#ifdef COD4_TITLE
+            if (decodeAttempts <= 3 || decodeAttempts % 5000 == 0) LOGI("voice-test4: decode ctx=%u attempt=%u result=%s bits=%u", id, decodeAttempts, decoded ? "ok" : "failed", info.currentFrameSize);
+            if (!decoded && ++decodeFailures <= 3) LOGW("voice-test4: decode failed ctx=%u failures=%u offset=%u", id, decodeFailures, data->input_buffer_read_offset);
+#endif
+            if (decoded)
             {
                 framesDecoded++;
                 ConvertFrame(bool(data->is_stereo));
@@ -922,6 +936,11 @@ uint32_t apu::xma::AllocateContext()
     }
     g_peakAllocated = std::max(g_peakAllocated, inUse);
     if (!found) LOGW("xma: all %u contexts are in use", kContextCount);
+#ifdef COD4_TITLE
+    static std::atomic<uint32_t> allocations{0};
+    const uint32_t count = ++allocations;
+    if (count <= 32 || count % 500 == 0) LOGI("voice-test4: XMA allocation #%u guest=%08X inUse=%u", count, found, inUse);
+#endif
     return found;
 }
 
@@ -1002,8 +1021,10 @@ void apu::xma::Report()
     if constexpr (!diag::kOn) return;
     if (!g_ready) return;
     uint64_t frames = 0;
+    uint64_t attempts = 0, failures = 0;
     uint32_t used = 0;
-    for (auto& c : g_contexts) { frames += c.framesDecoded; if (c.kicks) used++; }
+    for (auto& c : g_contexts) { frames += c.framesDecoded; attempts += c.decodeAttempts; failures += c.decodeFailures; if (c.kicks) used++; }
+    LOGI("voice-test4: XMA summary attempts=%llu failures=%llu successfulFrames=%llu activeContexts=%u", (unsigned long long)attempts, (unsigned long long)failures, (unsigned long long)frames, used);
     LOGI("xma: %u kicks, %u locks, %u clears, %u lock-all stores; %llu frames decoded on %u contexts (peak %u allocated); %u errors",
          g_kicks.load(), g_locks.load(), g_clears.load(), g_lockAllStores.load(),
          (unsigned long long)frames, used, g_peakAllocated, g_errors.load());
