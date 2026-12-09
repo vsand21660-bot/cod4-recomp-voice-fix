@@ -47,8 +47,19 @@ PPC_FUNC(__imp__XAudioSubmitRenderDriverFrame)
 // down where the device has fewer).
 PPC_FUNC(__imp__XAudioGetSpeakerConfig)
 {
-    constexpr uint32_t kDigitalSurround = 0x00010001;
-    if (auto* config = GuestPtr<be32>(ctx.r3.u32)) *config = kDigitalSurround;
+    // Experimental CoD4 voice test: advertise stereo instead of digital 5.1.
+    // If the title routes positional speech to a surround/centre bus incorrectly,
+    // asking its own mixer for stereo may restore voices without changing the sink.
+#ifdef COD4_TITLE
+    constexpr uint32_t kSpeakerConfig = 0x00000000u; // stereo
+#else
+    constexpr uint32_t kSpeakerConfig = 0x00010001u; // digital surround
+#endif
+    if (auto* config = GuestPtr<be32>(ctx.r3.u32)) *config = kSpeakerConfig;
+#ifdef COD4_TITLE
+    static std::atomic<unsigned> calls{ 0 };
+    if (calls.fetch_add(1) < 8) LOGI("voice-test3: XAudioGetSpeakerConfig -> stereo (0x%08X)", kSpeakerConfig);
+#endif
     ctx.r3.u64 = X_ERROR_SUCCESS;
 }
 
@@ -56,6 +67,10 @@ PPC_FUNC(__imp__XAudioGetSpeakerConfig)
 PPC_FUNC(__imp__XAudioGetVoiceCategoryVolume)
 {
     if (auto* out = GuestPtr<be<float>>(ctx.r4.u32)) *out = 1.0f;
+#ifdef COD4_TITLE
+    static std::atomic<unsigned> calls{ 0 };
+    if (calls.fetch_add(1) < 24) LOGI("voice-test3: XAudioGetVoiceCategoryVolume category=%u -> 1.0", ctx.r3.u32);
+#endif
     ctx.r3.u64 = X_ERROR_SUCCESS;
 }
 
@@ -65,7 +80,11 @@ PPC_FUNC(__imp__XAudioGetVoiceCategoryVolume)
 PPC_FUNC(__imp__XAudioGetVoiceCategoryVolumeChangeMask)
 {
     static std::atomic<uint32_t> queries{ 0 };
-    if (auto* out = GuestPtr<be32>(ctx.r4.u32)) *out = queries++ == 0 ? 0xFFFFFFFFu : 0;
+    const uint32_t mask = queries++ == 0 ? 0xFFFFFFFFu : 0;
+    if (auto* out = GuestPtr<be32>(ctx.r4.u32)) *out = mask;
+#ifdef COD4_TITLE
+    if (queries.load() <= 8) LOGI("voice-test3: voice category change mask=%08X", mask);
+#endif
     ctx.r3.u64 = X_ERROR_SUCCESS;
 }
 
