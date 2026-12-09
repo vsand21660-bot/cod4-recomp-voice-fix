@@ -302,6 +302,11 @@ namespace
         uint32_t kicks = 0;
         uint32_t decodeAttempts = 0;
         uint32_t decodeFailures = 0;
+#ifdef COD4_TITLE
+        uint32_t guestReadMoves_ = 0;
+        uint32_t observedReadOffset_ = 0;
+        bool observedRead_ = false;
+#endif
 
         bool Setup(uint32_t contextId, uint32_t guestAddress)
         {
@@ -335,6 +340,16 @@ namespace
             loopFrameOutputLimit_ = 0;
             loopStartSkipPending_ = false;
             if (av_) avcodec_flush_buffers(av_);
+#ifdef COD4_TITLE
+            static std::atomic<uint32_t> releaseLogs{ 0 };
+            const uint32_t releaseNo = ++releaseLogs;
+            if (releaseNo <= 64 || releaseNo % 128 == 0)
+                LOGI("voice-test7: XMA release ctx=%u kicks=%u frames=%u failures=%u guestReadMoves=%u", id, kicks, framesDecoded, decodeFailures, guestReadMoves_);
+            guestReadMoves_ = 0;
+            observedReadOffset_ = 0;
+            observedRead_ = false;
+            framesDecoded = kicks = decodeAttempts = decodeFailures = 0;
+#endif
         }
 
         // Runs the context until its input is spent or its output ring is full.
@@ -350,6 +365,21 @@ namespace
             uint8_t* contextPtr = GuestPtr<uint8_t>(guestPtr);
             ContextData data; data.Load(contextPtr);
             const ContextData initial = data;
+#ifdef COD4_TITLE
+            if (observedRead_ && observedReadOffset_ != data.output_buffer_read_offset)
+                ++guestReadMoves_;
+            observedReadOffset_ = data.output_buffer_read_offset;
+            observedRead_ = true;
+            const bool probe = kicks <= 5 || kicks % 128 == 0;
+            const uint32_t framesBefore = framesDecoded;
+            if (probe)
+                LOGI("voice-test7: ring before ctx=%u kick=%u out=%08X valid=%u cap=%u read=%u write=%u input0=%u/%u input1=%u/%u reads=%u",
+                     id, kicks, data.output_buffer_ptr, unsigned(data.output_buffer_valid),
+                     unsigned(data.output_buffer_block_count), unsigned(data.output_buffer_read_offset),
+                     unsigned(data.output_buffer_write_offset), unsigned(data.input_buffer_0_valid),
+                     unsigned(data.input_buffer_0_packet_count), unsigned(data.input_buffer_1_valid),
+                     unsigned(data.input_buffer_1_packet_count), guestReadMoves_);
+#endif
             XMATRACE("context %u kicked: in0 %08X x%u%s in1 %08X x%u%s out %08X x%u blocks%s, offset %u",
                      id, data.input_buffer_0_ptr, data.input_buffer_0_packet_count,
                      data.input_buffer_0_valid ? " valid" : "", data.input_buffer_1_ptr,
@@ -373,6 +403,12 @@ namespace
                 data.output_buffer_write_offset = outputRb.write_offset() / kOutputBytesPerBlock;
                 if (outputRb.empty()) data.output_buffer_valid = 0;
                 StoreMerged(data, initial, contextPtr);
+#ifdef COD4_TITLE
+                if (probe)
+                    LOGI("voice-test7: ring consumed-only ctx=%u kick=%u read=%u write=%u valid=%u pending=%u",
+                         id, kicks, unsigned(data.output_buffer_read_offset), unsigned(data.output_buffer_write_offset),
+                         unsigned(data.output_buffer_valid), unsigned(remainingSubframes_));
+#endif
                 return true;
             }
 
@@ -384,6 +420,12 @@ namespace
             {
                 XMATRACE("context %u: no room for a pass (%d of %d blocks)", id, minimumBlocks, remainingBlocks_);
                 StoreMerged(data, initial, contextPtr);
+#ifdef COD4_TITLE
+                if (probe)
+                    LOGI("voice-test7: ring blocked ctx=%u kick=%u need=%d available=%d read=%u write=%u",
+                         id, kicks, minimumBlocks, remainingBlocks_,
+                         unsigned(data.output_buffer_read_offset), unsigned(data.output_buffer_write_offset));
+#endif
                 return true;
             }
 
@@ -417,6 +459,13 @@ namespace
                 data.output_buffer_valid = 0;    // full
 
             StoreMerged(data, initial, contextPtr);
+#ifdef COD4_TITLE
+            if (probe)
+                LOGI("voice-test7: ring after ctx=%u kick=%u read=%u write=%u valid=%u framesAdded=%u pending=%u freeBlocks=%d reads=%u",
+                     id, kicks, unsigned(data.output_buffer_read_offset), unsigned(data.output_buffer_write_offset),
+                     unsigned(data.output_buffer_valid), framesDecoded - framesBefore,
+                     unsigned(remainingSubframes_), remainingBlocks_, guestReadMoves_);
+#endif
             return true;
         }
 
@@ -486,6 +535,12 @@ namespace
 
             const int8_t rawOffset = int8_t(totalSubframes - remainingSubframes_);
             rb->Write(rawFrame_.data() + kOutputBytesPerBlock * rawOffset, uint32_t(toWrite) * kOutputBytesPerBlock);
+#ifdef COD4_TITLE
+            if (kicks <= 5 || kicks % 128 == 0)
+                LOGI("voice-test7: ring PCM write ctx=%u kick=%u bytes=%u read=%u write=%u",
+                     id, kicks, unsigned(toWrite) * kOutputBytesPerBlock,
+                     rb->read_offset(), rb->write_offset());
+#endif
 
             const int8_t headroom = (remainingSubframes_ - toWrite == 0) ? int8_t(data->output_buffer_padding) : 0;
             remainingBlocks_ -= toWrite + headroom;
@@ -797,6 +852,26 @@ namespace
             {
                 framesDecoded++;
                 ConvertFrame(bool(data->is_stereo));
+#ifdef COD4_TITLE
+                if (decodeAttempts <= 4 || (decodeAttempts % 128) == 0)
+                {
+                    const uint32_t sampleCount = kSamplesPerFrame * (data->is_stereo ? 2u : 1u);
+                    uint32_t nonzero = 0;
+                    int peak = 0;
+                    for (uint32_t n = 0; n < sampleCount; ++n)
+                    {
+                        uint16_t encoded = 0;
+                        std::memcpy(&encoded, rawFrame_.data() + n * sizeof encoded, sizeof encoded);
+                        const int sample = int(int16_t(__builtin_bswap16(encoded)));
+                        if (sample) ++nonzero;
+                        const int magnitude = sample < 0 ? -sample : sample;
+                        if (magnitude > peak) peak = magnitude;
+                    }
+                    LOGI("voice-test7: decoded PCM ctx=%u frame=%u rate=%d channels=%u peak=%d nonzero=%u/%u",
+                         id, framesDecoded, kIdToSampleRate[std::min<uint32_t>(data->sample_rate, 3)],
+                         data->is_stereo ? 2u : 1u, peak, nonzero, sampleCount);
+                }
+#endif
                 remainingSubframes_ = uint8_t(4 << data->is_stereo);
                 loopFrameOutputLimit_ = isLoopEndFrame ? uint8_t((data->loop_subframe_end + 1) << data->is_stereo) : 0;
                 if (loopStartSkipPending_)
