@@ -26,4 +26,8 @@ namespace apu::xma
     void RegisterStore(uint32_t address, uint32_t value);
 
     void Report();
+#ifdef COD4_TITLE
+    // Low-volume diagnostics sampled by the render driver every five seconds.
+    void TraceSnapshot();
+#endif
 }
