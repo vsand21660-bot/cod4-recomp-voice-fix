@@ -7,12 +7,15 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.FileProvider
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import android.widget.Toast
 
 /**
  * The log as a player hands it to somebody: a text file, shared through the
@@ -60,11 +63,45 @@ object LogShare {
     fun share(activity: Activity, text: String) {
         AlertDialog.Builder(activity)
             .setTitle(R.string.share)
-            .setItems(arrayOf(activity.getString(R.string.share_log_file), activity.getString(R.string.share_log_copy))) { _, which ->
-                if (which == 0) send(activity, text) else copy(activity, text)
+            .setItems(arrayOf(activity.getString(R.string.share_log_file), activity.getString(R.string.share_log_copy), "Save log to Downloads")) { _, which ->
+                when (which) {
+                    0 -> send(activity, text)
+                    1 -> copy(activity, text)
+                    else -> saveToDownloads(activity, text)
+                }
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
+    }
+
+    /** Save a complete log in the phone's public Downloads folder (Android 10+). */
+    private fun saveToDownloads(activity: Activity, text: String) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            // Older Android versions can still save via the system share sheet.
+            send(activity, text)
+            return
+        }
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+        val filename = "${game.first}-log-${version(activity)}-$stamp.txt"
+        val values = android.content.ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, filename)
+            put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+        var uri: Uri? = null
+        try {
+            uri = activity.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: error("Downloads storage is unavailable")
+            activity.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+                ?: error("Cannot write log")
+            val ready = android.content.ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+            activity.contentResolver.update(uri, ready, null, null)
+            Toast.makeText(activity, "Saved to Downloads/$filename", Toast.LENGTH_LONG).show()
+        } catch (error: Exception) {
+            uri?.let { activity.contentResolver.delete(it, null, null) }
+            Toast.makeText(activity, "Could not save log: ${error.message}", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun send(activity: Activity, text: String) {
