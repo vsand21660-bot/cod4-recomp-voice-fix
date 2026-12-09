@@ -80,10 +80,15 @@ PPC_FUNC(__imp__XAudioGetVoiceCategoryVolume)
 PPC_FUNC(__imp__XAudioGetVoiceCategoryVolumeChangeMask)
 {
     static std::atomic<uint32_t> queries{ 0 };
-    const uint32_t mask = queries++ == 0 ? 0xFFFFFFFFu : 0;
+    // CoD4 voice test 6: do not assume the title's category-volume cache is
+    // initialized only once. Reassert all dashboard categories as changed so
+    // later-created gameplay dialogue voices cannot inherit a zero gain.
+    const uint32_t mask = 0xFFFFFFFFu;
+    const uint32_t queryNumber = ++queries;
     if (auto* out = GuestPtr<be32>(ctx.r4.u32)) *out = mask;
 #ifdef COD4_TITLE
-    if (queries.load() <= 8) LOGI("voice-test3: voice category change mask=%08X", mask);
+    if (queryNumber <= 12 || queryNumber == 100 || queryNumber == 1000)
+        LOGI("voice-test6: category mask query=%u -> %08X", queryNumber, mask);
 #endif
     ctx.r3.u64 = X_ERROR_SUCCESS;
 }
