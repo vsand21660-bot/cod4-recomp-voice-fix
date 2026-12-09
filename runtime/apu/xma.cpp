@@ -868,7 +868,7 @@ namespace
                         if (magnitude > peak) peak = magnitude;
                     }
                     LOGI("voice-test7: decoded PCM ctx=%u frame=%u rate=%d channels=%u peak=%d nonzero=%u/%u",
-                         id, framesDecoded, kIdToSampleRate[std::min<uint32_t>(data->sample_rate, 3)],
+                         id, framesDecoded, kIdToSampleRate[std::min<uint32_t>(uint32_t(data->sample_rate), 3u)],
                          data->is_stereo ? 2u : 1u, peak, nonzero, sampleCount);
                 }
 #endif
