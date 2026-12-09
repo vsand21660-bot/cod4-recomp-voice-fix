@@ -520,6 +520,33 @@ void apu::audio::SubmitFrame(uint32_t handle, uint32_t samplesGuestAddress)
     const uint32_t i = handle & 0xFFFF;
     if ((handle & 0xFFFF0000u) != kHandleTag || i >= kMaxClients || !samplesGuestAddress) return;
     g_frames++;
+#ifdef COD4_TITLE
+    // Voice test 5: sample the actual six-channel game mix before Android downmix.
+    // Report each channel's peak every ~5 seconds without logging every frame.
+    {
+        static uint32_t sampleFrames = 0;
+        static float peaks[6] = {};
+        const uint32_t* pcm = reinterpret_cast<const uint32_t*>(guest::Base() + samplesGuestAddress);
+        if (pcm && (++sampleFrames % 8) == 0)
+        {
+            for (uint32_t ch = 0; ch < 6; ++ch)
+                for (uint32_t n = 0; n < 256; n += 8)
+                {
+                    const uint32_t bits = __builtin_bswap32(pcm[ch * 256 + n]);
+                    float value = 0.0f;
+                    std::memcpy(&value, &bits, sizeof value);
+                    if (std::isfinite(value)) peaks[ch] = std::max(peaks[ch], std::fabs(value));
+                }
+        }
+        if (sampleFrames >= 940)
+        {
+            LOGI("voice-test5: mix peak FL=%.5f FR=%.5f C=%.5f LFE=%.5f SL=%.5f SR=%.5f",
+                 peaks[0], peaks[1], peaks[2], peaks[3], peaks[4], peaks[5]);
+            sampleFrames = 0;
+            for (float& peak : peaks) peak = 0.0f;
+        }
+    }
+#endif
     Dump(samplesGuestAddress);
     // The game is away and kept going: nobody hears it. The sink's stream is
     // paused (android::audio::SetPaused), so the frame would sit in its ring
