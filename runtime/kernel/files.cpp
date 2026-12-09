@@ -490,6 +490,32 @@ namespace
         return on;
     }
 
+
+#ifdef COD4_TITLE
+    // In Voice Test 8 this probe was below the host-file open only. Disc-image
+    // opens returned before it, hiding the mission and dialogue archives.
+    // Record both origins with one bounded counter; no per-read log spam.
+    void TraceCod4AssetOpen(const char* operation, const std::string& path,
+                            uint64_t size, const char* origin)
+    {
+        const std::string lower = Lower(path);
+        const bool relevant = lower.find(".ff") != std::string::npos ||
+            lower.find(".iwd") != std::string::npos ||
+            lower.find(".pak") != std::string::npos ||
+            lower.find(".bik") != std::string::npos ||
+            lower.find("voice") != std::string::npos ||
+            lower.find("sound") != std::string::npos ||
+            lower.find("localized") != std::string::npos;
+        if (!relevant) return;
+        static std::atomic<unsigned> count{0};
+        const unsigned n = count.fetch_add(1, std::memory_order_relaxed);
+        if (n < 160)
+            LOGI("voice-test9: asset-open #%u via=%s source=%s path=%s bytes=%llu",
+                 n + 1, operation, origin, path.c_str(),
+                 static_cast<unsigned long long>(size));
+    }
+#endif
+
     // NT create dispositions, and what the caller is told happened.
     // STATUS_ACCESS_DENIED (NTSTATUS 0xC0000022), not defined by the shared headers.
     constexpr uint32_t X_STATUS_ACCESS_DENIED = 0xC0000022u;
@@ -648,6 +674,9 @@ namespace
 #endif
             information = FILE_OPENED;
             handleOut = InsertHandle(f);
+#ifdef COD4_TITLE
+            TraceCod4AssetOpen(operation, guestPath, f->size, "disc-image");
+#endif
             if (TraceFiles())
                 LOGK("open %s -> %s in %s (read-only)", guestPath.c_str(), relative.c_str(), found.volume->Name().c_str());
             return X_STATUS_SUCCESS;
@@ -715,19 +744,7 @@ namespace
         }
         handleOut = InsertHandle(f);
 #ifdef COD4_TITLE
-        // Voice-test diagnostics: confirm whether campaign archives are opened.
-        // Limit entries so a single level cannot fill the phone's log.
-        {
-            static std::atomic<unsigned> audioArchiveOpens{0};
-            const std::string lowerPath = Lower(guestPath);
-            if ((lowerPath.find("sound") != std::string::npos ||
-                 lowerPath.find("voice") != std::string::npos ||
-                 lowerPath.find(".pak") != std::string::npos ||
-                 lowerPath.find(".ff") != std::string::npos) &&
-                audioArchiveOpens.fetch_add(1, std::memory_order_relaxed) < 120)
-                LOGI("voice-test: opened game asset %s (%llu bytes)",
-                     guestPath.c_str(), static_cast<unsigned long long>(f->size));
-        }
+        TraceCod4AssetOpen(operation, guestPath, f->size, "host-file");
 #endif
         if (TraceFiles())
             LOGK("open %s -> %s (%s)", guestPath.c_str(), resolved.string().c_str(),
